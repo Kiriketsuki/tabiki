@@ -268,6 +268,11 @@ try {
     )
     const id = /_id=(\d+)/.exec(found)?.[1]
     expect(id, found).toBeDefined()
+    // The app went away in the step before.
+    page = await openApp(phone)
+    await openBooking(page)
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByLabel('Company').fill('Half a name')
     adb(
       // A real app gives the right to read with the shared file. This command gives it
       // only for the address after -d.
@@ -276,6 +281,14 @@ try {
         `--grant-read-uri-permission -n ${ACTIVITY}`,
     )
     page = await openApp(phone)
+    // The changed form asks first, and the file waits as long as the person writes.
+    await page.getByRole('button', { name: 'Keep writing' }).click()
+    await expect(page.getByLabel('Company')).toHaveValue('Half a name')
+    await expect(page.getByText('Tabiki did not save it yet.')).toBeVisible()
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('6-a-file-waits')
+    await page.getByRole('button', { name: 'Choose the booking' }).click()
+    await page.getByRole('button', { name: 'Leave', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'Which booking gets this file?' }),
     ).toBeVisible({ timeout: START_LIMIT })
@@ -289,6 +302,7 @@ try {
     await expect(
       page.getByRole('button', { name: `Open ${name}` }),
     ).toBeVisible({ timeout: START_LIMIT })
+    await expect(page.getByText('Tabiki did not save it yet.')).toHaveCount(0)
   })
 
   await step('Keep the clock readable on both papers', async () => {

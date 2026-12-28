@@ -4,7 +4,11 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { BookingService } from '@/domains/booking/services/BookingService'
 import OpenFileView from '@/domains/booking/views/OpenFileView.vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { incomingFile } from '@/shared/incoming-file'
+import {
+  addWaitingFile,
+  removeWaitingFile,
+  waitingFiles,
+} from '@/shared/incoming-file'
 
 const component = { template: '<p />' }
 const row = {
@@ -42,11 +46,12 @@ async function open() {
 describe('A file from another app', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    incomingFile.value = new File(['pdf'], 'ticket.pdf', {
-      type: 'application/pdf',
-    })
+    addWaitingFile(new File(['pdf'], 'ticket.pdf', { type: 'application/pdf' }))
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    waitingFiles.value.forEach(removeWaitingFile)
+  })
 
   it('goes into the booking that the person taps, and only once', async () => {
     const add = vi
@@ -64,8 +69,7 @@ describe('A file from another app', () => {
       kind: 'document',
     })
     expect(router.currentRoute.value.path).toBe('/trips/portugal/train')
-    page.unmount()
-    expect(incomingFile.value).toBeUndefined()
+    expect(waitingFiles.value).toEqual([])
   })
 
   it('stays on the page with the file when the phone is full', async () => {
@@ -77,11 +81,28 @@ describe('A file from another app', () => {
     await flushPromises()
     expect(page.get('[role=alert]').text()).toContain('This phone is full')
     expect(router.currentRoute.value.path).toBe('/open-file')
-    expect(incomingFile.value).toBeDefined()
+    expect(waitingFiles.value).toHaveLength(1)
+  })
+
+  it('keeps the file when the person goes to another page', async () => {
+    const { page } = await open()
+    page.unmount()
+    expect(waitingFiles.value).toHaveLength(1)
+  })
+
+  it('drops the file only when the person says so', async () => {
+    const { page, router } = await open()
+    const [no] = page
+      .findAll('button')
+      .filter((button) => button.text() === 'Do not keep this file')
+    await no?.trigger('click')
+    await flushPromises()
+    expect(waitingFiles.value).toEqual([])
+    expect(router.currentRoute.value.path).toBe('/')
   })
 
   it('says so when the file did not arrive', async () => {
-    incomingFile.value = undefined
+    waitingFiles.value.forEach(removeWaitingFile)
     const { page } = await open()
     expect(page.get('h1').text()).toBe('The file did not arrive')
     expect(page.findAll('button').map((button) => button.text())).toEqual([

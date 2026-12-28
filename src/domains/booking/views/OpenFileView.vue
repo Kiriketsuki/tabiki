@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { localDate, phoneTimeZone } from '@/shared/clock'
@@ -14,7 +14,7 @@ import {
 } from '@/domains/booking/services/booking-words'
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
-import { incomingFile } from '@/shared/incoming-file'
+import { removeWaitingFile, waitingFiles } from '@/shared/incoming-file'
 import { logger } from '@/shared/logger'
 import {
   PaperButton,
@@ -26,7 +26,7 @@ import {
 
 const router = useRouter()
 const db = inject(DB_KEY, null)
-const file = computed(() => incomingFile.value)
+const file = computed(() => waitingFiles.value[0])
 const trips = ref<readonly TripChoice[]>()
 const saving = ref(false)
 const error = ref('')
@@ -41,25 +41,23 @@ onMounted(async () => {
     error.value = 'Tabiki could not open your bookings. Try again.'
   }
 })
-// A person who goes away does not want the file any more.
-onBeforeUnmount(() => {
-  incomingFile.value = undefined
-})
 
 async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
-  if (!db || !file.value || saving.value) return
+  const given = file.value
+  if (!db || !given || saving.value) return
   saving.value = true
   error.value = ''
   try {
     await new BookingService(db).addAttachment({
       bookingId: booking.id,
-      kind: file.value.type.startsWith('image/') ? 'photo' : 'document',
-      file: file.value,
+      kind: given.type.startsWith('image/') ? 'photo' : 'document',
+      file: given,
     })
     await router.replace({
       name: 'booking-detail',
       params: { slug: trip.id, bookingId: booking.id },
     })
+    removeWaitingFile(given)
   } catch (reason) {
     logger.error('[incoming] the booking did not get the file', reason)
     error.value = saveError(
@@ -69,6 +67,12 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+async function drop(): Promise<void> {
+  const dropped = file.value
+  await router.replace('/')
+  if (dropped) removeWaitingFile(dropped)
 }
 </script>
 
@@ -107,7 +111,7 @@ async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
       </section>
     </template>
     <PaperMessage v-if="error" kind="alert">{{ error }}</PaperMessage>
-    <PaperButton :disabled="saving" @click="router.replace('/')">
+    <PaperButton :disabled="saving" @click="drop">
       {{ file ? 'Do not keep this file' : 'Open your trips' }}
     </PaperButton>
   </PaperSheet>

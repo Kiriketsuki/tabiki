@@ -14,12 +14,16 @@ public class IncomingFilesPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let line = DispatchQueue(label: "app.tabiki.incoming-files")
     private let files = FileManager.default
+    /// Tabiki keeps files of 25 MB. A larger copy only fills the phone.
+    private let largestCopy = 100 * 1024 * 1024
 
     private var folder: URL {
         files.temporaryDirectory.appendingPathComponent("incoming", isDirectory: true)
     }
 
     override public func load() {
+        // The app can end while a file waits. Its copy is of no use to the next start.
+        line.async { [self] in try? files.removeItem(at: folder) }
         // Capacitor waits with this message until the first page is there.
         NotificationCenter.default.addObserver(
             self, selector: #selector(open(_:)), name: .capacitorOpenURL, object: nil
@@ -40,24 +44,30 @@ public class IncomingFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         let type = UTType(filenameExtension: source.pathExtension)?.preferredMIMEType ?? ""
         var file: [String: Any] = ["name": source.lastPathComponent, "type": type, "size": 0]
         let mayRead = source.startAccessingSecurityScopedResource()
-        defer { if mayRead { source.stopAccessingSecurityScopedResource() } }
+        defer {
+            // The iPhone puts its own copy into this folder, and nobody else deletes it.
+            if source.deletingLastPathComponent().lastPathComponent == "Inbox" { try? files.removeItem(at: source) }
+            if mayRead { source.stopAccessingSecurityScopedResource() }
+        }
         do {
+            let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= largestCopy else { throw CocoaError(.fileReadTooLarge) }
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
             let copy = folder.appendingPathComponent(UUID().uuidString)
             try files.copyItem(at: source, to: copy)
             file["size"] = try files.attributesOfItem(atPath: copy.path)[.size] as? Int ?? 0
             file["address"] = copy.absoluteString
-            // The iPhone puts its own copy into this folder, and nobody else deletes it.
-            if source.deletingLastPathComponent().lastPathComponent == "Inbox" { try? files.removeItem(at: source) }
         } catch {
             CAPLog.print("[incoming] The file did not arrive.", error)
         }
         return file
     }
 
+    /// Another file can arrive at the same moment, so this deletes only the named copy.
     @objc func clear(_ call: CAPPluginCall) {
+        let name = URL(string: call.getString("address") ?? "")?.lastPathComponent ?? ""
         line.async { [self] in
-            try? files.removeItem(at: folder)
+            if !name.isEmpty { try? files.removeItem(at: folder.appendingPathComponent(name)) }
             call.resolve()
         }
     }

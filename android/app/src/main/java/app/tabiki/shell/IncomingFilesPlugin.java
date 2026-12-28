@@ -35,6 +35,8 @@ public class IncomingFilesPlugin extends Plugin {
 
     @Override
     public void load() {
+        // The app can end while a file waits. Its copy is of no use to the next start.
+        line.execute(this::deleteCopies);
         // The list of open apps starts Tabiki again with the same file, and nobody wants that.
         Intent intent = getActivity().getIntent();
         boolean isOld = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
@@ -88,7 +90,9 @@ public class IncomingFilesPlugin extends Plugin {
         try {
             if (!isFromAnotherApp(source)) throw new IOException("This address is not allowed.");
             file.put("name", nameOf(phone, source));
-            if (type == null && phone.getType(source) != null) file.put("type", phone.getType(source));
+            // An app can share a photo as "image/*", and only the phone knows the real type.
+            boolean isExact = type != null && !type.contains("*");
+            if (!isExact && phone.getType(source) != null) file.put("type", phone.getType(source));
             if (!folder().isDirectory() && !folder().mkdirs()) throw new IOException("The folder does not open.");
             File copy = new File(folder(), UUID.randomUUID().toString());
             file.put("size", copyBytes(phone, source, copy));
@@ -121,11 +125,17 @@ public class IncomingFilesPlugin extends Plugin {
         return "file";
     }
 
+    private void deleteCopies() {
+        File[] copies = folder().listFiles();
+        if (copies != null) for (File copy : copies) copy.delete();
+    }
+
+    /** Another file can arrive at the same moment, so this deletes only the named copy. */
     @PluginMethod
     public void clear(PluginCall call) {
+        String name = Uri.parse(call.getString("address", "")).getLastPathSegment();
         line.execute(() -> {
-            File[] copies = folder().listFiles();
-            if (copies != null) for (File copy : copies) copy.delete();
+            if (name != null) new File(folder(), new File(name).getName()).delete();
             call.resolve();
         });
     }

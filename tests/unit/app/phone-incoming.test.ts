@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
 import { receiveFiles } from '@/app/phone-incoming'
-import { incomingFile } from '@/shared/incoming-file'
+import {
+  hasFailedFile,
+  removeWaitingFile,
+  reportFailedFile,
+  waitingFiles,
+} from '@/shared/incoming-file'
 
 type Listener = (file: object) => void
 const phone = vi.hoisted(() => ({
@@ -29,42 +34,55 @@ const push = vi.fn(() => Promise.resolve())
 
 describe('A file from another app', () => {
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
     vi.stubGlobal('alert', vi.fn())
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('pdf')))
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await receiveFiles({ push } as unknown as Router)
   })
   afterEach(() => {
-    vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.clearAllMocks()
     document.body.innerHTML = ''
-    incomingFile.value = undefined
+    waitingFiles.value.forEach(removeWaitingFile)
+    reportFailedFile(false)
   })
 
-  it('opens the question, and then the phone deletes its copy', async () => {
+  const names = () => waitingFiles.value.map(({ name }) => name)
+
+  it('opens the question, and the phone deletes only this copy', async () => {
     phone.listener?.(FILE)
-    await vi.waitFor(() => expect(phone.clear).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(push).toHaveBeenCalledOnce())
     expect(push).toHaveBeenCalledWith({ name: 'open-file' })
-    expect(incomingFile.value?.name).toBe('ticket.pdf')
+    expect(phone.clear).toHaveBeenCalledExactlyOnceWith({ address: 'a' })
+    expect(names()).toEqual(['ticket.pdf'])
     expect(alert).not.toHaveBeenCalled()
   })
 
-  it('waits until an open form is closed, so that no word is lost', async () => {
+  it('keeps two files that arrive together', async () => {
+    phone.listener?.(FILE)
+    phone.listener?.({ ...FILE, address: 'b', name: 'hotel.pdf' })
+    await vi.waitFor(() => expect(names()).toEqual(['ticket.pdf', 'hotel.pdf']))
+  })
+
+  it('leaves an open window alone and tells that the file waits', async () => {
     document.body.innerHTML = '<div role="dialog"></div>'
     phone.listener?.(FILE)
     await vi.waitFor(() => expect(alert).toHaveBeenCalledOnce())
-    await vi.advanceTimersByTimeAsync(5000)
     expect(push).not.toHaveBeenCalled()
-    document.body.innerHTML = ''
-    await vi.advanceTimersByTimeAsync(1000)
+    expect(names()).toEqual(['ticket.pdf'])
+  })
+
+  it('keeps the file when a changed form does not let the person go', async () => {
+    push.mockResolvedValueOnce({ type: 4 } as never)
+    phone.listener?.(FILE)
     await vi.waitFor(() => expect(push).toHaveBeenCalledOnce())
+    expect(names()).toEqual(['ticket.pdf'])
   })
 
   it('says it when a part of the file is missing', async () => {
     phone.listener?.({ ...FILE, size: 4 })
-    await vi.waitFor(() => expect(push).toHaveBeenCalledOnce())
-    expect(incomingFile.value).toBeUndefined()
+    await vi.waitFor(() => expect(hasFailedFile.value).toBe(true))
+    expect(names()).toEqual([])
+    expect(push).not.toHaveBeenCalled()
   })
 })
