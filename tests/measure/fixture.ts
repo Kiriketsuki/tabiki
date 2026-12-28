@@ -1,47 +1,29 @@
-import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { test as base, type BrowserContext } from '@playwright/test'
-import { filesOf, SiteServer } from '../helpers/site-server'
-import { receiver, type Sample } from './receiver'
-
-export async function startTrace(folder: string) {
-  const id = randomBytes(16).toString('hex')
-  const parent = randomBytes(8).toString('hex')
-  mkdirSync(folder, { recursive: true })
-  const file = resolve(folder, id + '.jsonl')
-  writeFileSync(file, '')
-  const site = new SiteServer(filesOf(resolve('out/measure')))
-  await site.open()
-  site.receiveTraces = receiver(site.origin, id, parent, file)
-  return {
-    site,
-    id,
-    parent,
-    read: () =>
-      readFileSync(file, 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as Sample),
-    attach: (context: BrowserContext) =>
-      context.addInitScript(
-        ({ origin, traceparent }) => {
-          if (location.origin === origin) Object.assign(window, { traceparent })
-        },
-        { origin: site.origin, traceparent: `00-${id}-${parent}-01` },
-      ),
-  }
-}
+import { test as base } from '@playwright/test'
+import { startTrace } from './session.ts'
 
 export const test = base.extend<{
   recording: Awaited<ReturnType<typeof startTrace>>
 }>({
-  recording: async ({ browserName }, use) => {
-    const trace = await startTrace(`out/spans/${browserName}`)
+  recording: async ({ browserName }, use, info) => {
+    const folder = `out/spans/${browserName}`
+    const trace = await startTrace(
+      folder,
+      info.tags.includes('@normal') ? 'dist' : 'out/measure',
+    )
     try {
       await use(trace)
     } finally {
       trace.site.close()
+      writeFileSync(
+        resolve(folder, trace.id + '.attempt.json'),
+        JSON.stringify({
+          sample: info.tags.includes('@sample'),
+          retry: info.retry,
+          passed: info.status === 'passed',
+        }),
+      )
     }
   },
   baseURL: async ({ recording }, use) => use(recording.site.origin),

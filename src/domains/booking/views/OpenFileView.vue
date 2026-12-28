@@ -14,7 +14,17 @@ import {
 } from '@/domains/booking/services/booking-words'
 import { BookingService } from '@/domains/booking/services/BookingService'
 import { saveError } from '@/shared/db/storage-full'
-import { removeWaitingFile, waitingFiles } from '@/shared/incoming-file'
+import {
+  idOfFile,
+  isLastFileSaved,
+  noteSavedFile,
+  removeWaitingFile,
+  saveFault,
+  savingFile,
+  setSaveFault,
+  setSavingFile,
+  waitingFiles,
+} from '@/shared/incoming-file'
 import { logger } from '@/shared/logger'
 import {
   PaperButton,
@@ -28,8 +38,9 @@ const router = useRouter()
 const db = inject(DB_KEY, null)
 const file = computed(() => waitingFiles.value[0])
 const trips = ref<readonly TripChoice[]>()
-const saving = ref(false)
-const error = ref('')
+const saving = computed(() => savingFile.value !== undefined)
+const loadFault = ref('')
+const error = computed(() => loadFault.value || saveFault.value)
 
 onMounted(async () => {
   if (!db) return
@@ -38,34 +49,55 @@ onMounted(async () => {
     trips.value = await bookingsForFile(db, today)
   } catch (reason) {
     logger.error('[incoming] the bookings did not load', reason)
-    error.value = 'Tabiki could not open your bookings. Try again.'
+    loadFault.value = 'Tabiki could not open your bookings. Try again.'
   }
 })
 
-async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
-  const given = file.value
-  if (!db || !given || saving.value) return
-  saving.value = true
-  error.value = ''
+async function save(given: File, bookingId: string): Promise<boolean> {
+  if (!db) return false
   try {
     await new BookingService(db).addAttachment({
-      bookingId: booking.id,
+      id: idOfFile(given),
+      bookingId,
       kind: given.type.startsWith('image/') ? 'photo' : 'document',
       file: given,
     })
-    await router.replace({
-      name: 'booking-detail',
-      params: { slug: trip.id, bookingId: booking.id },
-    })
-    removeWaitingFile(given)
+    noteSavedFile(given)
+    return true
   } catch (reason) {
     logger.error('[incoming] the booking did not get the file', reason)
-    error.value = saveError(
-      reason,
-      'Tabiki could not save the file. Try again.',
+    setSaveFault(
+      saveError(reason, 'Tabiki could not save the file. Try again.'),
     )
+    return false
+  }
+}
+
+async function openBooking(slug: string, bookingId: string): Promise<void> {
+  // A person who left this page during the save stays where they are.
+  if (router.currentRoute.value.name !== 'open-file') return
+  try {
+    await router.replace({
+      name: 'booking-detail',
+      params: { slug, bookingId },
+    })
+  } catch (reason) {
+    // The file is safe in its booking, and the page says so then.
+    logger.error('[incoming] the booking did not open', reason)
+  }
+}
+
+async function give(trip: TripChoice, booking: BookingChoice): Promise<void> {
+  const given = file.value
+  if (!given || saving.value) return
+  setSavingFile(given)
+  setSaveFault('')
+  try {
+    if (!(await save(given, booking.id))) return
+    await openBooking(trip.id, booking.id)
+    removeWaitingFile(given)
   } finally {
-    saving.value = false
+    setSavingFile(undefined)
   }
 }
 
@@ -79,8 +111,14 @@ async function drop(): Promise<void> {
 <template>
   <PaperSheet class="open-file">
     <template v-if="!file">
-      <PaperTitle title="The file did not arrive" />
-      <PaperMessage>
+      <PaperTitle
+        :title="
+          isLastFileSaved
+            ? 'Your booking has the file'
+            : 'The file did not arrive'
+        "
+      />
+      <PaperMessage v-if="!isLastFileSaved">
         Go back to the other app and open the file with Tabiki again.
       </PaperMessage>
     </template>

@@ -55,4 +55,6 @@ A pull request can run its own code in a test. [GitHub limits access for a fork]
 
 The [test app workflow](../.github/workflows/test-app.yml) starts by hand. The build requires `main`. Only the separate sign job uses the `test-app` environment. Check its branch rule at GitHub after any change to repository settings.
 
+When you update kTemplate, keep the full commit numbers in `uses` for external actions and reusable workflows.
+
 [Publishing](hosting.md), [releases](../.github/workflows/release.yml) and [issue branches](../.github/workflows/issue-branch-handler.yml) have separate jobs with their own rights. The [npm lock file](../package-lock.json) gives each package a version and a checksum. The owner compares the packages with the public list of known faults before each release.

@@ -6,7 +6,10 @@ import OpenFileView from '@/domains/booking/views/OpenFileView.vue'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import {
   addWaitingFile,
+  idOfFile,
   removeWaitingFile,
+  savingFile,
+  setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 
@@ -21,15 +24,17 @@ const row = {
   trip_end: '2999-01-01',
 }
 
-async function open() {
-  const router = createRouter({
+const newRouter = () =>
+  createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component },
-      { path: '/open-file', component },
+      { path: '/open-file', name: 'open-file', component },
       { path: '/trips/:slug/:bookingId', name: 'booking-detail', component },
     ],
   })
+
+async function open(router = newRouter()) {
   await router.push('/open-file')
   const page = mount(OpenFileView, {
     global: {
@@ -50,6 +55,7 @@ describe('A file from another app', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
+    setSavingFile(undefined)
     waitingFiles.value.forEach(removeWaitingFile)
   })
 
@@ -61,15 +67,115 @@ describe('A file from another app', () => {
     expect(page.text()).toContain('ticket.pdf')
     const button = page.get('button')
     expect(button.text()).toContain('1 Jun')
+    const id = idOfFile(waitingFiles.value[0])
     await Promise.all([button.trigger('click'), button.trigger('click')])
     await flushPromises()
     expect(add).toHaveBeenCalledOnce()
     expect(add.mock.calls[0]?.[0]).toMatchObject({
+      id,
       bookingId: 'train',
       kind: 'document',
     })
     expect(router.currentRoute.value.path).toBe('/trips/portugal/train')
     expect(waitingFiles.value).toEqual([])
+  })
+
+  it('does not call a saved file unsaved when its booking does not open', async () => {
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockResolvedValue(
+      {} as never,
+    )
+    const { page, router } = await open()
+    vi.spyOn(router, 'replace').mockRejectedValue(new Error('gone'))
+    await page.get('button').trigger('click')
+    await flushPromises()
+    expect(page.find('[role=alert]').exists()).toBe(false)
+    expect(page.get('h1').text()).toBe('Your booking has the file')
+    expect(waitingFiles.value).toEqual([])
+    expect(savingFile.value).toBeUndefined()
+  })
+
+  it('has no note about a saved file while its booking opens', async () => {
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockResolvedValue(
+      {} as never,
+    )
+    const { page, router } = await open()
+    vi.spyOn(router, 'replace').mockReturnValue(new Promise(() => undefined))
+    expect(localStorage).toHaveLength(1)
+    await page.get('button').trigger('click')
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledOnce()
+    expect(localStorage).toHaveLength(0)
+  })
+
+  it.each([
+    ['the save ends', true, '/trips/portugal/train', ['hotel.pdf']],
+    ['the save fails', false, '/open-file', ['ticket.pdf', 'hotel.pdf']],
+  ])(
+    'names the first of two files to a person who comes back when %s',
+    async (_when, isGood, path, left) => {
+      let end = () => undefined as void
+      vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            end = () =>
+              isGood ? resolve({} as never) : reject(new Error('fault'))
+          }),
+      )
+      addWaitingFile(new File(['pdf'], 'hotel.pdf'))
+      const { page, router } = await open()
+      await page.get('button').trigger('click')
+      await router.push('/')
+      page.unmount()
+      const again = await open(router)
+      expect(again.page.text()).toContain('ticket.pdf')
+      expect(again.page.get('button').attributes('disabled')).toBeDefined()
+      end()
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe(path)
+      expect(waitingFiles.value.map(({ name }) => name)).toEqual(left)
+      const fault = again.page.find('[role=alert]')
+      expect(fault.exists()).toBe(!isGood)
+    },
+  )
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('gone'))],
+    ['stops', () => Promise.resolve({ type: 4 })],
+  ])(
+    'tells a person who came back that the file is saved when its booking %s to open',
+    async (_how, replace) => {
+      let end = () => undefined as void
+      vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+        () => new Promise((resolve) => (end = () => resolve({} as never))),
+      )
+      const { page, router } = await open()
+      await page.get('button').trigger('click')
+      await router.push('/')
+      page.unmount()
+      const again = await open(router)
+      vi.spyOn(router, 'replace').mockImplementation(replace as never)
+      end()
+      await flushPromises()
+      expect(router.replace).toHaveBeenCalledOnce()
+      expect(again.page.get('h1').text()).toBe('Your booking has the file')
+      expect(again.page.text()).not.toContain('open the file with Tabiki again')
+      expect(waitingFiles.value).toEqual([])
+    },
+  )
+
+  it('tells it also to a person who comes back after the save', async () => {
+    let end = () => undefined as void
+    vi.spyOn(BookingService.prototype, 'addAttachment').mockImplementation(
+      () => new Promise((resolve) => (end = () => resolve({} as never))),
+    )
+    const { page, router } = await open()
+    await page.get('button').trigger('click')
+    await router.push('/')
+    page.unmount()
+    end()
+    await flushPromises()
+    const again = await open(router)
+    expect(again.page.get('h1').text()).toBe('Your booking has the file')
   })
 
   it('stays on the page with the file when the phone is full', async () => {
@@ -82,6 +188,27 @@ describe('A file from another app', () => {
     expect(page.get('[role=alert]').text()).toContain('This phone is full')
     expect(router.currentRoute.value.path).toBe('/open-file')
     expect(waitingFiles.value).toHaveLength(1)
+  })
+
+  it('leaves a person alone who went away during the save', async () => {
+    let finish = () => undefined as void
+    const add = vi
+      .spyOn(BookingService.prototype, 'addAttachment')
+      .mockImplementation(
+        () => new Promise((resolve) => (finish = () => resolve({} as never))),
+      )
+    const { page, router } = await open()
+    await page.get('button').trigger('click')
+    await router.push('/')
+    page.unmount()
+    // The person comes back to the question before the save ends.
+    const again = await open()
+    await again.page.get('button').trigger('click')
+    expect(add).toHaveBeenCalledOnce()
+    finish()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(waitingFiles.value).toEqual([])
   })
 
   it('keeps the file when the person goes to another page', async () => {
