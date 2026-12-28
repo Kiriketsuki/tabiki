@@ -12,6 +12,7 @@ import {
   PHONE,
   simctl,
   startPhone,
+  switchOn,
   untilAppRuns,
 } from './iphone-phone'
 
@@ -51,7 +52,7 @@ async function openApp(
 }
 
 async function testStores(name: string): Promise<Result> {
-  const log = await openApp(name, RESULT, 120_000)
+  const log = await openApp(name, RESULT, 300_000)
   const [, text] = RESULT.exec(log) ?? []
   if (!text) throw new Error(`The app started and gave no result: "${name}".`)
   const result = JSON.parse(text) as Result
@@ -95,7 +96,7 @@ simctl('install', PHONE, probe)
 const first = await testStores('1-first-start')
 const second = await testStores('2-second-start')
 simctl('shutdown', PHONE)
-simctl('bootstatus', PHONE, '-b')
+switchOn()
 const third = await testStores('3-after-a-restart-of-the-phone')
 report({
   'First start': first,

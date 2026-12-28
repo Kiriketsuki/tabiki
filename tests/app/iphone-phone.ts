@@ -9,6 +9,8 @@ import config from '../../capacitor.config'
 
 export const APP = config.appId ?? ''
 export const PHONE = 'Tabiki'
+const COMMAND_LIMIT = 240_000
+const BOOT_LIMIT = 900_000
 const LIST_LIMIT = 120_000
 const OPEN_LIMIT = 360_000
 
@@ -24,12 +26,16 @@ interface Simulators {
   }>
 }
 
+const run = (args: readonly string[], timeout: number): string =>
+  execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', timeout })
+
 /** Runs one command of the virtual iPhone and gives its answer. */
 export const simctl = (...args: readonly string[]): string =>
-  execFileSync('xcrun', ['simctl', ...args], {
-    encoding: 'utf8',
-    timeout: 240_000,
-  })
+  run(args, COMMAND_LIMIT)
+
+/** Waits until the phone is ready. A new phone on an Intel Mac needs some minutes. */
+export const switchOn = (): string =>
+  run(['bootstatus', PHONE, '-b'], BOOT_LIMIT)
 
 /** A foldable iPhone has two displays, and the pictures need exactly one. */
 const PLAIN_IPHONE = /^iPhone \d+( Pro)?$/
@@ -53,7 +59,7 @@ export async function startPhone(): Promise<void> {
     if (system && model) {
       console.log(`${model.identifier} with ${system.identifier}`)
       simctl('create', PHONE, model.identifier, system.identifier)
-      simctl('bootstatus', PHONE, '-b')
+      switchOn()
       return
     }
     if (Date.now() > end)

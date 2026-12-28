@@ -27,7 +27,7 @@ The check cannot cut the power, because a virtual iPhone writes into the files o
 
 ## Which Mac
 
-The check runs on `macos-26` with Xcode 26.6 and a virtual iPhone with iOS 26. GitHub gives such a Mac within a minute. [Capacitor 9 names Xcode 27](https://capacitorjs.com/docs/main/reference/support-policy), so a build for the store must use the machine `xcode-27`. There were often no free Macs of that kind on 28 December 2026.
+The check runs on `macos-26-intel` with Xcode 26.6 and a virtual iPhone with iOS 26. On 28 December 2026, GitHub had too few Macs with an Apple processor, and several jobs ended without one. [Capacitor 9 names Xcode 27](https://capacitorjs.com/docs/main/reference/support-policy), so a build for the store must use the machine `xcode-27`.
 
 ## Where things are
 
