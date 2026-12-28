@@ -20,7 +20,12 @@ const emit = defineEmits<{ keep: []; lose: [] }>()
 
 // The safe answer gets the focus, so Enter never loses anything.
 const safe = useTemplateRef<InstanceType<typeof PaperButton>>('safe')
-onMounted(() => (safe.value?.$el as HTMLElement | undefined)?.focus())
+const whole = useTemplateRef<HTMLElement>('whole')
+onMounted(() => {
+  ;(safe.value?.$el as HTMLElement | undefined)?.focus()
+  // Firefox moves only the focused answer into view, and not what it is about.
+  whole.value?.scrollIntoView?.({ block: 'nearest' })
+})
 
 // The page can scroll when the question comes, so an answer can stand where the
 // first button was. The second tap of a double tap must not lose anything.
@@ -34,7 +39,7 @@ onUnmounted(() => clearTimeout(timer))
 </script>
 
 <template>
-  <div class="safe-question" role="group" :aria-label="question">
+  <div ref="whole" class="safe-question" role="group" :aria-label="question">
     <slot name="question">
       <strong>{{ question }}</strong>
     </slot>
