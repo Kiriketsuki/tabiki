@@ -1,4 +1,3 @@
-import { withoutNoPlace } from '@/shared/point'
 import type { Day, Item } from '@/lib/trkip-format'
 import type { TripFolder } from '@/lib/trkip-format'
 import type {
@@ -16,6 +15,7 @@ import type {
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { cleanAttachments } from '@/domains/booking/services/attachment-cleanup'
 import { saveWithFiles, type AttachmentFiles } from './file-copies'
+import { changedDayFields, compareStops } from './compare-stops'
 import { requireUnchanged } from './unchanged-trip'
 import { mapDay } from '@/domains/trip-data/mappers/day-mapper'
 import {
@@ -24,89 +24,15 @@ import {
   type DayChange,
 } from '@/domains/trip-data/builders/update-builder'
 
-// ---------------------------------------------------------------------------
-// Normalised item shapes — only semantic content fields, no metadata
-// ---------------------------------------------------------------------------
-
-interface NormalisedItem {
-  id: string
-  type: string
-  name: string
-  time_start: string | null
-  time_end: string | null
-  duration: number | null
-  category: string | null
-  booked: boolean | null
-  location: string | null
-  cost: string | null
-}
-
-function normalizeIncomingItem(item: Item): NormalisedItem {
-  return {
-    id: item.id,
-    type: item.type,
-    name: item.name,
-    time_start: item.time_start ?? null,
-    time_end: item.time_end ?? null,
-    duration: item.duration ?? null,
-    category: item.category ?? null,
-    booked: item.booked ?? null,
-    location: item.location
-      ? JSON.stringify(withoutNoPlace(item.location))
-      : null,
-    cost: item.cost ? JSON.stringify(item.cost) : null,
-  }
-}
-
-function normalizeExistingItem(item: PersistedItem): NormalisedItem {
-  return {
-    id: item.id,
-    type: item.type,
-    name: item.name,
-    time_start: item.time_start ?? null,
-    time_end: item.time_end ?? null,
-    duration: item.duration ?? null,
-    category: item.category ?? null,
-    booked: item.booked ?? null,
-    location: item.location
-      ? JSON.stringify(withoutNoPlace(item.location))
-      : null,
-    cost: item.cost ? JSON.stringify(item.cost) : null,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Private helper
-// ---------------------------------------------------------------------------
-
+/** A person sees no difference between the two days. The IDs do not count. */
 function areDaysEqual(
-  incoming: Day,
+  incomingDay: Day,
   existingDay: PersistedDay,
   existingItems: readonly PersistedItem[],
 ): boolean {
-  // The number of a day follows from its date, so it is no difference.
-  // Compare known semantic fields on the day level — ignore extra fields and metadata
-  if ((incoming.title ?? null) !== (existingDay.title ?? null)) return false
-  if (incoming.body !== existingDay.body) return false
-
-  // cities: compare as sorted JSON strings to be order-independent
-  const incomingCities = JSON.stringify([...(incoming.cities ?? [])].sort())
-  const existingCities = JSON.stringify([...(existingDay.cities ?? [])].sort())
-  if (incomingCities !== existingCities) return false
-
-  // Compare items by sorting both by id and comparing normalised shapes
-  if (incoming.items.length !== existingItems.length) return false
-
-  const normalisedIncoming = [...incoming.items]
-    .map(normalizeIncomingItem)
-    .sort((a, b) => a.id.localeCompare(b.id))
-
-  const normalisedExisting = [...existingItems]
-    .map(normalizeExistingItem)
-    .sort((a, b) => a.id.localeCompare(b.id))
-
   return (
-    JSON.stringify(normalisedIncoming) === JSON.stringify(normalisedExisting)
+    changedDayFields({ existingDay, incomingDay }).length === 0 &&
+    compareStops(existingItems, incomingDay.items).every((row) => row.isSame)
   )
 }
 
