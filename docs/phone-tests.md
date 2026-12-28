@@ -53,6 +53,44 @@ The last line gets the pictures and the log of the phone. Look at the pictures a
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 
+**An open command can return too early.** If another app has just started Tabiki, `am start -W` returns before the process exists. Ask for the process more than one time.
+
+**A shared file needs its right.** `am start` gives the right to read only for the address after `-d`, and not for the shared file in the extras.
+
+**Two names can be the same.** A pin on the map has the name of its trip. Look for the trip inside `.field-journal`.
+
+**A restart breaks the connection.** `adb reboot` ends with an error, although the phone restarts. Compare `boot_id` before and after it, and connect again.
+
+**A copy of the phone needs a new installation.** `adb install -r` keeps the old data and restores nothing. So `android-backup.ts` first removes the app.
+
+## When a run fails
+
+1. Read the last line of the part. It says if the phone or the test failed.
+2. If it was the test, look at `fault.png` and at `phone-log.txt`. Compare the times of both before you name a cause.
+3. If a machine of GitHub failed, start only that job again with `gh run rerun <run id> --failed`. Examples are a Mac that never came, or a package that did not load.
+4. Never add a wait before you know the cause. A wait can hide a fault of the app.
+
+A new push stops all runs of the branch. So wait for a result that you need, or collect your changes.
+
+## The test app behind the link
+
+[The Android app](android-app.md#make-a-new-test-app) says how to make a new build. People have it on their phones, so make one only when the owner of the project says so. Test the update too, because it must keep their trips.
+
+The branch `test/409-install-the-test-app-with-firefox` holds that walk. It installs an older build, brings a trip into it, gets the new build with Firefox and looks for the trip.
+
+1. Before the new build, run `gh workflow run phone-check.yml --ref test/409-install-the-test-app-with-firefox`. The run keeps the build of today as `older-app` for 14 days.
+2. Make the new build.
+3. Start the same workflow with `-f branch=<run id>`. Here, `branch` takes the number of the first run.
+
+The text of the version names the last change of the pages. A change of the shell alone does not change it. The number of the build in the text of the release always changes.
+
+## What nobody has tested
+
+- A real phone of either kind, and an app with its key from a store.
+- A real copy at Google or Apple, and a move to a new phone.
+- "Open in Tabiki" on an iPhone.
+- An iPhone that ends the page while the app is in the background.
+
 ## Rules
 
 - A test uses only the made-up trip and made-up links. The logs and the pictures of the phones are public, and they can hold trip data.
