@@ -4,28 +4,69 @@
  * puts the trips there: npx tsx tests/app/iphone-backup.ts <folder of App.app>
  */
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { sampleDevice } from '../helpers/backup-device'
 import { APP, launch, PHONE, simctl, untilAppRuns } from './iphone-phone'
 
 const PAGE_MS = 20_000
 const END_MS = 2_000
+const TWO_DAYS_MS = 172_800_000
 /** The system puts this on each file that stays out of a copy at Apple. */
 const STAYS = 'com.apple.metadata:com_apple_backup_excludeItem'
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
-const placeOf = (name: string): string => {
-  const home = simctl('get_app_container', PHONE, APP, 'data').trim()
-  return join(home, 'Library/Application Support', name)
+const folderOfTheApp = (): string =>
+  simctl('get_app_container', PHONE, APP, 'data').trim()
+
+const placeOf = (name: string): string =>
+  join(folderOfTheApp(), 'Library/Application Support', name)
+
+function hasNote(path: string): boolean {
+  const notes = execFileSync('xattr', [path], { encoding: 'utf8' })
+  return notes.split('\n').includes(STAYS)
 }
 
-function staysOnThePhone(name: string): boolean {
-  const notes = execFileSync('xattr', [placeOf(name)], { encoding: 'utf8' })
-  return notes.split('\n').includes(STAYS)
+const staysOnThePhone = (name: string): boolean => hasNote(placeOf(name))
+
+/** Apple copies nothing of these: "iCloud Backup excludes them by default". */
+const NEVER_COPIED = [
+  'tmp',
+  'Library/Caches',
+  // The Mac writes this one. It holds nothing of the app.
+  '.com.apple.mobile_container_manager.metadata.plist',
+]
+
+/** All files that a copy may take. A note on a folder counts for all that is in it. */
+function filesForACopy(home: string, folder = home): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name)
+    const name = relative(home, path)
+    if (NEVER_COPIED.includes(name) || hasNote(path)) return []
+    return entry.isDirectory() ? filesForACopy(home, path) : [name]
+  })
+}
+
+/** WebKit keeps a file "origin" in the folder of each page, with the day of its start. */
+function originFiles(home: string): string[] {
+  const all = readdirSync(join(home, 'Library/WebKit'), {
+    recursive: true,
+    withFileTypes: true,
+  })
+  return all
+    .filter((entry) => entry.isFile() && entry.name === 'origin')
+    .map((entry) => join(entry.parentPath, entry.name))
 }
 
 function check(isTrue: boolean, words: string): void {
@@ -43,6 +84,14 @@ async function openApp(picture: string): Promise<void> {
   app.kill()
   await wait(END_MS)
 }
+
+const isOnlyTheDatabase = (names: readonly string[]): boolean =>
+  names.length > 0 &&
+  names.every((name) =>
+    /^Library\/Application Support\/database\/tabiki\.db(-journal)?$/.test(
+      name,
+    ),
+  )
 
 // The kill test before this one saved tickets, so both folders are there.
 check(!staysOnThePhone('database'), 'The trips go into a copy at Apple')
@@ -64,4 +113,25 @@ check(
   !existsSync(placeOf('this-phone')),
   'The words stay until a person read them',
 )
+
+// WebKit puts its folders back into the copy one day after the first start.
+const home = folderOfTheApp()
+const origins = originFiles(home)
+check(origins.length > 0, 'The web view has its own files')
+const before = new Date(Date.now() - TWO_DAYS_MS)
+for (const file of origins) utimesSync(file, before, before)
+check(
+  origins.every(
+    (file) => statSync(file).birthtimeMs <= before.getTime() + 1000,
+  ),
+  'The files of the web view look two days old',
+)
+await openApp('8-two-days-later')
+check(
+  origins.some((file) => !hasNote(dirname(file))),
+  'WebKit itself puts a folder back into the copy',
+)
+const names = filesForACopy(home)
+console.log(`These files may go into a copy: ${names.join(', ')}`)
+check(isOnlyTheDatabase(names), 'Only the database goes into a copy')
 simctl('uninstall', PHONE, APP)

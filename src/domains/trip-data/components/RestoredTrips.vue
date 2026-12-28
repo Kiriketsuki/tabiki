@@ -54,9 +54,13 @@ async function bringTickets(): Promise<void> {
         ? reason.message
         : 'Tabiki could not open this backup file. Check the ZIP file, then try again.')
   } finally {
-    // A full phone can stop after the first tickets, and the list must show it.
-    await readMissing()
     if (picker.value) picker.value.value = ''
+    try {
+      // A full phone can stop after the first tickets, and the list must show it.
+      await readMissing()
+    } catch (reason) {
+      logger.error('[backup] the list of missing tickets is old', reason)
+    }
     busy.value = false
   }
 }
