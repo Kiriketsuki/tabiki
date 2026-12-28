@@ -118,6 +118,18 @@ it('puts its line below the map and waits for that place', async () => {
   expect(space.querySelector('.reminder')?.textContent).toContain(
     'Save the map for use without a signal',
   )
+  // A reader must be able to follow this line before the signal goes.
+  const line = space.querySelector('[role="status"]')
+  expect(line?.textContent).toBe('')
+  const core = useMapCoreStore()
+  core.isOnline = false
+  await flushPromises()
+  expect(space.querySelector('[role="status"]')).toBe(line)
+  expect(line?.textContent).toContain('Your stops stay on the map')
+  core.isOnline = true
+  await flushPromises()
+  expect(line?.textContent).toBe('')
+  expect(space.querySelectorAll('[role="status"]')).toHaveLength(1)
   wrapper.unmount()
 })
 it('checks included files on each open and keeps both save times when one goes missing', async () => {
