@@ -13,7 +13,8 @@ export const APP = config.appId ?? ''
 export const START_LIMIT = 150_000
 /** Each look at a page gets this time too, because the phone draws slowly. */
 export const expect = baseExpect.configure({ timeout: START_LIMIT })
-export const ACTIVITY = `${APP}/app.tabiki.shell.MainActivity`
+const activity = (id: string) => `${id}/app.tabiki.shell.MainActivity`
+export const ACTIVITY = activity(APP)
 
 /** Runs one command on the phone and gives its answer. */
 export const adb = (...args: readonly string[]): string =>
@@ -50,10 +51,10 @@ export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
  * Opens the app and waits for its first page. Playwright lists the pages of all apps,
  * and for some seconds also the old one, so only the number of the process is safe.
  */
-export async function openApp(phone: AndroidDevice): Promise<Page> {
-  adb('am', 'start', '-W', '-n', ACTIVITY)
+export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
+  adb('am', 'start', '-W', '-n', activity(id))
   // If another app started Tabiki just before, the command does not wait for the process.
-  const processOfTheApp = () => Number(adb(`pidof ${APP} || true`))
+  const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
   await expect.poll(processOfTheApp).toBeGreaterThan(0)
   const app = processOfTheApp()
   const find = () => phone.webViews().find((view) => view.pid() === app)
@@ -66,4 +67,4 @@ export async function openApp(phone: AndroidDevice): Promise<Page> {
   return page
 }
 
-export const stopApp = () => adb('am', 'force-stop', APP)
+export const stopApp = (id = APP) => adb('am', 'force-stop', id)
