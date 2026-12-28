@@ -1,4 +1,5 @@
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { isValidDate } from '@/lib/trkip-format/validator/utils'
 import { clock, localDate, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 
@@ -19,8 +20,13 @@ const MOST_TRIPS = 20
 
 function isTrip(value: unknown): value is ComingTrip {
   const trip = value as Partial<ComingTrip> | null
-  return [trip?.id, trip?.slug, trip?.start_date, trip?.end_date].every(
-    (part) => typeof part === 'string',
+  return (
+    typeof trip?.id === 'string' &&
+    typeof trip.slug === 'string' &&
+    typeof trip.start_date === 'string' &&
+    typeof trip.end_date === 'string' &&
+    isValidDate(trip.start_date) &&
+    isValidDate(trip.end_date)
   )
 }
 
@@ -36,6 +42,7 @@ function readTrips(): readonly ComingTrip[] | undefined {
 
 export function rememberTrips(trips: readonly ComingTrip[]): void {
   const coming = trips
+    .filter(isTrip)
     .map(({ id, slug, start_date, end_date }) => ({
       id,
       slug,

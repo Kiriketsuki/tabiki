@@ -1,3 +1,5 @@
+import { isValidDate } from '@/lib/trkip-format/validator/utils'
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = [
   'Jan',
@@ -38,10 +40,14 @@ export function timeWords(start?: string, end?: string): string {
 }
 
 /** `2027-05-10` and `2027-05-16` as "10 to 16 May 2027 · 7 days". */
-export function tripDatesWords(start?: string, end?: string): string {
+export function tripDatesWords(
+  start?: string,
+  end?: string,
+  showLength = true,
+): string {
   if (!start) return ''
   const last = end || start
-  if (Number.isNaN(timeOf(start)) || Number.isNaN(timeOf(last))) {
+  if (!isValidDate(start) || !isValidDate(last)) {
     return last === start ? start : `${start} to ${last}`
   }
 
@@ -53,8 +59,8 @@ export function tripDatesWords(start?: string, end?: string): string {
   if (!end) return whole
 
   const count = Math.round((timeOf(last) - timeOf(start)) / MS_PER_DAY) + 1
-  const length = `${count} ${count === 1 ? 'day' : 'days'}`
-  if (start === last) return `${whole} · ${length}`
+  const length = showLength ? ` · ${count} ${count === 1 ? 'day' : 'days'}` : ''
+  if (start === last) return whole + length
 
   const sameYear = startYear === endYear
   const from = [
@@ -62,7 +68,7 @@ export function tripDatesWords(start?: string, end?: string): string {
     sameYear && startMonth === endMonth ? '' : startMonth,
     sameYear ? '' : startYear,
   ]
-  return `${from.filter(Boolean).join(' ')} to ${whole} · ${length}`
+  return `${from.filter(Boolean).join(' ')} to ${whole}${length}`
 }
 
 function dayMonth(date: string): string[] {
