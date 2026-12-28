@@ -244,6 +244,7 @@ describe('A trip that the phone receives from a chat', () => {
     form.setAttribute('role', 'dialog')
     form.innerHTML = '<input value="Half a thought">'
     document.body.append(form)
+    for (let i = 1; i < 50; i++) send(old + String(i).padStart(43, 'a'))
     send(current + secret)
     send(current + secret)
     await until('Open shared trip')
@@ -254,6 +255,10 @@ describe('A trip that the phone receives from a chat', () => {
     await tap('Open shared trip')
     await until(cover)
     expect(store.requests).toBe(0)
+    await tap('Open trip')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe('trip-detail'),
+    )
     app.unmount()
   })
 

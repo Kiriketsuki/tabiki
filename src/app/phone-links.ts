@@ -23,12 +23,12 @@ export async function receiveLinks(router: Router): Promise<void> {
     const mark = url.indexOf('#')
     if (!SHARE_PAGE.test(mark < 0 ? url : url.slice(0, mark))) return
     const secret = mark < 0 ? '' : url.slice(mark + 1)
-    const same = incomingLink.value?.secret === secret
+    const alreadyWaiting = incomingLink.value !== null
     keepLink(secret)
     if (navigating || router.currentRoute.value.name === 'open-link') return
     // A window has no route guard. The person can finish the form first.
     if (openParts().length) {
-      if (!same) {
+      if (!alreadyWaiting) {
         alert(
           'A shared trip waits. Close the open window, then tap "Open shared trip".',
         )
