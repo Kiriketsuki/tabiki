@@ -8,11 +8,22 @@ import { isBackupLink, type BackupLink } from './backup-links'
 
 const LINKS_FILE = 'links.json'
 
+/** The names of the trips and files that the device could not read for the backup. */
+export interface LeftOut {
+  readonly trips: readonly string[]
+  readonly files: readonly string[]
+}
+
 interface Manifest {
   version: number
   trips: string[]
   checksums: Record<string, string>
+  /** A backup of an older version does not say what is missing. */
+  left_out?: LeftOut
 }
+
+const isNames = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((name) => typeof name === 'string')
 
 export class BackupError extends Error {}
 
@@ -163,7 +174,11 @@ async function packTrip(
     })),
   }
   await add(folder + 'records.json', strToU8(JSON.stringify(records, null, 2)))
-  return { files, checksums }
+  const saved = new Set(data.booking_attachments.map((file) => file.id))
+  const leftOut = trip.booking_attachments
+    .filter((file) => !saved.has(file.id))
+    .map((file) => file.filename)
+  return { files, checksums, leftOut }
 }
 
 export async function packBackup(
@@ -175,6 +190,8 @@ export async function packBackup(
   linksOf: (saved: readonly string[]) => readonly BackupLink[] = () => [],
   /** Gets each trip that is in the backup with all of its files. */
   complete?: (trip: TripBackup['trip']) => void,
+  /** The names of the trips that the database could not read. */
+  unread: readonly string[] = [],
 ) {
   if (!trips.length) throw new BackupError('There are no trips to back up.')
   const files: Record<string, Uint8Array> = {
@@ -185,6 +202,7 @@ export async function packBackup(
     trips: [],
     checksums: { 'rates.json': await digest(files['rates.json']) },
   }
+  const leftOut = { trips: [...unread], files: [] as string[] }
   for (const trip of trips) {
     try {
       // Publish the folder only after both the readable export and the records succeed.
@@ -196,8 +214,10 @@ export async function packBackup(
       Object.assign(files, packed.files)
       Object.assign(manifest.checksums, packed.checksums)
       manifest.trips.push(trip.trip.id)
+      leftOut.files.push(...packed.leftOut)
       if (isComplete) complete?.(trip.trip)
     } catch {
+      leftOut.trips.push(trip.trip.name)
       skippedTrip?.(trip.trip.name)
     }
   }
@@ -209,7 +229,9 @@ export async function packBackup(
     files[LINKS_FILE] = strToU8(JSON.stringify(links))
     manifest.checksums[LINKS_FILE] = await digest(files[LINKS_FILE])
   }
-  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2))
+  files['manifest.json'] = strToU8(
+    JSON.stringify({ ...manifest, left_out: leftOut }, null, 2),
+  )
   // Store files directly. Photos and PDFs usually have their own compression.
   return zipSync(files, { level: 0 })
 }
@@ -246,6 +268,8 @@ export async function unpackBackup(archive: Uint8Array) {
     Array.isArray(manifest.trips) &&
       new Set(manifest.trips).size === manifest.trips.length,
   )
+  const leftOut = manifest.left_out
+  check(!leftOut || (isNames(leftOut.trips) && isNames(leftOut.files)))
   async function verified(name: string) {
     const bytes = files[root + name]
     check(bytes && (await digest(bytes)) === manifest.checksums[name])
@@ -294,5 +318,5 @@ export async function unpackBackup(archive: Uint8Array) {
     }
     trips.push(data)
   }
-  return { trips, rates, links, attachments, hashes }
+  return { trips, rates, links, attachments, hashes, leftOut }
 }

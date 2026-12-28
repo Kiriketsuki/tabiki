@@ -96,7 +96,7 @@ export class AttachmentService {
     if (parts.length !== 2 || !parts.every(Boolean)) {
       throw new Error('Invalid attachment path.')
     }
-    await attachmentStore().add(path, file)
+    await (await attachmentStore()).add(path, file)
     // Each new file comes through here: from the person, a backup or an import.
     if (isPdf({ mime_type: file.type, filename: path })) {
       void import('./pdf-viewer')
@@ -136,7 +136,7 @@ export class AttachmentService {
       throw new Error(`Invalid attachment path "${path}"`)
     }
 
-    const saved = await attachmentStore().get(path)
+    const saved = await (await attachmentStore()).get(path)
     if (saved) return saved
     const parent = await legacyParent(parts.slice(0, -1))
     const fileHandle = await parent.getFileHandle(parts.at(-1) as string)
@@ -156,7 +156,7 @@ export class AttachmentService {
     const parts = path.split('/').filter(Boolean)
     if (parts.length < 2) return
 
-    if (await attachmentStore().remove(path)) return
+    if (await (await attachmentStore()).remove(path)) return
     try {
       const parent = await legacyParent(parts.slice(0, -1))
       await parent.removeEntry(parts.at(-1) as string)
@@ -170,7 +170,7 @@ export class AttachmentService {
   async listAttachmentPaths(): Promise<string[]> {
     // Without a cross-tab lock another tab may be saving a new attachment.
     if (!globalThis.navigator?.locks || !globalThis.indexedDB) return []
-    const paths = await attachmentStore().paths()
+    const paths = await (await attachmentStore()).paths()
     const legacy: string[] = []
     try {
       await collectFiles(await legacyParent([]), '', legacy)
