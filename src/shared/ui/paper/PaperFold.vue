@@ -2,7 +2,7 @@
 import FieldIcon from '../FieldIcon.vue'
 
 /** Words that open more at the same place. The arrow turns up while it is open. */
-defineProps<{ label: string }>()
+defineProps<{ label: string; detail?: string }>()
 const open = defineModel<boolean>('open', { default: false })
 </script>
 
@@ -13,10 +13,14 @@ const open = defineModel<boolean>('open', { default: false })
     @toggle="open = ($event.target as HTMLDetailsElement).open"
   >
     <summary>
-      {{ label }}
+      <span v-if="detail">
+        {{ label }}
+        <small>{{ detail }}</small>
+      </span>
+      <template v-else>{{ label }}</template>
       <FieldIcon :name="open ? 'up' : 'down'" />
     </summary>
-    <slot />
+    <slot :open="open" />
   </details>
 </template>
 
@@ -41,6 +45,15 @@ summary {
 /* WebKit draws the triangle of the browser with its own part. */
 summary::-webkit-details-marker {
   display: none;
+}
+
+summary span {
+  padding-block: var(--paper-gap);
+  min-inline-size: 0;
+}
+
+summary small {
+  display: block;
 }
 
 svg {
