@@ -139,8 +139,8 @@ async function startFirst(page: Page): Promise<void> {
   await expect(page.getByText(notice)).toHaveCount(0)
 }
 
-async function publish(page: Page) {
-  server.site = second
+async function publish(page: Page, site = second) {
+  server.site = site
   await page.bringToFront()
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange')),
@@ -378,31 +378,33 @@ test.describe('the PDF viewer', () => {
     await openTicketOffline(page)
   })
 
-  test('is there for a ticket that comes while the update from the live version waits', async ({
-    page,
-    context,
-  }) => {
-    await publish(page)
-    // The live version does not keep the viewer apart, and it never asks for it.
-    server.isMissing = (path) => VIEWER.test(path)
-    const before = await keptViewer(page)
-    await restoreTicketHere(page, 'ticket.pdf')
-    expect(before).toHaveLength(2)
-    await context.setOffline(true)
-    // The new version also starts without a signal, when no page is open any more.
-    let later = await context.newPage()
-    await page.close()
-    await expect(async () => {
-      // The browser changes the version a moment after the last page closed.
-      await later.close()
-      later = await context.newPage()
-      await later.goto(origin + '/settings')
-      await expect(later.getByText('Version ' + version)).toBeVisible({
-        timeout: 5_000,
-      })
-    }).toPass({ timeout: 60_000 })
-    await openTicketOffline(later)
-  })
+  for (const viewer of ['the same viewer', 'another viewer']) {
+    test(`is there for a ticket that comes while the update from the live version waits with ${viewer}`, async ({
+      page,
+      context,
+    }) => {
+      await publish(page, viewer === 'another viewer' ? newViewer : second)
+      // The live version does not keep the viewer apart, and it never asks for it.
+      server.isMissing = (path) => VIEWER.test(path)
+      const before = await keptViewer(page)
+      await restoreTicketHere(page, 'ticket.pdf')
+      expect(before).toHaveLength(2)
+      await context.setOffline(true)
+      // The new version also starts without a signal, when no page is open any more.
+      let later = await context.newPage()
+      await page.close()
+      await expect(async () => {
+        // The browser changes the version a moment after the last page closed.
+        await later.close()
+        later = await context.newPage()
+        await later.goto(origin + '/settings')
+        await expect(later.getByText('Version ' + version)).toBeVisible({
+          timeout: 5_000,
+        })
+      }).toPass({ timeout: 60_000 })
+      await openTicketOffline(later)
+    })
+  }
 
   test('leaves a phone without a file in the update from the live version', async ({
     page,
