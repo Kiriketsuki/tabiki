@@ -324,14 +324,18 @@ describe('The short form of a booking', () => {
   })
 
   it.each([
-    ['flight', 'Departure', 'Arrival', 'Airline'],
-    ['hotel', 'Check-in', 'Check-out', 'Company'],
-    ['activity', 'Start', 'End', 'Company'],
-    ['generic', 'Start', 'End', 'Company'],
-    ['restaurant', 'Date', undefined, 'Company'],
-  ])('asks each thing once for %s', async (kind, start, end, company) => {
+    ['flight', 'Departure', 'Arrival', 'Airline', 'Flight to Lisbon'],
+    ['hotel', 'Check-in', 'Check-out', 'Company', 'Hotel in Lisbon'],
+    ['activity', 'Start', 'End', 'Company', 'Visit to the aquarium'],
+    ['generic', 'Start', 'End', 'Company', 'Train to Porto'],
+    ['restaurant', 'Date', undefined, 'Company', 'Dinner in Alfama'],
+  ])('asks each thing once for %s', async (...row) => {
+    const [kind, start, end, company, example] = row
     const wrapper = mountWith()
     await wrapper.get('#booking-kind').setValue(kind)
+    expect(wrapper.get('#booking-name').attributes('placeholder')).toBe(
+      `for example ${example}`,
+    )
     const words = labels(wrapper)
     const known = ['Departure', 'Arrival', 'Check-in', 'Check-out']
     const dates = words.filter((word) =>

@@ -69,6 +69,14 @@ interface FormState {
   linkedItemIds: string[]
 }
 
+const EXAMPLES: Readonly<Record<BookingType, string>> = {
+  flight: 'Flight to Lisbon',
+  hotel: 'Hotel in Lisbon',
+  activity: 'Visit to the aquarium',
+  restaurant: 'Dinner in Alfama',
+  generic: 'Train to Porto',
+}
+
 const props = defineProps<{
   tripId: string
   booking?: PersistedBooking | null
@@ -291,7 +299,7 @@ async function handleSubmit(): Promise<void> {
         id="booking-name"
         v-model="state.name"
         label="Name"
-        placeholder="for example Flight to Lisbon"
+        :placeholder="`for example ${EXAMPLES[state.type]}`"
         :error="nameFault"
       />
       <PaperField v-model="state.confirmation_code" label="Booking code" />
