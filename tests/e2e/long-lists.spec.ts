@@ -93,6 +93,14 @@ for (const viewport of SIZES) {
       expect((day?.y ?? 0) + (day?.height ?? 0)).toBeLessThanOrEqual(
         (bar?.y ?? 0) + 1,
       )
+      // The list or the map stands below the title, and no empty band.
+      const map = page.locator('.trip-map-surface__frame')
+      if (!(await map.isVisible())) {
+        const title = await page.locator('.trip-detail__banner').boundingBox()
+        const tabs = await page.getByRole('tablist').boundingBox()
+        const band = (tabs?.y ?? 0) - (title?.y ?? 0) - (title?.height ?? 0)
+        expect(band).toBeLessThanOrEqual(60)
+      }
     })
 
     test('no sum of the budget stands alone at the right', async ({
