@@ -182,5 +182,7 @@ test('a new stop shows on a small phone that more fields follow', async ({
   const save = (await form
     .getByRole('button', { name: 'Save', exact: true })
     .boundingBox())!
-  expect(more.y + more.height).toBeLessThanOrEqual(save.y)
+  // The word stands in the middle of its row. The list ends one gap above "Save".
+  const GAP = 8
+  expect(more.y + more.height / 2 + GAP).toBeLessThanOrEqual(save.y - GAP)
 })
