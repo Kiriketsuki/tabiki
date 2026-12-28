@@ -44,7 +44,7 @@ public class PhoneBackupPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func state(_ call: CAPPluginCall) {
-        call.resolve(["wasRestored": wasRestored, "copy": "possible"])
+        call.resolve(["wasRestored": wasRestored, "copy": "at-apple"])
     }
 
     /// The person read the words about the restored trips.

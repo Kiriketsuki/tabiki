@@ -4,7 +4,7 @@ import { registerPlugin } from '@capacitor/core'
  * What the phone can do with its own copy of the trips. `possible` is no promise,
  * because no phone tells an app if its backup is on.
  */
-export type PhoneCopy = 'possible' | 'no-lock' | 'old-phone'
+export type PhoneCopy = 'possible' | 'at-apple' | 'no-lock' | 'old-phone'
 
 interface PhoneBackupState {
   /** The phone brought the trips back, and nobody read the words about it yet. */
