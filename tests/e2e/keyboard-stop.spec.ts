@@ -73,6 +73,22 @@ test('the selected tab keeps its line in forced colours', async ({ page, browser
   await expect(page.getByRole('tab', { selected: false }).first()).toHaveCSS('text-decoration-line', 'none')
 })
 
+test('more contrast gives the quiet words full ink and a thicker focus line', async ({ page }) => {
+  await stubNetwork(page)
+  await page.goto('/settings')
+  const choices = page.getByRole('group', { name: 'Colours' })
+  const other = choices.getByRole('button', { pressed: false }).first()
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, contrast: 'more', reducedMotion: 'reduce' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+    await other.focus()
+    await expect(other).toHaveCSS('outline-width', '3px')
+    const ink = await choices.getByRole('button', { pressed: true }).evaluate((el) => getComputedStyle(el).color)
+    await expect(other).toHaveCSS('color', ink)
+    await expect(choices).toHaveCSS('scroll-behavior', 'auto')
+  }
+})
+
 test('the arrow keys move between the parts of a trip', async ({ page }) => {
   await stubNetwork(page)
   await importSample(page)

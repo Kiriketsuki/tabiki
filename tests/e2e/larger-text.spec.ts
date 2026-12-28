@@ -146,6 +146,27 @@ test.describe('windows at 320 pixels with twice the text size', () => {
   })
 })
 
+test('the largest phone text leaves the stops and the bottom bar in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 414, height: 896 })
+  await fillPhone(page)
+  await setTextSize(page, 312)
+  await page.goto('/')
+  const heading = page.getByRole('heading', { name: 'Your trips' })
+  await expect(heading).toBeVisible()
+  expect(await heading.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return el.clientHeight / parseFloat(style.lineHeight)
+  })).toBeLessThanOrEqual(2.1)
+  await page.goto(sample)
+  await expect(page.locator('.open-day__stops button').first()).toBeVisible()
+  const panel = page.getByRole('tabpanel')
+  await expect.poll(() => panel.evaluate((el) => el.clientHeight)).toBeGreaterThan(135)
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  for (const link of await page.getByRole('navigation', { name: 'Main navigation' }).locator('a,button').all()) {
+    await expect(link).toBeInViewport({ ratio: 1 })
+  }
+})
+
 for (const [name, width, height, percent, trip] of [
   ['text at 200 percent', 390, 664, 200, sampleTrip],
   ['text at 200 percent on a small phone', 320, 568, 200, sampleTrip],
