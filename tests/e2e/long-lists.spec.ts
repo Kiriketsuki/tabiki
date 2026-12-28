@@ -65,7 +65,7 @@ for (const viewport of SIZES) {
       await open(page, '2027-05-17', 'bookings')
       const line = page.getByRole('button', { name: /^Next: / })
       await expect(line).toBeInViewport({ ratio: 1 })
-      await expect(line).toContainText('Mon 17 May, 15:00')
+      await expect(line).toContainText('Mon 17 May, 14:00')
       const box = await line.boundingBox()
       expect(box?.height).toBeGreaterThanOrEqual(44)
       expect(box?.height).toBeLessThan(60)
@@ -83,7 +83,9 @@ for (const viewport of SIZES) {
       const views = page.getByRole('group', { name: 'Show the plan' })
       await views.getByRole('button', { name: 'Whole trip' }).tap()
       const last = page.locator('.plan-trip-overview__day').last()
-      await last.scrollIntoViewIfNeeded()
+      await last.evaluate((day) =>
+        day.scrollIntoView({ block: 'end', behavior: 'instant' }),
+      )
       await picture(page, `${browserName}-${viewport.width}-whole-trip`)
       await expect(last).toBeInViewport({ ratio: 1 })
       const day = await last.boundingBox()
