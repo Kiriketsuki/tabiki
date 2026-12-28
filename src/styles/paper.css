@@ -22,6 +22,8 @@
   --paper-number: 1.5rem;
   /* A narrower column breaks a time or a common word. */
   --paper-words: 10rem;
+  /* A long notice scrolls, so that the page below it stays on a short phone. */
+  --paper-notice: min(3 * var(--paper-hit), 25dvh);
   /* Keep each maker of the map on one line as the small print grows. */
   --paper-credit: max(calc(3.75 * var(--paper-hit)), 7em);
 

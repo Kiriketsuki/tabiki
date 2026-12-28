@@ -27,7 +27,8 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "IncomingFiles")
 public class IncomingFilesPlugin extends Plugin {
 
-    private static final String TAKEN = "app.tabiki.taken";
+    /** Android can bring an app back with its first intent, and that file came already. */
+    static final String TAKEN = "app.tabiki.taken";
     /** Tabiki keeps files of 25 MB. A larger copy only fills the phone. */
     private static final long LARGEST_COPY = 100L * 1024 * 1024;
 

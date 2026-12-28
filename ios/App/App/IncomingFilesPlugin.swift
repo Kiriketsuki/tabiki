@@ -67,7 +67,8 @@ public class IncomingFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func clear(_ call: CAPPluginCall) {
         let name = URL(string: call.getString("address") ?? "")?.lastPathComponent ?? ""
         line.async { [self] in
-            if !name.isEmpty { try? files.removeItem(at: folder.appendingPathComponent(name)) }
+            // Each copy has a name of this form. No other name comes from this part.
+            if UUID(uuidString: name) != nil { try? files.removeItem(at: folder.appendingPathComponent(name)) }
             call.resolve()
         }
     }

@@ -4,6 +4,9 @@ import { SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import type { Step } from '../../src/shared/measure'
 import type { ISqliteAdapter } from '../../src/shared/db/SqliteAdapter'
 
+export type FinishedSpan = { name: Step; spanId: string }
+export type TracePage = typeof window & { finishedSpans: FinishedSpan[] }
+
 function localTracer() {
   if (location.hostname !== '127.0.0.1' || location.protocol !== 'http:') return
   const { traceparent } = window as Window & { traceparent?: string }
@@ -17,11 +20,15 @@ function localTracer() {
   })
   const exporter = new OTLPTraceExporter({
     url: location.origin + '/v1/traces',
+    // Allow the whole sample (38 spans) to finish before any response arrives.
+    concurrencyLimit: 64,
   })
   const provider = new TracerProvider({
     spanProcessors: [new SimpleSpanProcessor({ exporter })],
   })
   const tracer = provider.getTracer('tabiki-test')
+  const finishedSpans: FinishedSpan[] = []
+  Object.assign(window, { finishedSpans })
   return (step: Step) => {
     const options =
       step === 'start' ? { startTime: performance.timeOrigin } : {}
@@ -29,6 +36,7 @@ function localTracer() {
     return (failed = false) => {
       if (failed) span.setStatus({ code: SpanStatusCode.ERROR })
       span.end()
+      finishedSpans.push({ name: step, spanId: span.spanContext().spanId })
     }
   }
 }

@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
 import { receiveFiles } from '@/app/phone-incoming'
 import {
+  addWaitingFile,
   hasFailedFile,
   removeWaitingFile,
   reportFailedFile,
+  setSavingFile,
   waitingFiles,
 } from '@/shared/incoming-file'
 
@@ -62,6 +64,17 @@ describe('A file from another app', () => {
     phone.listener?.(FILE)
     phone.listener?.({ ...FILE, address: 'b', name: 'hotel.pdf' })
     await vi.waitFor(() => expect(names()).toEqual(['ticket.pdf', 'hotel.pdf']))
+  })
+
+  it('does not open the question of another file during a save', async () => {
+    const other = new File(['pdf'], 'hotel.pdf')
+    addWaitingFile(other)
+    setSavingFile(other)
+    phone.listener?.(FILE)
+    await vi.waitFor(() => expect(phone.clear).toHaveBeenCalledOnce())
+    setSavingFile(undefined)
+    expect(push).not.toHaveBeenCalled()
+    expect(names()).toEqual(['hotel.pdf', 'ticket.pdf'])
   })
 
   it('leaves an open window alone and tells that the file waits', async () => {
