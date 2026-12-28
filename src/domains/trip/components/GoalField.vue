@@ -102,8 +102,9 @@ defineExpose({ finish, hasText: () => text.value.trim() !== '' })
         <FieldIcon name="pin" />
         <span>
           <strong>{{ goal.name }}</strong>
-          <small>{{
-            goal.country ? countryName(goal.country) : 'Not on the map'
+          <small v-if="!goal.place">Not on the map</small>
+          <small v-else-if="goal.country">{{
+            countryName(goal.country)
           }}</small>
         </span>
         <PaperButton

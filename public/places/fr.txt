@@ -1,4 +1,4 @@
-d9292885
+a1777086
 Andorre
 Andorre-la-Vieille
 
@@ -52,7 +52,6 @@ Corridor du Wakhan
 
 
 Saint John's
-Prokletije
 Albanie
 Riviera albanaise
 
@@ -138,8 +137,6 @@ Erevan
 
 
 Cabinda
-bassin du Congo
-chutes Epupa
 
 chutes de Kalandula
 
@@ -247,10 +244,8 @@ Autriche
 
 
 
-Alpes bavaroises
 
 
-forêt de Bohême
 Brégence
 
 
@@ -281,7 +276,6 @@ Hall en Tyrol
 
 
 parc national des Hohe Tauern
-
 
 
 
@@ -511,7 +505,6 @@ péninsule de Tasman
 île Thursday
 îles Tiwi
 
-îles du détroit de Torrès
 
 
 
@@ -546,7 +539,6 @@ Gandja
 parc national de Göygöl
 
 
-Karabagh
 
 
 
@@ -654,13 +646,11 @@ Thakurgaon
 Alost
 Aerschot
 Anvers
-Ardenne
 
 
 Avelghem
 Baerle
 
-beffrois de Belgique et de France
 Belgique
 
 
@@ -683,7 +673,6 @@ Dixmude
 Flandre-Orientale
 
 
-Flandre
 Brabant flamand
 
 
@@ -721,7 +710,6 @@ Malines
 Nieuport
 Ostende
 Audenarde
-
 
 Roulers
 Saint-Vith
@@ -766,7 +754,6 @@ réserve totale de faune d'Arly
 
 Assénovgrad
 Baltchik
-Grand Balkan
 
 
 Bélogradtchik
@@ -834,13 +821,10 @@ Vitocha
 
 
 Muharraq
-Arabie
 Bahreïn
 
-îles Hawar
 Madinat 'Isa
 
-golfe Persique
 
 
 Gouvernorat méridional
@@ -860,7 +844,6 @@ Bujumbura-Mairie
 
 parc national de la Pendjari
 
-parc national du W
 
 
 Bangar
@@ -917,7 +900,6 @@ route des Yungas
 
 
 
-Amazone
 
 
 
@@ -1105,7 +1087,6 @@ Région métropolitaine de São Paulo
 
 parc national de l'Iguaçu
 
-chutes d'Iguazú
 
 
 
@@ -1202,7 +1183,6 @@ parc national des Lençóis Maranhenses
 
 
 
-mont Roraima
 
 
 
@@ -1231,8 +1211,6 @@ Région Nord du Brésil
 
 
 
-
-Paraguay
 
 
 
@@ -1540,14 +1518,12 @@ Toledo
 Acadie
 
 
-route de l'Alaska
 
 parc provincial Algonquin
 
 
 île d'Anticosti
 
-Appalaches
 
 Provinces de l'Atlantique
 parc national Aulavik
@@ -1588,7 +1564,6 @@ Prairies canadiennes
 Rocheuses canadiennes
 
 île du Cap-Breton
-chaîne des Cascades
 
 
 
@@ -1640,9 +1615,6 @@ parc national des Glaciers
 
 Grand Sudbury
 Grand Toronto
-Grands Lacs
-Grandes Plaines
-montagnes Vertes
 
 parc national du Gros-Morne
 
@@ -1676,8 +1648,6 @@ parc national de Kootenay
 
 
 
-lac des Bois
-lac Ontario
 
 
 
@@ -1729,7 +1699,7 @@ Terre-Neuve-et-Labrador
 
 
 
-chutes du Niagara
+
 
 comté de Norfolk
 
@@ -1748,7 +1718,6 @@ Nouvelle-Écosse
 
 
 
-Nord-Ouest Pacifique
 
 
 
@@ -1784,7 +1753,6 @@ canal Rideau
 parc national du Mont-Riding
 
 
-montagnes Rocheuses
 
 
 île de Sable
@@ -1830,7 +1798,6 @@ parc provincial de Tatshenshini-Alsek
 parc national de Terra-Nova
 
 
-archipel des Mille-Îles
 
 
 
@@ -1849,7 +1816,6 @@ route Transcanadienne
 
 
 
-parc international de la paix Waterton-Glacier
 parc national des Lacs-Waterton
 
 Ouest canadien
@@ -1967,8 +1933,6 @@ Alpes suisses Jungfrau-Aletsch
 
 
 
-lac de Constance
-Léman
 
 
 
@@ -1997,7 +1961,6 @@ district de Plessur
 
 
 
-Rhin
 
 Suisse romande
 
@@ -2065,7 +2028,6 @@ Palmerston
 parc national Alberto de Agostini
 
 
-cordillère des Andes
 
 Araucanie
 
@@ -2097,7 +2059,6 @@ Région des Fleuves
 île Mocha
 
 
-Patagonie
 
 
 
@@ -2115,7 +2076,6 @@ parc national de Rapa Nui
 
 
 
-Terre de Feu
 parc national Torres del Paine
 
 
@@ -2152,7 +2112,6 @@ Altay
 
 Xian autonome li de Baisha
 
-chutes de Ban Gioc
 
 
 
@@ -2167,7 +2126,6 @@ Pékin
 lac Karakul
 
 
-Asie centrale
 
 
 
@@ -2234,7 +2192,6 @@ préfecture autonome tibétaine de Gannan
 
 préfecture autonome tibétaine de Garzê
 
-désert de Gobi
 
 
 
@@ -2273,7 +2230,6 @@ district de Hechuan
 
 
 
-Himalaya
 
 
 
@@ -2330,7 +2286,6 @@ vallée de Jiuzhaigou
 Kaili
 
 Xian de Kangding
-route du Karakorum
 
 Kachgar
 Khorgas
@@ -2382,13 +2337,11 @@ Mangshi
 
 xian de Minhou
 mont Emei
-Everest
 mont Heng
 mont Hua
 mont Jiuhua
 mont Kailash
 mont Lu
-mont Paektu
 mont Sanqing
 mont Song
 mont Tai
@@ -2413,8 +2366,6 @@ Dongbei
 Xibei
 préfecture de Nyingchi
 Ordos
-Pamir
-lac Pangong
 
 
 îles Paracels
@@ -2496,7 +2447,6 @@ Xinan
 
 
 
-bassin du Tarim
 Tashkurgan
 Xian de Tengchong
 
@@ -2651,7 +2601,6 @@ Colombie
 
 
 
-Région de Darién
 
 
 
@@ -2730,7 +2679,6 @@ parc national Corcovado
 
 Guanacaste
 
-parc international La Amistad
 
 Puerto Limón
 Limón
@@ -2917,7 +2865,6 @@ Vysočina
 
 
 
-Mur de Berlin
 Aix-la-Chapelle
 
 
@@ -3071,9 +3018,7 @@ parc national de l'Eifel
 
 
 
-Montagnes gréseuses de l'Elbe
 Eltville
-
 
 
 
@@ -3333,7 +3278,6 @@ Offenbourg
 Oldenbourg
 
 Oranienbourg
-Monts Métallifères
 
 
 
@@ -3540,7 +3484,6 @@ Wurtzbourg
 
 
 Ballerup
-baie de Kiel
 
 
 Copenhague
@@ -3553,7 +3496,6 @@ Fåborg
 
 
 
-îles de la Frise
 Fionie
 Grenå
 Gribskov
@@ -3579,10 +3521,7 @@ Elseneur
 
 
 
-
-
 Jutland-du-Nord
-îles frisonnes septentrionales
 
 
 
@@ -3612,7 +3551,6 @@ Stevns
 
 
 
-mer des Wadden
 Sjælland-Occidental
 Seeland
 
@@ -3622,7 +3560,6 @@ parc national de Morne Trois Pitons
 
 
 République dominicaine
-
 
 
 San Fernando de Monte Cristi
@@ -3638,7 +3575,6 @@ Algérie
 Sahara algérien
 Alger
 
-Atlas
 
 
 
@@ -3815,14 +3751,9 @@ Mansourah
 Moyenne-Égypte
 Al-Minya
 mont Sinaï
-Nil
-Afrique du Nord
-Nubie
 
 
 Rosette
-
-
 
 Saqqarah
 Charm el-Cheikh
@@ -3860,7 +3791,6 @@ parc national d'Aigüestortes et lac Saint-Maurice
 
 
 
-
 Algésiras
 
 
@@ -3876,7 +3806,6 @@ province d'Almería
 Altée
 
 
-forêts primaires de hêtres des Carpates et forêts anciennes de hêtres d’Allemagne
 Andalousie
 
 
@@ -4036,7 +3965,6 @@ Fontarrabie
 
 
 
-péninsule Ibérique
 
 
 
@@ -4098,10 +4026,8 @@ Manrèse
 
 
 
-mer Méditerranée
 
 Minorque
-
 
 
 
@@ -4159,7 +4085,6 @@ Plasence
 
 
 
-Sites d'art rupestre préhistorique de la vallée de Côa
 province d'Alicante
 province de Grenade
 province de Huelva
@@ -4168,7 +4093,6 @@ province de Salamanque
 province de Séville
 province de Tarragone
 province de Valence
-
 
 
 
@@ -4245,7 +4169,6 @@ parc national et naturel de Sierra Nevada
 
 
 
-Europe du Sud
 Espagne
 
 parc national des Tablas de Daimiel
@@ -4329,7 +4252,6 @@ dépression de Danakil
 
 
 Hawassa
-Corne de l'Afrique
 Djidjiga
 
 Konso
@@ -4357,7 +4279,6 @@ archipel finlandais
 
 Aura (commune de Finlande)
 Aura
-mer Baltique
 
 Finlande centrale
 Ostrobotnie-Centrale
@@ -4368,7 +4289,6 @@ Finlande orientale
 
 
 
-route européenne 4
 
 Finlande
 Région des lacs de Finlande
@@ -4609,7 +4529,6 @@ parc national de Pyhä-Luosto
 
 
 
-canal de Saimaa
 
 
 
@@ -4714,17 +4633,6 @@ Port Stanley
 
 
 État de Yap
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -5547,7 +5455,6 @@ parc national de Cairngorms
 
 
 
-
 îles Caïmans
 
 îles Anglo-Normandes
@@ -5616,7 +5523,6 @@ comté de Tyrone
 
 
 
-Chypre
 
 
 
@@ -5730,9 +5636,7 @@ péninsule de Gower
 
 
 
-
 Grand Manchester
-
 
 
 
@@ -6136,9 +6040,9 @@ Yorkshire du Sud
 
 
 
+
 Saint David's
 
-Saint George's
 
 
 
@@ -6364,7 +6268,6 @@ Sékondi
 Haut Ghana oriental
 Haut Ghana occidental
 
-Afrique de l’Ouest
 
 
 
@@ -6394,7 +6297,6 @@ Guinée
 
 
 
-réserve naturelle intégrale du Mont Nimba
 Annobón
 
 
@@ -6407,7 +6309,6 @@ Guinée équatoriale
 Région continentale
 district régional d'Achaïe
 
-mer Égée
 Égine
 district régional d'Étolie-Acarnanie
 
@@ -6505,7 +6406,6 @@ Nome de Kavala
 Cythère
 
 nome de Laconie
-lac Prespa
 
 
 district régional de Lárissa
@@ -6571,7 +6471,6 @@ Le Pirée
 Réthymnon
 district régional de Réthymnon
 
-Rhodopes
 
 
 Santorin
@@ -6600,7 +6499,6 @@ Thirassía
 Thessalonique
 district régional de Thessalonique
 Thessalie
-
 Thrace occidentale
 
 
@@ -6760,7 +6658,6 @@ parc national de Risnjak
 
 
 
-serbo-croate
 
 
 
@@ -6770,11 +6667,9 @@ Slavonie
 
 
 Split-Dalmatie
-
 Ston
 
 
-Syrmie
 
 
 
@@ -6806,7 +6701,6 @@ Syrmie
 
 île de la Tortue
 
-Alpes
 
 Bács-Kiskun
 
@@ -6826,14 +6720,12 @@ Borsod-Abaúj-Zemplén
 
 
 
-Carpates
 
 
 Hongrie centrale
 Transdanubie centrale
 
 Csongrád-Csanád
-
 
 parc national Duna-Dráva
 
@@ -6888,7 +6780,6 @@ Komárom-Esztergom
 
 
 lac Balaton
-lac de Neusiedl
 lac Tisza
 
 
@@ -6956,7 +6847,6 @@ Székesfehérvár
 
 
 
-Tokaj-Hegyalja
 Tolna
 
 
@@ -7013,7 +6903,6 @@ Bintan
 
 
 
-
 kabupaten de Brebes
 parc national de Bromo-Tengger-Semeru
 parc national de Bukit Barisan Selatan
@@ -7059,7 +6948,6 @@ parc national de Komodo
 
 lac Toba
 
-Petites îles de la Sonde
 
 Lombok
 parc national de Lore Lindu
@@ -7070,7 +6958,6 @@ Maduraenne
 
 
 
-Insulinde
 Moluques
 
 
@@ -7089,7 +6976,6 @@ Slamet
 Merapi
 Sinabung
 Tambora
-Nouvelle-Guinée
 
 Nias
 Sulawesi du Nord
@@ -7135,7 +7021,6 @@ Sanur
 
 
 
-
 Sulawesi du Sud-Est
 Kalimantan du Sud
 Sulawesi du Sud
@@ -7163,7 +7048,6 @@ parc national de Tanjung Puting
 Ternate
 îles Seribu
 Tidore
-
 îles Togian
 
 
@@ -7194,7 +7078,6 @@ Timor occidental
 
 îles Blasket
 
-îles Britanniques
 
 
 
@@ -7254,7 +7137,6 @@ parc national de Glenveagh
 
 
 
-Irlande
 
 
 
@@ -7311,12 +7193,10 @@ Beït-Shéarim
 Bet Shemesh
 
 Césarée
-mer Morte
 
 
 
 
-plateau du Golan
 Goush Etzion
 
 
@@ -7324,10 +7204,7 @@ Goush Etzion
 
 
 
-
 vallée de Jezreel
-désert de Judée
-monts de Judée
 
 
 
@@ -7340,7 +7217,6 @@ Modiin-Maccabim-Reout
 mont Carmel
 mont Herzl
 mont des Oliviers
-mont Scopus
 mont Sion
 
 
@@ -7367,7 +7243,6 @@ Sharon
 Megiddo
 Tibériade
 Haute Galilée
-Cisjordanie
 
 Zikhron Yaakov
 
@@ -7450,14 +7325,12 @@ Bareli
 
 
 
-golfe du Bengale
 
 
 district de Belgaum
 
 
 
-Bengale
 
 Baharampur
 
@@ -7610,12 +7483,10 @@ Gange
 
 
 Division de Garhwal
-Gaur
 
 
 
 parc national et sanctuaire faunique de Gir
-
 
 
 
@@ -7711,7 +7582,6 @@ district de Gulbarga
 
 
 
-Kangchenjunga
 
 district de Kancheepuram
 
@@ -7741,7 +7611,6 @@ district de Karur
 
 district de Kasaragod
 
-Cachemire
 vallée du Cachemire
 
 
@@ -7980,7 +7849,6 @@ district de Pondichéry
 
 district de Pune
 Pendjab
-Pendjab
 district de Purba Medinipur
 
 
@@ -8071,7 +7939,6 @@ district de Solan
 
 district de South 24 Parganas
 district d'Andaman du Sud
-Asie du Sud
 district de Goa Sud
 Inde du Sud
 Karimganj
@@ -8080,7 +7947,6 @@ Karimganj
 
 
 district de Srinagar
-
 
 
 
@@ -8100,12 +7966,10 @@ Surate
 
 
 
-
 district de Thane
 Tanjavûr
 district de Thanjavur
 
-désert du Thar
 district de Theni
 Trivandrum
 Tiruvarur
@@ -8219,7 +8083,6 @@ Nassiriya
 
 Souleimaniye
 As-Sulaymaniya
-désert de Syrie
 Tall Afar
 
 
@@ -8443,7 +8306,6 @@ Bologne
 
 
 
-col du Brenner
 
 
 
@@ -8637,7 +8499,6 @@ Herculanum
 Italie
 Ivrée
 
-Alpes Juliennes
 Camarina
 
 
@@ -8647,7 +8508,6 @@ lac de Bracciano
 lac de Côme
 lac de Garde
 lac d'Iseo
-lac Majeur
 lac Trasimène
 
 
@@ -8715,7 +8575,6 @@ Maremme
 
 
 
-Cervin
 
 
 
@@ -8734,7 +8593,6 @@ ville métropolitaine de Venise
 
 
 Modène
-
 
 
 
@@ -8854,7 +8712,6 @@ Pouzzoles
 
 
 
-sites palafittiques préhistoriques autour des Alpes
 
 
 
@@ -8927,7 +8784,6 @@ province de Varèse
 province de Vérone
 province de Vicence
 province de Viterbe
-
 
 
 
@@ -9034,7 +8890,6 @@ Sienne
 
 
 
-
 Sorrente
 
 Haut-Adige
@@ -9048,7 +8903,6 @@ Spolète
 
 
 
-Alpes de Stubai
 
 
 
@@ -9143,7 +8997,6 @@ Ajlun
 réserve de biosphère de Dana
 
 
-
 Jordanie
 
 
@@ -9212,7 +9065,6 @@ parc national de Daisetsuzan
 archipel Daitō
 
 
-Asie de l'Est
 
 
 préfecture d'Ehime
@@ -9401,7 +9253,6 @@ Kōka
 préfecture de Kumamoto
 
 
-Kounachir
 
 
 
@@ -9423,7 +9274,6 @@ préfecture de Kyoto
 
 lac Biwa
 lac Chūzenji
-rochers Liancourt
 
 
 
@@ -9682,7 +9532,6 @@ Sous-préfecture de Sōya
 
 
 Tendō
-œuvre architecturale de Le Corbusier
 
 
 préfecture de Tochigi
@@ -9783,7 +9632,6 @@ parc national d'Amboseli
 
 
 
-vallée du grand rift
 parc national de Hell's Gate
 
 
@@ -9795,8 +9643,6 @@ parc national de Hell's Gate
 
 
 
-lac Turkana
-lac Victoria
 
 
 
@@ -9809,7 +9655,6 @@ réserve nationale du Masai Mara
 mont Kenya
 parc national du mont Kenya
 mont Longonot
-
 
 parc national de Nairobi
 
@@ -9889,13 +9734,10 @@ Saint-Christophe-et-Niévès
 
 
 
-
-Zone coréenne démilitarisée
 Manpho
 Kumgangsan
 
 Corée du Nord
-Panmunjeom
 
 
 
@@ -10039,7 +9881,6 @@ Aktioubé
 
 oblys d'Almaty
 Aralsk
-mer d'Aral
 
 Atyraou
 Baïkonour
@@ -10066,7 +9907,6 @@ Houayxay
 plateau des Bolovens
 Bassac
 Champasak
-Triangle d'or
 Kaison Phômvihan-Ville
 Khammouan
 
@@ -10075,7 +9915,6 @@ Louang-Namtha
 Muang-Xai
 Pakxé
 
-parc national de Phong Nha-Kẻ Bàng
 
 
 Plaine des Jarres
@@ -10161,9 +10000,7 @@ Leribe
 
 Haute Lituanie
 parc national d'Aukštaitija
-pays baltes
 
-isthme de Courlande
 
 
 
@@ -10173,7 +10010,6 @@ isthme de Courlande
 
 
 Lituanie
-Petite Lituanie
 
 
 
@@ -10274,7 +10110,6 @@ Assilah
 
 
 
-
 Arfoud
 
 
@@ -10299,9 +10134,6 @@ cascades d'Ouzou
 
 
 
-Seguia el-Hamra
-
-Es-Semara
 Tanger
 
 
@@ -10655,7 +10487,6 @@ Ixtapan de la Sal
 
 
 
-Mésoamérique
 
 
 Plateau mexicain
@@ -10752,7 +10583,6 @@ Villa del Carbón
 
 
 
-péninsule du Yucatán
 
 Zamora
 
@@ -11043,7 +10873,6 @@ Eidfjord
 Eidsvoll
 Elverum
 Etne
-route européenne 18
 route européenne 69
 Fauske
 Fedje
@@ -11117,18 +10946,15 @@ Moss
 
 Namsos
 
-pays nordiques
 
 cap Nord
 Nord-Norge
-mer du Nord
 Norvège
 Notodden
 
 Odda
 Oppdal
 
-Orcades
 
 Os
 
@@ -11148,7 +10974,6 @@ parc national de Saltfjellet-Svartisen
 Sandnes
 
 
-Scandinavie
 
 
 Ski
@@ -11159,7 +10984,6 @@ Sogndal
 Sørlandet
 
 
-arc géodésique de Struve
 Stryn
 Sunndal
 
@@ -11301,7 +11125,6 @@ Dhofar
 
 
 Masirah
-Moussandam
 Mascate
 
 
@@ -11370,7 +11193,6 @@ San Martín
 
 
 
-lac Titicaca
 
 
 
@@ -11962,7 +11784,6 @@ district de Gujrat
 
 
 
-Hindou Kouch
 Hunza
 
 civilisation de la vallée de l'Indus
@@ -11974,7 +11795,6 @@ civilisation de la vallée de l'Indus
 
 Khayrpur
 
-Passe de Khyber
 
 
 district de Lasbela
@@ -12018,7 +11838,6 @@ poste frontière de Wagah
 
 
 
-Beskides
 
 
 Biała Prudnicka
@@ -12059,7 +11878,6 @@ parc national de Drawa
 
 
 
-monts des Géants
 
 
 
@@ -12069,7 +11887,6 @@ voïvodie de Grande-Pologne
 
 
 
-Hautes Tatras
 
 
 
@@ -12134,7 +11951,6 @@ voïvodie d'Opole
 
 
 
-Piénines
 parc national de Pieniny
 
 
@@ -12145,7 +11961,6 @@ voïvodie de Podlachie
 Pologne
 
 Poméranie
-Poméranie
 
 
 
@@ -12160,17 +11975,12 @@ Poméranie
 
 
 
-Silésie
-Beskides silésiennes
 voïvodie de Silésie
 
 
 
 
 
-
-
-Sudovie
 
 
 
@@ -12190,13 +12000,10 @@ parc national de Słowiński
 
 
 
-Tatras
 parc national des Tatras
 
 Tricité
 
-
-Haute Lusace
 
 
 
@@ -12205,8 +12012,6 @@ Haute Lusace
 voïvodie de Varmie-Mazurie
 Varsovie
 
-Poméranie occidentale
-Tatras occidentales
 Poméranie-Occidentale
 
 parc national de Wielkopolska
@@ -12214,7 +12019,6 @@ parc national de Wigry
 
 
 
-églises en bois de la région des Carpates en Pologne et en Ukraine
 
 
 
@@ -12520,7 +12324,6 @@ Bucarest
 
 
 
-Dobroudja
 
 
 
@@ -12629,7 +12432,6 @@ Transylvanie
 
 
 
-Kosovska Kamenica
 
 
 
@@ -12638,12 +12440,6 @@ Kosovska Kamenica
 
 
 
-
-
-
-
-
-Peć
 
 
 
@@ -12652,8 +12448,6 @@ Serbie
 
 
 
-
-Suhareka
 
 
 
@@ -12671,8 +12465,6 @@ Aleksandrov
 Aleksandrovsk-Sakhalinski
 kraï de l'Altaï
 république de l'Altaï
-Aloupka
-Alouchta
 oblast de l'Amour
 
 
@@ -12683,8 +12475,6 @@ Artiom
 
 oblast d'Astrakhan
 île Atlassov
-Bakhtchyssaraï
-
 Balachikha
 Barnaoul
 Bachkirie
@@ -12715,7 +12505,6 @@ Tcherepovets
 Tchita
 Tchoukotka
 Tchouvachie
-Crimée
 Daghestan
 
 
@@ -12726,18 +12515,15 @@ Doudinka
 
 raïon Evenk
 région du Nord
-Théodosie
 Terre François-Joseph
 Gattchina
 Guelendjik
-route militaire géorgienne
 Guimry
 Gorno-Altaïsk
 
 
 golfe de Finlande
 Centre historique de Saint-Pétersbourg et ensembles monumentaux annexes
-Hourzouf
 
 Ingouchie
 
@@ -12770,7 +12556,6 @@ Kaspiisk
 
 oblast de Kemerovo
 parc national Kenozorski
-Kertch
 
 kraï de Khabarovsk
 Khakassie
@@ -12820,7 +12605,6 @@ oblast de Léningrad
 
 oblast de Lipetsk
 Listvianka
-Louhansk
 
 oblast de Magadan
 
@@ -12878,7 +12662,6 @@ Orenbourg
 oblast d'Orenbourg
 Orel
 oblast d'Orel
-Ossétie
 
 
 Petchora
@@ -12923,7 +12706,6 @@ oblast de Samara
 oblast de Saratov
 Serguiev Possad
 Serpoukhov
-
 Terre du Nord
 Severobaïkalsk
 
@@ -12931,7 +12713,6 @@ Severo-Kourilsk
 
 
 Chali
-Chtcholkine
 Chtchiolkovo
 Chebekino
 Chlisselbourg
@@ -12953,7 +12734,6 @@ Staraïa Roussa
 
 kraï de Stavropol
 Stoupino
-Soudak
 Sourgout
 Soussouman
 Souzdal
@@ -12991,7 +12771,6 @@ Ouglitch
 Oulan-Oudé
 Oulianovsk
 oblast d'Oulianovsk
-Oural
 Oussouriïsk
 Oust-Nera
 Oust-Tsilma
@@ -13020,14 +12799,12 @@ Viazma
 Sibérie occidentale
 île Wrangel
 Iakoutsk
-
 Iamalie
 Iaroslavl
 oblast de Iaroslavl
 Iekaterinbourg
 Ielizovo
 Ienisseïsk
-Eupatoria
 Iochkar-Ola
 parc national de Yougyd Va
 Iouriev-Polski
@@ -13333,7 +13110,6 @@ Vilhelmina
 
 
 
-Indochine
 
 Singapour
 
@@ -13375,7 +13151,6 @@ Slovénie
 
 parc national du Triglav
 
-Gorjanci/Žumberak
 
 
 
@@ -13499,7 +13274,6 @@ Soudan du Sud
 
 Sao Tomé-et-Principe
 São Tomé
-Union soviétique
 
 
 
@@ -13567,9 +13341,7 @@ lacs d'Ounianga
 
 
 
-massif du Tibesti
 parc national de Zakouma
-
 
 
 
@@ -13747,7 +13519,6 @@ Région égéenne
 
 
 
-Araxe
 
 
 
@@ -13764,7 +13535,6 @@ Araxe
 
 
 
-mer Noire
 Région de la mer Noire
 
 
@@ -13813,7 +13583,6 @@ Thrace orientale
 
 
 
-Croissant fertile
 
 
 
@@ -13863,7 +13632,6 @@ Alexandrette
 
 
 
-
 Lycie
 
 
@@ -13876,7 +13644,6 @@ Région de Marmara
 
 Région méditerranéenne
 
-Moyen-Orient
 Midyad
 mont Ararat
 
@@ -13913,7 +13680,6 @@ Sardes
 
 
 région de l'Anatolie du sud-est
-Strandja
 
 
 
@@ -13930,7 +13696,6 @@ Troie
 Turquie
 
 
-Al-Jazira
 
 
 
@@ -14008,7 +13773,6 @@ Dar es Salam
 
 parc national du lac Manyara
 lac Natron
-lac Tanganyika
 
 Mafia
 
@@ -14032,7 +13796,6 @@ parc national du Serengeti
 
 Tanzanie
 parc national de Tarangire
-chemin de fer Tanzanie-Zambie
 Monts Usambara
 Zanzibar
 Altchevsk
@@ -14040,14 +13803,11 @@ Bakhmout
 
 
 
-Bessarabie
 
-Bucovine
 Tcherkassy
 Tchernihiv
 Tchernivtsi
 Tchernobyl
-delta du Danube
 
 Donbass
 
@@ -14899,7 +14659,6 @@ comté de Camden
 
 
 
-
 monument national du Canyon de Chelly
 parc national des Terres des canyons
 
@@ -15204,7 +14963,6 @@ comté de Collier
 
 
 
-Colorado
 
 
 
@@ -15472,7 +15230,6 @@ comté de Deuel
 
 
 
-îles Diomède
 
 
 
@@ -16161,7 +15918,6 @@ parc national des Guadalupe Mountains
 
 
 
-golfe du Mexique
 
 
 
@@ -16869,7 +16625,6 @@ comté de Lincoln
 
 
 
-îles de la Ligne
 comté de Linn
 
 
@@ -16893,6 +16648,7 @@ comté de Linn
 
 
 comté de Livingston
+
 
 
 
@@ -18046,7 +17802,6 @@ comté de Plumas
 comté de Polk
 
 
-Polynésie
 
 
 
@@ -18699,7 +18454,6 @@ comté de Southampton
 Caroline du Sud
 Dakota du Sud
 Alaska du Sud-Est
-Asie du Sud-Est
 Californie du Sud
 
 
@@ -19196,7 +18950,6 @@ Paroisse de Vermilion
 
 
 
-
 Kaltag
 Sparta
 
@@ -19636,12 +19389,10 @@ parc national de Zion
 
 
 
-Bactriane
 Complexe archéologique bactro-margien
 Boukhara
 
 Ferghana
-vallée de Ferghana
 
 
 
@@ -19656,7 +19407,6 @@ Tachkent
 
 Ourguentch
 Ouzbékistan
-
 
 
 
@@ -19810,7 +19560,6 @@ Hadramaout
 
 Al Mukalla
 
-
 Chibam
 
 
@@ -19832,7 +19581,6 @@ Tshwane
 sites des hominidés fossiles d'Afrique du Sud
 
 
-
 Cap-Oriental
 
 baie False
@@ -19846,12 +19594,9 @@ Port Elizabeth
 
 
 
-parc de la zone humide d'iSimangaliso
-
 Johannesbourg
 désert du Karoo
 
-Parc transfrontalier de Kgalagadi
 
 
 
@@ -19920,7 +19665,6 @@ parc national de Kafue
 
 
 parc national de Luangwa Sud
-chutes Victoria
 Zambie
 
 
@@ -19936,4 +19680,263 @@ parc national de Mana Pools
 
 parc national de Matobo
 
+
+Prokletije
+mer Égée
+
+route de l'Alaska
+Alpes
+Aloupka
+Alouchta
+
+Amazone
+forêts primaires de hêtres des Carpates et forêts anciennes de hêtres d’Allemagne
+cordillère des Andes
+Appalaches
+Arabie
+mer d'Aral
+Araxe
+Ardenne
+Atlas
+
+Bactriane
+Bakhtchyssaraï
+
+Grand Balkan
+mer Baltique
+pays baltes
+chutes de Ban Gioc
+Alpes bavaroises
+golfe du Bengale
+baie de Kiel
+beffrois de Belgique et de France
+Bengale
+Beskides
+Bessarabie
+mer Noire
+forêt de Bohême
+
+col du Brenner
+îles Britanniques
+Bucovine
+
+Carpates
+chaîne des Cascades
+
+Asie centrale
+
+Colorado
+bassin du Congo
+Crimée
+isthme de Courlande
+Chypre
+
+
+delta du Danube
+Région de Darién
+mer Morte
+îles Diomède
+Dobroudja
+
+Asie de l'Est
+Montagnes gréseuses de l'Elbe
+chutes Epupa
+
+route européenne 18
+route européenne 4
+Théodosie
+vallée de Ferghana
+Croissant fertile
+
+Flandre
+îles de la Frise
+Gaur
+route militaire géorgienne
+monts des Géants
+
+désert de Gobi
+plateau du Golan
+Triangle d'or
+
+
+
+Grands Lacs
+
+Grandes Plaines
+vallée du grand rift
+montagnes Vertes
+
+
+Guernesey
+
+golfe du Mexique
+
+îles Hawar
+Hautes Tatras
+Himalaya
+Hindou Kouch
+
+Corne de l'Afrique
+Hourzouf
+
+péninsule Ibérique
+chutes d'Iguazú
+Irlande
+parc de la zone humide d'iSimangaliso
+
+
+désert de Judée
+monts de Judée
+Alpes Juliennes
+
+
+Kosovska Kamenica
+Kangchenjunga
+Karabagh
+route du Karakorum
+
+Cachemire
+Kertch
+Parc transfrontalier de Kgalagadi
+Passe de Khyber
+
+
+Zone coréenne démilitarisée
+
+Kounachir
+
+parc international La Amistad
+lac de Constance
+Léman
+lac Majeur
+lac de Neusiedl
+lac des Bois
+lac Ontario
+lac Prespa
+lac Tanganyika
+lac Turkana
+lac Victoria
+
+Petites îles de la Sonde
+rochers Liancourt
+îles de la Ligne
+Petite Lituanie
+Louhansk
+Indochine
+Insulinde
+Cervin
+mer Méditerranée
+
+
+Mésoamérique
+Moyen-Orient
+
+
+Everest
+réserve naturelle intégrale du Mont Nimba
+mont Paektu
+mont Roraima
+mont Scopus
+
+Moussandam
+Nouvelle-Guinée
+chutes du Niagara
+Nil
+pays nordiques
+Afrique du Nord
+îles frisonnes septentrionales
+mer du Nord
+Nubie
+Monts Métallifères
+Orcades
+Ossétie
+Nord-Ouest Pacifique
+Pamir
+lac Pangong
+Panmunjeom
+
+Paraguay
+Patagonie
+Peć
+golfe Persique
+parc national de Phong Nha-Kẻ Bàng
+
+Piénines
+
+Polynésie
+Poméranie
+sites palafittiques préhistoriques autour des Alpes
+Sites d'art rupestre préhistorique de la vallée de Côa
+Pendjab
+
+
+Rhin
+Rhodopes
+
+montagnes Rocheuses
+
+Seguia el-Hamra
+
+
+canal de Saimaa
+
+Scandinavie
+
+serbo-croate
+
+Chtcholkine
+Silésie
+Beskides silésiennes
+Es-Semara
+
+Asie du Sud
+Asie du Sud-Est
 Afrique australe
+Europe du Sud
+
+
+Saint George's
+Strandja
+arc géodésique de Struve
+Alpes de Stubai
+Soudak
+
+
+Sudovie
+Suhareka
+désert de Syrie
+Syrmie
+bassin du Tarim
+Tatras
+chemin de fer Tanzanie-Zambie
+
+désert du Thar
+œuvre architecturale de Le Corbusier
+archipel des Mille-Îles
+
+massif du Tibesti
+Terre de Feu
+
+lac Titicaca
+Tokaj-Hegyalja
+îles du détroit de Torrès
+Haute Lusace
+Al-Jazira
+Oural
+
+chutes Victoria
+
+
+mer des Wadden
+parc international de la paix Waterton-Glacier
+Afrique de l’Ouest
+Cisjordanie
+Poméranie occidentale
+Tatras occidentales
+
+parc national du W
+églises en bois de la région des Carpates en Pologne et en Ukraine
+
+Eupatoria
+péninsule du Yucatán
+Gorjanci/Žumberak

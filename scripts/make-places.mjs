@@ -153,6 +153,9 @@ const plain = (text) =>
     .normalize('NFKD')
     .replace(/[\p{M}\s'’.-]/gu, '')
 
+/** The code of ISO 3166 for no known country. place-search.ts reads it. */
+const SEVERAL = 'ZZ'
+const GONE = ['SU', 'DD', 'YU', 'CS', 'AN', 'PC']
 const NO_GOAL = /\/| phrasebook$|airport|(?<!Inland) Empire$/i
 const PAGE = `?s schema:isPartOf <https://en.wikivoyage.org/> ; schema:about ?i .`
 
@@ -177,8 +180,8 @@ async function findPlaces() {
   )
   const countries = lands
     .map(({ i, land }) => ({ i, country: codes.get(land) }))
-    .filter(({ country }) => country)
-  // Some places have two positions or two countries. The first answer counts.
+    .filter(({ country }) => country && !GONE.includes(country))
+  // Some places have two positions. The first answer counts.
   const firstOf = (rows, key) => {
     const found = new Map()
     for (const row of rows) if (!found.has(row.i)) found.set(row.i, row[key])
@@ -186,6 +189,10 @@ async function findPlaces() {
   }
   const pointOf = firstOf(points, 'at')
   const countryOf = firstOf(countries, 'country')
+  const countriesOf = Map.groupBy(countries, ({ i }) => i)
+  // The Alps have no one country, and for Crimea the list takes no side.
+  const isShared = (i) =>
+    new Set(countriesOf.get(i).map(({ country }) => country)).size > 1
   const seen = new Set()
   const places = pages
     // "London/Soho" is a page about a part of a city. Nobody plans a trip to a language.
@@ -208,7 +215,8 @@ async function findPlaces() {
         id: idOf(i),
         lat,
         lng,
-        country: countryOf.get(i),
+        country: isShared(i) ? SEVERAL : countryOf.get(i),
+        land: countryOf.get(i),
         title,
         pages: Number(pages),
       }
@@ -223,12 +231,12 @@ async function findPlaces() {
 /** The names of each place in English, in its own language and in each language of a file. */
 async function addNames(places) {
   const sorted = [...places].sort((a, b) =>
-    (LOCAL[a.country] ?? '').localeCompare(LOCAL[b.country] ?? ''),
+    (LOCAL[a.land] ?? '').localeCompare(LOCAL[b.land] ?? ''),
   )
   const names = new Map(places.map(({ id }) => [id, {}]))
   const parts = inParts(sorted, PLACES_IN_ONE_QUESTION)
   for (const [index, part] of parts.entries()) {
-    const own = part.map(({ country }) => LOCAL[country]).filter(Boolean)
+    const own = part.map(({ land }) => LOCAL[land]).filter(Boolean)
     const languages = [...new Set(['en', ...LANGUAGES, ...own])]
     const rows = await ask(
       `names-${index}`,
@@ -243,7 +251,7 @@ async function addNames(places) {
   return places.map((place) => {
     const known = names.get(place.id)
     const name = known.en ?? place.title.replace(/ \(.*\)$/, '')
-    const local = known[LOCAL[place.country]]
+    const local = known[LOCAL[place.land]]
     return { ...place, name, local, names: known }
   })
 }

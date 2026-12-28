@@ -11,6 +11,9 @@ export function countryName(code: string): string {
   }
 }
 
-/** "Illinois, United States" tells one Springfield from the others. */
+/**
+ * "Illinois, United States" tells one Springfield from the others. A place in several
+ * countries has no such words.
+ */
 export const whereIs = ({ region, country }: Place): string =>
-  [region, countryName(country)].filter(Boolean).join(', ')
+  [region, country && countryName(country)].filter(Boolean).join(', ')

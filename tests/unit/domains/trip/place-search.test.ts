@@ -6,6 +6,7 @@ import {
   readPlaces,
   type PlaceList,
 } from '@/domains/trip/places/place-search'
+import { whereIs } from '@/domains/trip/places/place-words'
 
 /** The real list, so that a new run of make-places.mjs must know these places too. */
 const read = (path: string): string => readFileSync(path, 'utf8')
@@ -56,6 +57,14 @@ describe('the goal of a trip', () => {
     const regions = list.search('Springfield').map(({ place }) => place.region)
     expect(new Set(regions).size).toBe(regions.length)
     expect(regions).toContain('Illinois')
+  })
+
+  it('names no country for a place in several countries', () => {
+    for (const text of ['Alps', 'Jerusalem', 'Mount Everest', 'Crimea']) {
+      const [{ place }] = list.search(text)
+      expect(place.country, place.name).toBe('')
+      expect(whereIs(place)).toBe('')
+    }
   })
 
   it('finds nothing for one letter and for nonsense', () => {

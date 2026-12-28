@@ -6,7 +6,7 @@ export interface Place {
   readonly local?: string
   /** Only for a name that exists more than once in its country. */
   readonly region?: string
-  /** The two letters of ISO 3166. */
+  /** The two letters of ISO 3166. Empty for a place in several countries. */
   readonly country: string
   readonly lat: number
   readonly lng: number
@@ -97,13 +97,18 @@ const lines = (text = ''): string[] => text.split('\n')
 const numbers = (text = ''): number[] =>
   text.split(' ').map((value) => Number(value) / 100)
 
+/** make-places.mjs writes this in place of a country. */
+const SEVERAL = 'ZZ'
+
 export function readPlaces(file: string): PlaceList {
   const [version, countries, names, locals, regions, fame, lats, lngs] =
     file.split('\f')
   const country = countries
     .split(' ')
     .flatMap((part) =>
-      Array<string>(Number(part.slice(2))).fill(part.slice(0, 2)),
+      Array<string>(Number(part.slice(2))).fill(
+        part.startsWith(SEVERAL) ? '' : part.slice(0, 2),
+      ),
     )
   const local = lines(locals)
   const region = lines(regions)

@@ -36,7 +36,7 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 | Japanese                                              | 288 KB                     |
 | Chinese                                               | 299 KB                     |
 
-- **All stay below the limit of 300 KB.** The list without a language has 202 KB and 19,939 places. When the data grows, the script leaves out the least known places by itself and says how many.
+- **All stay below the limit of 300 KB.** The list without a language has 202 KB and 19,941 places. When the data grows, the script leaves out the least known places by itself and says how many.
 - **When it loads:** the phone gets its language file when "New trip" opens with a signal, and keeps it. Nothing waits for it.
 - **Without these files,** 12 of 20 German city names find nothing, for example "Mailand" and "Kopenhagen". With them, all 20 work.
 - **Local names:** 54 of 60 work at the start of a word. Thai and Khmer names have words such as "town of" in front, so the search must also look inside a name there.
@@ -44,7 +44,8 @@ I tested 60 usual goals. Small ones are among them, such as Hakone, Sintra, Hall
 ## Names that exist more than once
 
 - The best known place comes first, and each line shows the country: "Porto, Portugal" stands before "Porto, France".
-- Some names exist more than once in one country, for example Springfield in the USA. The script adds the region to these 1,687 places, so that a person sees "Springfield, Illinois". For 23 of them, Wikidata has no region.
+- Some names exist more than once in one country, for example Springfield in the USA. The script adds the region to these 1,683 places, so that a person sees "Springfield, Illinois". For 20 of them, Wikidata has no region.
+- 259 places lie in several countries, for example the Alps, Jerusalem and Crimea. They show their name alone, so the list takes no side.
 - "New York" finds the city before the state, because a person who writes it means the city.
 
 ## How it works

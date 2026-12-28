@@ -1,4 +1,4 @@
-d9292885
+a1777086
 Andora
 Andora
 
@@ -52,7 +52,6 @@ Korytarz wachański
 
 
 Saint John’s
-Góry Północnoalbańskie
 
 Riwiera Albańska
 
@@ -138,8 +137,6 @@ Erywań
 
 Kabinda
 Prowincja Kabinda
-Kotlina Konga
-Wodospady Epupa
 
 Kalandula
 
@@ -247,10 +244,8 @@ Półwysep Valdés
 
 
 
-Alpy Bawarskie
 
 
-Szumawa
 Bregencja
 
 
@@ -281,7 +276,6 @@ Ebensee
 
 
 Park Narodowy Wysokich Taurów
-
 
 
 
@@ -511,7 +505,6 @@ Półwysep Tasmana
 Wyspa Thursday
 
 
-Wyspy w Cieśninie Torresa
 
 
 
@@ -546,7 +539,6 @@ Gandża
 Park Narodowy Göygöl
 
 
-Karabach
 Chankendi
 
 
@@ -654,13 +646,11 @@ Thakurgaon
 
 
 Antwerpia
-Ardeny
 
 
 
 
 
-Miejskie wieże strażnicze we Flandrii, Walonii i północnej Francji
 Belgia
 
 
@@ -683,7 +673,6 @@ Bruksela
 Prowincja Flandria Wschodnia
 
 
-Flandria
 Brabancja Flamandzka
 
 
@@ -721,7 +710,6 @@ Prowincja Luksemburg
 
 Ostenda
 
-Pikardia
 
 
 St. Vith
@@ -766,7 +754,6 @@ Wagadugu
 
 Asenowgrad
 Bałczik
-Stara Płanina
 
 Belica
 Bełogradczik
@@ -834,13 +821,10 @@ Witosza
 Wraca
 Jamboł
 Al-Muharrak
-Półwysep Arabski
 Bahrajn
 Madinat Hamad
-Hawar
 Madinat 'Isa
 
-Zatoka Perska
 Ar Rifa`
 
 Al-Muhafazat al-Dżanubijja
@@ -860,7 +844,6 @@ Kotonu
 
 Park Narodowy Pendjari
 
-Park Narodowy W
 
 
 Bangar
@@ -917,7 +900,6 @@ Tiahuanaco
 
 
 
-Amazonka
 
 
 
@@ -1105,7 +1087,6 @@ Dystrykt Federalny
 
 Park Narodowy Iguaçu
 
-Wodospad Iguazú
 
 
 
@@ -1202,7 +1183,6 @@ Moji das Cruzes
 
 
 
-Roraima
 
 
 
@@ -1231,8 +1211,6 @@ Region Północny
 
 
 
-
-Paragwaj
 
 
 
@@ -1544,10 +1522,8 @@ Akadia
 
 
 
-
 Anticosti
 
-Appalachy
 
 Kanada Atlantycka
 Park Narodowy Aulavik
@@ -1588,7 +1564,6 @@ Prowincje Preriowe Kanady
 
 
 Cape Breton
-Góry Kaskadowe
 
 
 
@@ -1640,9 +1615,6 @@ Park Narodowy Glacier
 
 
 
-Wielkie Jeziora Północnoamerykańskie
-Wielkie Równiny
-Góry Zielone
 
 Park Narodowy Gros Morne
 
@@ -1676,8 +1648,6 @@ Park Narodowy Kootenay
 
 
 
-Jezioro Leśne
-Ontario
 
 
 
@@ -1729,7 +1699,7 @@ Nowa Fundlandia i Labrador
 
 
 
-Niagara
+
 
 Norfolk (Kanada)
 
@@ -1748,7 +1718,6 @@ Nowa Szkocja
 
 
 
-Wybrzeże Północno-Zachodnie
 
 
 
@@ -1784,7 +1753,6 @@ Kanał Rideau
 Park Narodowy Riding Mountain
 
 
-Góry Skaliste
 
 
 
@@ -1830,7 +1798,6 @@ Park Tatshenshini-Alsek
 Park Narodowy Terra Nova
 
 
-Tysiąc Wysp
 
 
 
@@ -1849,7 +1816,6 @@ Vancouver
 
 
 
-Międzynarodowy Park Pokoju Waterton-Glacier
 Park Narodowy Waterton Lakes
 
 
@@ -1967,8 +1933,6 @@ Jungfrau-Aletsch
 
 
 
-Jezioro Bodeńskie
-Jezioro Genewskie
 
 Lozanna
 
@@ -1997,7 +1961,6 @@ Melide (Szwajcaria)
 
 
 
-Ren
 
 Romandia
 
@@ -2065,7 +2028,6 @@ Palmerston
 Park Narodowy Alberto de Agostini
 
 
-Andy
 
 Araukania
 
@@ -2108,14 +2070,12 @@ Mocha
 
 
 
-
 Robinson Crusoe
 
 
 
 
 
-Ziemia Ognista
 Torres del Paine
 
 
@@ -2155,7 +2115,6 @@ Baisha
 
 
 
-
 Baoting
 
 
@@ -2167,7 +2126,6 @@ Pekin
 Karakol Hu
 
 
-Azja Środkowa
 Qamdo
 
 
@@ -2234,7 +2192,6 @@ Gannan
 
 Garzê
 
-Gobi
 
 
 Wielki Kanał
@@ -2273,7 +2230,6 @@ Hechuan
 
 
 
-Himalaje
 
 
 
@@ -2330,7 +2286,6 @@ Jilin
 Kaili
 
 
-Szosa Karakorumska
 
 Kaszgar
 
@@ -2382,13 +2337,11 @@ Mang
 
 
 Emei Shan
-
 Heng Shan
 Hua Shan
 Jiuhua Shan
 Kajlas
 Lushan
-Pektu-san
 
 Song Shan
 Tai Shan
@@ -2413,8 +2366,6 @@ Dongbei
 
 
 Ordos
-Pamir
-Banggong Co
 
 
 Wyspy Paracelskie
@@ -2496,7 +2447,6 @@ Syczuan
 
 
 
-Kotlina Kaszgarska
 Taxkorgan
 
 
@@ -2651,7 +2601,6 @@ Kolumbia
 
 
 
-Darién
 
 
 
@@ -2730,7 +2679,6 @@ Park Narodowy Corcovado
 Kostaryka
 Guanacaste
 
-Międzynarodowy Park La Amistad
 
 
 Limón
@@ -2917,7 +2865,6 @@ Zdziar nad Sazawą
 
 
 
-Mur Berliński
 Akwizgran
 
 
@@ -3071,7 +3018,6 @@ Park Narodowy Eifel
 
 
 
-Góry Połabskie
 
 
 
@@ -3088,7 +3034,6 @@ Góry Połabskie
 
 
 
-Smreczany
 
 
 
@@ -3333,7 +3278,6 @@ Norymberga
 
 
 
-Rudawy
 
 
 
@@ -3540,7 +3484,6 @@ Dżibuti
 
 
 Gmina Ballerup
-Zatoka Kilońska
 
 
 Kopenhaga
@@ -3553,7 +3496,6 @@ Gmina Egedal
 
 
 
-Wyspy Fryzyjskie
 Fionia
 
 Gmina Gribskov
@@ -3568,8 +3510,6 @@ Gmina Gribskov
 
 
 
-Jutlandia
-
 
 
 
@@ -3582,7 +3522,6 @@ Gmina Maribo
 
 
 Jutlandia Północna
-Wyspy Północnofryzyjskie
 
 
 
@@ -3612,7 +3551,6 @@ Gmina Stevns
 
 
 
-Morze Wattowe
 Zelandia Zachodnia
 Zelandia
 
@@ -3623,7 +3561,6 @@ Park Narodowy Morne Trois Pitons
 
 Dominikana
 Salvaleón de Higüey
-Haiti
 
 
 
@@ -3638,7 +3575,6 @@ Algieria
 
 Algier
 
-Atlas
 Batina
 Baszszar
 Bidżaja
@@ -3815,15 +3751,10 @@ Memfis
 
 Al-Minja
 Synaj
-Nil
-Afryka Północna
-
 Nuwajbi
 
 
 Safadża
-
-
 Sakkara
 Szarm el-Szejk
 Synaj
@@ -3865,7 +3796,6 @@ Parc Nacional d’Aigüestortes i Estany de Sant Maurici
 
 
 
-
 Almería
 
 
@@ -3876,7 +3806,6 @@ Almería
 
 
 
-Pierwotne karpackie lasy bukowe i stare lasy bukowe w Niemczech
 Andaluzja
 
 
@@ -4036,7 +3965,6 @@ Gernika-Lumo
 
 
 
-Półwysep Iberyjski
 
 
 
@@ -4098,10 +4026,8 @@ Majorka
 
 
 
-Morze Śródziemne
 
 Minorka
-
 
 
 
@@ -4159,7 +4085,6 @@ Park Narodowy Picos de Europa
 
 
 
-Park Archeologiczny Doliny Côa
 Alicante
 Grenada
 Huelva
@@ -4172,7 +4097,6 @@ Walencja
 
 
 
-Pireneje
 
 
 
@@ -4245,7 +4169,6 @@ Sewilla
 
 
 
-Europa Południowa
 Hiszpania
 
 
@@ -4329,7 +4252,6 @@ Etiopia
 Gonder
 Harer
 Auasa
-Półwysep Somalijski
 Dżidżiga
 Dżimma
 Konso
@@ -4357,7 +4279,6 @@ Morze Archipelagowe
 Gmina Askola
 
 
-Morze Bałtyckie
 
 Finlandia Środkowa
 Ostrobotnia Środkowa
@@ -4368,7 +4289,6 @@ Finlandia Wschodnia
 
 
 
-trasa europejska E4
 
 Finlandia
 Pojezierze Fińskie
@@ -4609,7 +4529,6 @@ Park Narodowy Pyhä-Luosto
 
 
 
-Kanał Saimiański
 
 
 
@@ -4748,7 +4667,6 @@ Alpy Górnej Prowansji
 Alpy Nadmorskie
 Alzacja
 Alzacja-Lotaryngia
-Amazonia
 
 
 
@@ -4772,7 +4690,6 @@ Akwitania
 
 
 
-Australazja
 
 
 Owernia
@@ -4866,7 +4783,6 @@ Park Narodowy Sewennów
 
 
 Szampania-Ardeny
-Eurotunel
 
 
 
@@ -4923,7 +4839,6 @@ Park Narodowy Écrins
 
 
 
-Europa
 
 
 
@@ -4963,7 +4878,6 @@ Wyspy Gambiera
 Żyronda
 
 
-Glorieuses
 
 
 
@@ -4975,7 +4889,6 @@ Glorieuses
 Gwadelupa
 
 Amazoński Park Gujany
-Wyżyna Gujańska
 
 Górna Garonna
 Alpy Wysokie
@@ -5003,7 +4916,6 @@ Les Saintes
 
 
 
-Juan de Nova
 
 Wyspy Kerguelena
 
@@ -5045,7 +4957,6 @@ Hawr
 
 
 Saintes-Maries-de-la-Mer
-Małe Antyle
 
 
 
@@ -5093,7 +5004,6 @@ Martynika
 Majotta
 
 
-Melanezja
 
 
 
@@ -5268,7 +5178,6 @@ Saint-Georges-de-l'Oyapock
 
 
 
-Sint Maarten
 
 
 
@@ -5374,7 +5283,6 @@ Wersal
 
 Uvea
 Wallis i Futuna
-Wyspy Nawietrzne
 
 
 
@@ -5547,7 +5455,6 @@ Park Narodowy Cairngorms
 
 
 
-
 Kajmany
 
 Wyspy Normandzkie
@@ -5616,7 +5523,6 @@ Crosby (Merseyside)
 
 Kumbria
 
-Cypr
 
 
 
@@ -5725,14 +5631,12 @@ Grobla Olbrzyma
 
 
 Półwysep Gower
-Wielki Kajman
 Grand Turk Island
 
 
 
 
 Wielki Manchester
-
 
 
 
@@ -6364,7 +6268,6 @@ Region Savannah
 Górny Region Wschodni
 Górny Region Zachodni
 
-Afryka Zachodnia
 
 
 
@@ -6394,7 +6297,6 @@ Gwinea
 
 
 
-
 Annobón
 
 
@@ -6407,7 +6309,6 @@ Prowincja Nadmorska
 Mbini
 Jednostka regionalna Achaja
 
-Morze Egejskie
 Egina
 jednostka regionalna Etolia-Akarnania
 
@@ -6505,7 +6406,6 @@ Keos
 Kíthira
 
 Lakonia
-Prespa
 
 Larisa
 Nomos Larisa
@@ -6571,7 +6471,6 @@ Preweza
 Retimno
 Jednostka regionalna Retimno
 Rodos
-Rodopy
 
 Samotraka
 Santoryn
@@ -6600,7 +6499,6 @@ Thirasia
 Saloniki
 Jednostka regionalna Saloniki
 Tesalia
-Tracja
 
 
 
@@ -6760,7 +6658,6 @@ Park Narodowy Risnjak
 
 
 
-język serbsko-chorwacki
 Szybenik
 
 
@@ -6770,11 +6667,9 @@ Slawonia
 
 
 Żupania splicko-dalmatyńska
-
 Ston
 
 
-Srem
 
 
 
@@ -6806,7 +6701,6 @@ Zagrzeb
 
 
 
-Alpy
 
 Komitat Bács-Kiskun
 
@@ -6826,7 +6720,6 @@ Komitat Borsod-Abaúj-Zemplén
 Budapeszt
 
 Góry Bukowe
-Karpaty
 
 
 Węgry Centralne
@@ -6834,7 +6727,6 @@ Węgry Centralne
 
 Komitat Csongrád-Csanád
 
-Dunaj
 Park Narodowy Dunaj-Drawa
 Debreczyn
 
@@ -6888,7 +6780,6 @@ Komitat Komárom-Esztergom
 
 
 
-Jezioro Nezyderskie
 Cisa
 
 
@@ -6956,7 +6847,6 @@ Powiat Székesfehérvár
 
 
 
-Tokajski region winiarski
 Komitat Tolna
 
 
@@ -7018,7 +6908,6 @@ Bintan
 
 
 
-
 Buru
 Jawa Środkowa
 Borneo Środkowe
@@ -7059,7 +6948,6 @@ Park Narodowy Komodo
 
 Toba
 
-Małe Wyspy Sundajskie
 
 Lombok
 Park Narodowy Lore Lindu
@@ -7070,7 +6958,6 @@ Madura
 
 Makasar
 
-Archipelag Malajski
 Moluki
 
 
@@ -7089,7 +6976,6 @@ Slamet
 Merapi
 Sinabung
 Tambora
-Nowa Gwinea
 
 Nias
 Celebes Północny
@@ -7135,7 +7021,6 @@ Wyspy Sangihe
 
 
 
-
 Celebes Południowo-Wschodni
 Borneo Południowe
 Celebes Południowy
@@ -7163,7 +7048,6 @@ Regencja Tabanan
 Ternate
 Wyspy Seribu
 Tidore
-
 Wyspy Togian
 
 
@@ -7194,7 +7078,6 @@ Wyspy Aran
 
 Wyspy Blasket
 
-Wyspy Brytyjskie
 
 
 
@@ -7254,7 +7137,6 @@ Park Narodowy Glenveagh
 
 
 
-Irlandia
 
 
 
@@ -7311,12 +7193,10 @@ Beit Sze'arim
 Beit Szemesz
 Bene Berak
 Cezarea Nadmorska
-Morze Martwe
 
 Ejlat
 
 Giv'at Shemuel
-Wzgórza Golan
 Gusz Ecjon
 
 Hajfa
@@ -7324,10 +7204,7 @@ Herclijja
 
 Izrael
 Stara Jafa
-Jerozolima
 Dolina Jizreel
-Pustynia Judzka
-Wyżyna Judzka
 
 
 
@@ -7340,7 +7217,6 @@ Metulla
 Góra Karmel
 Wzgórze Herzla
 Góra Oliwna
-Góra Skopus
 Syjon
 Naharijja
 Nazaret
@@ -7367,7 +7243,6 @@ Tel Awiw-Jafa
 Megiddo
 Tyberiada
 Górna Galilea
-Zachodni Brzeg
 
 Zichron Ja'akow
 
@@ -7449,8 +7324,6 @@ Bareli
 
 
 
-
-Zatoka Bengalska
 
 
 
@@ -7610,9 +7483,7 @@ Gadag-Betigeri
 
 
 
-
 Gaja
-
 
 
 
@@ -7711,7 +7582,6 @@ Gulbarga
 
 Kalyan-Dombivali
 
-Kanczendzonga
 
 Kanchipuram
 
@@ -7741,7 +7611,6 @@ Karur
 
 
 
-Kaszmir
 Kotlina Kaszmirska
 
 
@@ -7980,7 +7849,6 @@ Puducherry
 
 Pune
 Pendżab
-Pendżab
 
 
 
@@ -8071,7 +7939,6 @@ Sindhudurg
 
 
 Andaman Południowy
-Azja Południowa
 
 Południowe Indie
 Karimganj
@@ -8084,7 +7951,6 @@ Karimganj
 
 Port Blair
 
-Sundarbany
 Park Narodowy Sundarban
 
 
@@ -8096,7 +7962,6 @@ Park Narodowy Sundarban
 
 
 
-Teraj
 
 
 
@@ -8105,7 +7970,6 @@ Thane
 Tańdźawur
 Thanjavur
 Tranguebar
-Thar
 Theni
 
 Tiruvarur
@@ -8219,7 +8083,6 @@ Ar-Ramadi
 Sindżar
 As-Sulajmanijja
 As-Sulajmanijja
-Pustynia Syryjska
 Tall Afar
 
 Umm Kasr
@@ -8443,7 +8306,6 @@ Bolonia
 
 
 
-Brenner
 Brenzone
 
 
@@ -8637,7 +8499,6 @@ Herkulanum
 Włochy
 
 
-Alpy Julijskie
 
 
 
@@ -8647,7 +8508,6 @@ Bracciano
 
 Garda
 Iseo
-Maggiore
 Jezioro Trazymeńskie
 
 
@@ -8720,7 +8580,6 @@ Arcipelago della Maddalena
 
 
 
-
 Meran
 
 Mesyna
@@ -8729,7 +8588,6 @@ Miasto metropolitalne Cagliari
 Miasto metropolitalne Rzym
 Miasto metropolitalne Wenecja
 Mediolan
-
 
 
 
@@ -8854,7 +8712,6 @@ Ponza (wyspa)
 
 
 
-Prehistoryczne osady na palach
 
 
 
@@ -8927,7 +8784,6 @@ prowincja Varese
 Prowincja Werona
 Prowincja Vicenza
 Prowincja Viterbo
-
 
 
 
@@ -9031,7 +8887,6 @@ Sycylia
 
 
 
-Socza
 
 
 
@@ -9048,7 +8903,6 @@ Południowy Tyrol
 
 
 
-Sztubaje
 
 
 
@@ -9142,7 +8996,6 @@ Akaba
 Al-Azrak asz-Szamali
 Rezerwat biosfery Dana
 
-
 Dżarasz
 Jordania
 
@@ -9212,7 +9065,6 @@ Park Narodowy Daisetsu-zan
 Daitō Shotō
 
 
-Azja Wschodnia
 
 
 Prefektura Ehime
@@ -9401,7 +9253,6 @@ Kōka
 Prefektura Kumamoto
 
 
-Kunaszyr
 
 
 
@@ -9423,7 +9274,6 @@ Prefektura Kioto
 Kiusiu
 Biwa
 Chūzenji
-Dokdo
 
 
 
@@ -9682,7 +9532,6 @@ Podprefektura Sōya
 
 
 Tendō
-Dzieła architektury Le Corbusiera
 
 
 Prefektura Tochigi
@@ -9783,7 +9632,6 @@ Park Narodowy Amboseli
 
 
 
-Wielkie Rowy Afrykańskie
 
 
 
@@ -9795,8 +9643,6 @@ Kenia
 
 
 
-Jezioro Rudolfa
-Jezioro Wiktorii
 
 
 
@@ -9807,7 +9653,6 @@ Jezioro Wiktorii
 
 
 Kenia
-
 
 
 
@@ -9887,15 +9732,12 @@ Saint Kitts i Nevis
 
 
 
-Hwanghe
 
 
-Koreańska Strefa Zdemilitaryzowana
 
 Góry Diamentowe
 
 Korea Północna
-Panmundżom
 Pjongjang
 
 
@@ -10039,7 +9881,6 @@ Kuwejt
 Ałmaty
 Obwód ałmacki
 
-Jezioro Aralskie
 
 
 Bajkonur
@@ -10066,7 +9907,6 @@ Turkiestan
 Bolowen
 
 Prowincja Champasak
-Złoty Trójkąt
 Savannakhét
 Prowincja Khammouan
 
@@ -10075,7 +9915,6 @@ Louangphrabang
 Muang Xay
 Pakxe
 
-Park Narodowy Phong Nha-Kẻ Bàng
 
 
 Równina Dzbanów
@@ -10161,9 +10000,7 @@ Prowincja Zachodnia
 Olita
 Auksztota
 Auksztocki Park Narodowy
-kraje bałtyckie
 Birsztany
-Mierzeja Kurońska
 Daugi
 Druskieniki
 Dzukia
@@ -10173,7 +10010,6 @@ Kiejdany
 Kłajpeda
 Kretynga
 Litwa
-Litwa Mniejsza
 Mariampol
 Możejki
 
@@ -10273,7 +10109,6 @@ Asila
 
 
 Szafszawan
-Ad-Dachla
 Al-Dżadida
 Arfud
 Ar-Raszidija
@@ -10299,9 +10134,6 @@ Szallalat Uzud
 
 
 
-
-
-Asmara
 Tanger
 
 Tarfaja
@@ -10655,7 +10487,6 @@ Ixtapan de la Sal
 
 
 
-Mezoameryka
 
 
 Wyżyna Meksykańska
@@ -10751,7 +10582,6 @@ Uruapan
 Jalapa Enriques
 
 
-Jukatan
 Jukatan
 
 Zamora
@@ -11043,7 +10873,6 @@ Eidfjord
 Eidsvoll
 Elverum
 Etne
-E18
 E69 (trasa europejska)
 Fauske
 Fedje
@@ -11117,18 +10946,15 @@ Moss
 
 Namsos
 Narwik
-Kraje nordyckie
 
 Przylądek Północny
 Nord-Norge
-Morze Północne
 Norwegia
 Notodden
 
 Odda
 Oppdal
 
-Orkady
 
 Os
 
@@ -11148,7 +10974,6 @@ Røros
 Sandnes
 
 
-Skandynawia
 
 
 Ski
@@ -11159,7 +10984,6 @@ Sogndal
 Sørlandet
 
 
-Południk Struvego
 Stryn
 Sunndal
 
@@ -11301,7 +11125,6 @@ Muhafazat Zufar
 Chasab
 
 Masira
-Musandam (półwysep)
 Maskat
 
 
@@ -11367,7 +11190,6 @@ Park Narodowy Manu
 Park Narodowy Rio Abiseo
 Święta Dolina Inków
 Region San Martín
-
 
 
 
@@ -11962,7 +11784,6 @@ Dystrykt Gujrat
 
 
 Hapur
-Hindukusz
 Hunza
 Hajdarabad
 Cywilizacja doliny Indusu
@@ -11974,7 +11795,6 @@ Karaczi
 
 
 Chajber Pachtunchwa
-Chajber
 Lahaur
 
 Dystrykt Lasbela
@@ -12012,22 +11832,6 @@ Taksila
 
 
 Umarkot
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -12520,7 +12324,6 @@ Kriszana
 
 
 
-Dobrudża
 
 
 Fogarasz
@@ -12629,21 +12432,15 @@ Belgrad
 
 
 
-Kosovska Kamenica
 
 
 
-
-
-
-Mitrowica
 Nisz
 
 Nowy Sad
 
 
 
-Peć
 
 
 
@@ -12654,9 +12451,6 @@ Peć
 
 
 
-
-
-Vitina
 Wojwodina
 
 
@@ -12671,8 +12465,6 @@ Aleksandrow
 Aleksandrowsk Sachaliński
 Kraj Ałtajski
 Republika Ałtaju
-Ałupka
-Ałuszta
 obwód amurski
 
 
@@ -12683,8 +12475,6 @@ Artiom
 Astrachań
 obwód astrachański
 Ostrow Atłasowa
-Bakczysaraj
-Bałakława
 Bałaszycha
 Barnauł
 Baszkortostan
@@ -12715,7 +12505,6 @@ Czerepowiec
 Czyta
 Czukocki Okręg Autonomiczny
 Czuwaszja
-Półwysep Krymski
 
 
 
@@ -12726,18 +12515,15 @@ Dmitrow
 
 rejon ewenkijski
 Daleka Północ (Rosja)
-Teodozja
 Ziemia Franciszka Józefa
 Gatczyna
 Gelendżyk
-Gruzińska Droga Wojenna
 
 Gornoałtajsk
 Gorodiec
 
 Zatoka Fińska
 Historyczne centrum Petersburga
-Gurzuf
 
 Inguszetia
 
@@ -12770,7 +12556,6 @@ Kaspijsk
 Kemerowo
 obwód kemerowski
 Kienozierskij Park Narodowy
-Kercz
 Chabarowsk
 Kraj Chabarowski
 Chakasja
@@ -12820,7 +12605,6 @@ obwód leningradzki
 Lipieck
 obwód lipiecki
 Listwianka
-Ługańsk
 
 obwód magadański
 
@@ -12878,7 +12662,6 @@ obwód omski
 obwód orenburski
 Orzeł
 obwód orłowski
-Osetia
 Palech
 Pawłowsk
 Peczora
@@ -12923,7 +12706,6 @@ Saratów
 obwód saratowski
 Siergijew Posad
 Sierpuchow
-
 Ziemia Północna
 Siewierobajkalsk
 Siewierodwińsk
@@ -12931,7 +12713,6 @@ Siewiero-Kurilsk
 Siewieromorsk
 Siewiersk
 Szali
-Szczołkine
 Szczołkowo
 Szebiekino
 Szlisselburg
@@ -12952,7 +12733,6 @@ Stara Ładoga
 Stara Russa
 Stawropol
 Kraj Stawropolski
-
 
 
 
@@ -12991,7 +12771,6 @@ Uglicz
 Ułan Ude
 Uljanowsk
 obwód uljanowski
-
 Ussuryjsk
 Ust´-Niera
 Ust´-Cylma
@@ -13020,14 +12799,12 @@ Wyborg
 
 Wyspa Wrangla
 Jakuck
-Jałta
 Jamalsko-Nieniecki Okręg Autonomiczny
 Jarosław
 obwód jarosławski
 Jekaterynburg
 Jelizowo (Kraj Kamczacki)
 Jenisejsk
-Eupatoria
 Joszkar-Oła
 Park Narodowy Jugyd wa
 Jurjew-Polskij
@@ -13333,7 +13110,6 @@ Gmina Vilhelmina
 
 
 
-Indochiny
 
 Singapur
 
@@ -13375,7 +13151,6 @@ Słowenia Południowo-Wschodnia
 
 Park Narodowy Triglav
 
-Žumberačko gorje
 Bańska Bystrzyca
 Bańska Szczawnica
 Bardejów
@@ -13499,7 +13274,6 @@ Wyspa Książęca
 
 Wyspy Świętego Tomasza i Książęca
 Wyspa Świętego Tomasza
-Związek Socjalistycznych Republik Radzieckich
 
 
 El Pital
@@ -13567,9 +13341,7 @@ Jeziora Ounianga
 
 Ndżamena
 
-Tibesti
 Park Narodowy Zakouma
-
 
 
 
@@ -13747,7 +13519,6 @@ Afyon
 Antiochia
 
 Afrodyzja
-Araks
 
 
 
@@ -13764,7 +13535,6 @@ Araks
 
 
 
-Morze Czarne
 
 
 
@@ -13813,7 +13583,6 @@ Efez
 
 
 
-Żyzny Półksiężyc
 
 
 
@@ -13858,7 +13627,6 @@ Stambuł
 
 
 
-Kurdystan
 
 
 
@@ -13876,7 +13644,6 @@ Marmara
 
 
 
-Środkowy Wschód
 
 Ararat
 
@@ -13913,7 +13680,6 @@ Synopa
 
 
 
-Strandża
 
 
 
@@ -13930,7 +13696,6 @@ Troja
 Turcja
 
 
-Dżezira
 
 
 
@@ -14008,7 +13773,6 @@ Park Narodowy Aruszy
 
 Park Narodowy Jeziora Manyara
 Natron
-Tanganika
 
 Mafia
 
@@ -14032,7 +13796,6 @@ Park Narodowy Serengeti
 
 
 Park Narodowy Tarangire
-Tazara
 
 Zanzibar
 Ałczewsk
@@ -14040,14 +13803,11 @@ Bachmut
 
 
 Berehowo
-Besarabia
 Białogród nad Dniestrem
-Bukowina
 Czerkasy
 Czernihów
 Czerniowce
 Czarnobyl
-Delta Dunaju
 Dniepr
 
 Donieck
@@ -14899,7 +14659,6 @@ Hrabstwo Camden
 
 
 
-
 Kanion De Chelly
 Park Narodowy Canyonlands
 
@@ -15204,7 +14963,6 @@ Hrabstwo Collier
 
 Kolorado
 
-Kolorado
 
 
 
@@ -15472,7 +15230,6 @@ Hrabstwo Deuel
 
 
 
-Wyspy Diomedesa
 
 
 
@@ -16161,7 +15918,6 @@ Park Narodowy Guadalupe Mountains
 
 
 
-Zatoka Meksykańska
 
 
 
@@ -16869,7 +16625,6 @@ Hrabstwo Lincoln
 
 
 
-
 Hrabstwo Linn
 
 
@@ -16893,6 +16648,7 @@ Mała Diomeda
 
 
 Hrabstwo Livingston
+
 
 
 
@@ -18046,7 +17802,6 @@ Hrabstwo Plumas
 Hrabstwo Polk
 
 
-Polinezja
 
 
 
@@ -18699,7 +18454,6 @@ Hrabstwo Southampton
 Karolina Południowa
 Dakota Południowa
 
-Azja Południowo-Wschodnia
 Południowa Kalifornia
 
 
@@ -19196,7 +18950,6 @@ Parafia Vermilion
 
 
 
-
 Kaltag
 Sparta
 
@@ -19636,12 +19389,10 @@ Rocha (miasto)
 
 Urugwaj
 Andiżan
-Baktria
 Baktryjsko-Margiański Zespół Archeologiczny
 Buchara
 
 
-Kotlina Fergańska
 Chiwa
 Moʻynoq
 
@@ -19658,7 +19409,6 @@ Urgencz
 
 język łaciński
 
-Grenadyny
 
 
 Saint Vincent i Grenadyny
@@ -19809,7 +19559,6 @@ Al-Hudajda
 Hadramaut
 
 Al-Mukalla
-Ar-Rab al-Chali
 Sana
 Szibam
 Sokotra
@@ -19831,7 +19580,6 @@ Ekurhuleni
 Tshwane
 
 
-Góry Smocze
 
 Prowincja Przylądkowa Wschodnia
 
@@ -19847,11 +19595,8 @@ Port Elizabeth
 
 
 
-
-
 Karru
 
-Transgraniczny Park Narodowy Kgalagadi
 
 
 
@@ -19920,7 +19665,6 @@ Park Narodowy Kafue
 
 
 Park Narodowy South Luangua
-Wodospady Wiktorii
 
 
 
@@ -19936,4 +19680,263 @@ Park Narodowy Mana Pools
 Matabele
 
 
+
+Góry Północnoalbańskie
+Morze Egejskie
+
+
+Alpy
+Ałupka
+Ałuszta
+Amazonia
+Amazonka
+Pierwotne karpackie lasy bukowe i stare lasy bukowe w Niemczech
+Andy
+Appalachy
+Półwysep Arabski
+Jezioro Aralskie
+Araks
+Ardeny
+Atlas
+Australazja
+Baktria
+Bakczysaraj
+Bałakława
+Stara Płanina
+Morze Bałtyckie
+kraje bałtyckie
+
+Alpy Bawarskie
+Zatoka Bengalska
+Zatoka Kilońska
+Miejskie wieże strażnicze we Flandrii, Walonii i północnej Francji
+
+
+Besarabia
+Morze Czarne
+Szumawa
+
+Brenner
+Wyspy Brytyjskie
+Bukowina
+
+Karpaty
+Góry Kaskadowe
+
+Azja Środkowa
+Eurotunel
+Kolorado
+Kotlina Konga
+Półwysep Krymski
+Mierzeja Kurońska
+Cypr
+Ad-Dachla
+Dunaj
+Delta Dunaju
+Darién
+Morze Martwe
+Wyspy Diomedesa
+Dobrudża
+Góry Smocze
+Azja Wschodnia
+Góry Połabskie
+Wodospady Epupa
+Europa
+E18
+trasa europejska E4
+Teodozja
+Kotlina Fergańska
+Żyzny Półksiężyc
+Smreczany
+Flandria
+Wyspy Fryzyjskie
+
+Gruzińska Droga Wojenna
+
+Glorieuses
+Gobi
+Wzgórza Golan
+Złoty Trójkąt
+
+Wielki Kajman
+
+Wielkie Jeziora Północnoamerykańskie
+
+Wielkie Równiny
+Wielkie Rowy Afrykańskie
+Góry Zielone
+Grenadyny
+
+
+Wyżyna Gujańska
+Zatoka Meksykańska
+
+Hawar
+
+Himalaje
+Hindukusz
+Haiti
+Półwysep Somalijski
+Gurzuf
+Hwanghe
+Półwysep Iberyjski
+Wodospad Iguazú
+Irlandia
+
+Jerozolima
+Juan de Nova
+Pustynia Judzka
+Wyżyna Judzka
+Alpy Julijskie
+
+Jutlandia
+Kosovska Kamenica
+Kanczendzonga
+Karabach
+Szosa Karakorumska
+
+Kaszmir
+Kercz
+Transgraniczny Park Narodowy Kgalagadi
+Chajber
+
+
+Koreańska Strefa Zdemilitaryzowana
+
+Kunaszyr
+Kurdystan
+Międzynarodowy Park La Amistad
+Jezioro Bodeńskie
+Jezioro Genewskie
+Maggiore
+Jezioro Nezyderskie
+Jezioro Leśne
+Ontario
+Prespa
+Tanganika
+Jezioro Rudolfa
+Jezioro Wiktorii
+Małe Antyle
+Małe Wyspy Sundajskie
+Dokdo
+
+Litwa Mniejsza
+Ługańsk
+Indochiny
+Archipelag Malajski
+
+Morze Śródziemne
+Melanezja
+
+Mezoameryka
+Środkowy Wschód
+Mitrowica
+
+
+
+Pektu-san
+Roraima
+Góra Skopus
+
+Musandam (półwysep)
+Nowa Gwinea
+Niagara
+Nil
+Kraje nordyckie
+Afryka Północna
+Wyspy Północnofryzyjskie
+Morze Północne
+
+Rudawy
+Orkady
+Osetia
+Wybrzeże Północno-Zachodnie
+Pamir
+Banggong Co
+Panmundżom
+
+Paragwaj
+
+Peć
+Zatoka Perska
+Park Narodowy Phong Nha-Kẻ Bàng
+Pikardia
+
+
+Polinezja
+
+Prehistoryczne osady na palach
+Park Archeologiczny Doliny Côa
+Pendżab
+
+Pireneje
+Ren
+Rodopy
+
+Góry Skaliste
+Ar-Rab al-Chali
+
+
+
+Kanał Saimiański
+Sint Maarten
+Skandynawia
+
+język serbsko-chorwacki
+
+Szczołkine
+
+
+Asmara
+Socza
+Azja Południowa
+Azja Południowo-Wschodnia
 Afryka Południowa
+Europa Południowa
+
+
+
+Strandża
+Południk Struvego
+Sztubaje
+
+
+Sundarbany
+
+
+Pustynia Syryjska
+Srem
+Kotlina Kaszgarska
+
+Tazara
+Teraj
+Thar
+Dzieła architektury Le Corbusiera
+Tysiąc Wysp
+Tracja
+Tibesti
+Ziemia Ognista
+
+
+Tokajski region winiarski
+Wyspy w Cieśninie Torresa
+
+Dżezira
+
+
+Wodospady Wiktorii
+
+Vitina
+Morze Wattowe
+Międzynarodowy Park Pokoju Waterton-Glacier
+Afryka Zachodnia
+Zachodni Brzeg
+
+
+Wyspy Nawietrzne
+Park Narodowy W
+
+Jałta
+Eupatoria
+Jukatan
+Žumberačko gorje

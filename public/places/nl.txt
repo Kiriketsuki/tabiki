@@ -1,4 +1,4 @@
-d9292885
+a1777086
 
 
 
@@ -52,7 +52,6 @@ Wachan-corridor
 
 
 Saint John's
-Albanese Alpen
 Albanië
 Albanese Rivièra
 
@@ -138,8 +137,6 @@ Jerevan
 
 
 Cabinda
-Kongobekken
-Epupa-watervallen
 
 
 
@@ -247,10 +244,8 @@ Oostenrijk
 
 
 
-Beierse Alpen
 
 
-Boheemse Woud
 
 
 
@@ -260,7 +255,6 @@ Dachsteinmassief
 
 
 Ebensee
-
 
 
 
@@ -511,7 +505,6 @@ Tasmaanse wildernis
 
 
 
-Straat Torreseilanden
 
 
 Tweed Heads, New South Wales
@@ -546,7 +539,6 @@ Bakoe
 Nationaal park Göygöl
 
 
-Karabach
 Chankendi
 Khinalug
 
@@ -761,12 +753,7 @@ Thakurgaon
 
 
 
-
-
-
-
 Baltsjik
-Balkangebergte
 
 
 Belogradtsjik
@@ -834,13 +821,10 @@ Vitosja
 
 Jambol
 Muharraq
-Arabisch schiereiland
 Bahrein
 Madinat Hamad
-Hawar-eilanden
 
 
-Perzische Golf
 
 
 Zuidelijk gouvernement
@@ -859,7 +843,6 @@ Zuidelijk gouvernement
 
 
 Nationaal park Pendjari
-
 
 
 
@@ -917,7 +900,6 @@ Yungasweg
 
 
 
-Amazone
 
 
 
@@ -1105,7 +1087,6 @@ Federaal District
 
 Nationaal park Iguaçu
 
-Watervallen van de Iguaçu
 
 
 Itamaracá
@@ -1202,7 +1183,6 @@ Nationaal park Lençóis Maranhenses
 
 
 
-Roraima
 
 
 
@@ -1231,8 +1211,6 @@ Regio Noord
 
 
 
-
-Paraguay
 
 
 
@@ -1544,10 +1522,8 @@ Acadië
 
 
 
-
 Anticosti
 
-Appalachen
 
 
 Nationaal park Aulavik
@@ -1599,7 +1575,6 @@ Cape Bretoneiland
 
 
 
-
 Columbia-ijsveld
 
 
@@ -1640,9 +1615,6 @@ Gaspésie
 
 
 
-Grote Meren
-
-
 
 Nationaal park Gros Morne
 
@@ -1676,8 +1648,6 @@ nationaal park Kootenay
 
 
 
-
-Ontariomeer
 
 
 
@@ -1729,14 +1699,13 @@ Newfoundland en Labrador
 
 
 
-Niagarawatervallen
+
 
 
 
 
 
 Noordwest Territoria
-
 
 
 
@@ -1771,7 +1740,6 @@ Prince Rupert, British Columbia
 Québec
 
 Nationaal park Quttinirpaaq
-
 
 
 
@@ -1840,9 +1808,7 @@ Nationaal park Terra Nova
 
 
 
-
 Vancouvereiland
-
 
 
 
@@ -1967,8 +1933,6 @@ Zwitserse Alpen Jungfrau-Aletsch
 
 
 
-Bodenmeer
-Meer van Genève
 
 
 
@@ -1997,7 +1961,6 @@ Plessur
 
 
 
-Rijn
 
 
 
@@ -2066,7 +2029,6 @@ Palmerstoneiland
 
 
 
-
 Araucanía
 
 Nationaal park Bernardo O'Higgins
@@ -2097,7 +2059,6 @@ Los Ríos
 Mocha
 
 
-Patagonië
 
 
 
@@ -2115,7 +2076,6 @@ Robinson Crusoe
 
 
 
-Vuurland
 Nationaal park Torres del Paine
 
 
@@ -2155,7 +2115,6 @@ Autonome Li Prefectuur Baisha
 
 
 
-
 Autonome Li en Miao Prefectuur Baoting
 
 
@@ -2167,7 +2126,6 @@ Peking
 Karakul
 
 
-Centraal-Azië
 
 
 
@@ -2234,7 +2192,6 @@ Autonome Tibetaanse Prefectuur Gannan
 
 Autonome Tibetaanse Prefectuur Garzê
 
-Gobi
 
 
 Grote Kanaal
@@ -2273,7 +2230,6 @@ Tianchi
 
 
 
-Himalaya
 
 
 
@@ -2334,7 +2290,6 @@ Kaili
 
 
 
-
 Kuqa
 
 
@@ -2383,12 +2338,10 @@ Luxi
 Minhou
 Emei Shan
 
-
 Hua Shan
 Jiuhua Shan
 Kailash
 Lushan
-Paektusan
 Sanqingshan
 
 Heilige berg Taishan
@@ -2413,8 +2366,6 @@ Noordoost-China
 Noordwest-China
 Nyingtri
 Ordos
-Pamir
-Pangong
 
 
 Paraceleilanden
@@ -2496,7 +2447,6 @@ Zuidwest-China
 
 
 
-Tarimbekken
 Taxkorgan
 Tengchong
 
@@ -2651,7 +2601,6 @@ Andean Region
 
 
 
-Darién
 
 
 
@@ -2730,7 +2679,6 @@ Nationaal park Corcovado
 
 Guanacaste
 
-Internationaal park La Amistad
 
 Puerto Limón
 Limón
@@ -2917,7 +2865,6 @@ Vysočina
 
 
 u
-Berlijnse Muur
 Aken
 
 
@@ -3071,7 +3018,6 @@ Nationaal Park Eifel
 
 
 
-Elbsandsteingebergte
 
 
 
@@ -3088,7 +3034,6 @@ Emmerik
 
 
 
-Fichtelgebergte
 
 
 
@@ -3333,7 +3278,6 @@ Neurenberg
 
 
 
-Ertsgebergte
 
 
 
@@ -3540,7 +3484,6 @@ Winsen
 
 
 Ballerup
-Kieler Bucht
 
 
 Kopenhagen
@@ -3553,7 +3496,6 @@ Egedal
 
 
 
-Waddeneilanden
 
 
 Gribskov
@@ -3579,10 +3521,7 @@ Gribskov
 
 
 
-
-
 Noord-Jutland
-Noord-Friese Waddeneilanden
 
 
 
@@ -3612,7 +3551,6 @@ Stevns
 
 
 
-Waddenzee
 Vestsjælland
 Seeland
 
@@ -3622,7 +3560,6 @@ Nationaal park Morne Trois Pitons
 
 
 Dominicaanse Republiek
-
 
 
 
@@ -3638,7 +3575,6 @@ Algerije
 
 
 
-Atlasgebergte
 
 
 
@@ -3815,11 +3751,6 @@ El-Mansoera
 Midden-Egypte
 
 Sinaïberg
-Nijl
-Noord-Afrika
-Nubië
-
-
 
 
 
@@ -3865,7 +3796,6 @@ Nationaal park Aigüestortes i Estany de Sant Maurici
 
 
 
-
 Almería
 
 
@@ -3876,7 +3806,6 @@ Almería
 
 
 
-Oerbeukenbossen van de Karpaten en Oude beukenbossen van Duitsland
 Andalusië
 
 
@@ -4036,7 +3965,6 @@ Nationaal park Sierra de Guadarrama
 
 
 
-Iberisch Schiereiland
 
 
 
@@ -4098,11 +4026,9 @@ Majorca
 
 
 
-Middellandse Zee
 
 Minorca
 
-Spaanse Hoogvlakte
 
 
 
@@ -4159,7 +4085,6 @@ Nationaal Park Picos de Europa
 
 
 
-Prehistorische rotskunst in de Coa Vallei en de Siega Verde
 Alicante
 Granada
 Huelva
@@ -4172,7 +4097,6 @@ Valencia
 
 
 
-Pyreneeën
 
 
 
@@ -4245,7 +4169,6 @@ Nationaal park Sierra Nevada
 
 
 
-Zuid-Europa
 Spanje
 
 Nationaal park Tablas de Daimiel
@@ -4329,7 +4252,6 @@ Ethiopië
 
 
 Awasa
-Hoorn van Afrika
 
 
 Konso
@@ -4357,7 +4279,6 @@ Scherenzee
 
 
 Aura
-Oostzee
 
 Midden-Finland
 Keski-Pohjanmaa
@@ -4368,7 +4289,6 @@ Oost-Finland
 
 
 
-Europese weg 4
 
 
 Finse Merenvlakte
@@ -4609,7 +4529,6 @@ Nationaal park Pyhä-Luosto
 
 
 Saimaameer
-Saimaakanaal
 
 
 
@@ -4748,7 +4667,6 @@ Micronesië
 
 Elzas
 Elzas-Lotharingen
-Amazoneregenwoud
 
 
 
@@ -4772,7 +4690,6 @@ Aquitanië
 
 
 
-Australazië
 Australeilanden
 
 
@@ -4866,7 +4783,6 @@ Nationaal Park Cevennen
 
 Chamonix
 
-Kanaaltunnel
 
 
 
@@ -4923,7 +4839,6 @@ Nationaal park Les Écrins
 Éragny-sur-Oise
 
 
-Europa
 
 
 
@@ -4963,7 +4878,6 @@ Franse Antillen
 
 
 
-Glorieuzen
 
 
 
@@ -4975,7 +4889,6 @@ Glorieuzen
 
 
 Nationaal Park Guyana
-Hoogland van Guyana
 
 
 
@@ -5003,7 +4916,6 @@ Saint-Paul
 
 
 
-Juan de Nova
 
 Kergueleneilanden
 
@@ -5045,7 +4957,6 @@ Kergueleneilanden
 
 
 Saintes-Maries-de-la-Mer
-Kleine Antillen
 
 
 
@@ -5087,7 +4998,6 @@ Province des îles Loyauté
 
 
 Marquesaseilanden
-
 
 
 
@@ -5268,7 +5178,6 @@ Saint-Georges-de-l'Oyapock
 
 
 
-Sint Maarten
 
 
 
@@ -5374,7 +5283,6 @@ Vercors
 
 
 Wallis en Futuna
-Bovenwindse Eilanden
 
 
 
@@ -5547,7 +5455,6 @@ Nationaal park Cairngorms
 
 
 
-
 Kaaimaneilanden
 
 Kanaaleilanden
@@ -5602,7 +5509,6 @@ Conwy
 
 
 Durham
-
 
 
 
@@ -5725,8 +5631,6 @@ Falklandeilanden
 
 
 Gower
-
-
 
 
 
@@ -6138,7 +6042,7 @@ Zuid-Yorkshire
 
 
 
-Saint George
+
 
 
 
@@ -6364,7 +6268,6 @@ Bosumtwi
 Upper East
 Upper West
 
-West-Afrika
 
 
 
@@ -6394,7 +6297,6 @@ Guinee
 
 
 
-Natuurreservaat Mount Nimba
 Annobón
 
 
@@ -6407,7 +6309,6 @@ Equatoriaal-Guinea
 Mbini
 Achaea
 
-Egeïsche Zee
 Egina
 Etolia-Akarnania
 
@@ -6505,7 +6406,6 @@ Kavala
 
 Kithnos
 Laconië
-Prespameer
 
 
 Larissa
@@ -6571,7 +6471,6 @@ Fthiotis
 Rethymnon
 
 Rodos
-Rodopegebergte
 
 Samothrake
 Thera
@@ -6600,7 +6499,6 @@ Thirasia
 
 Thessaloniki
 Thessalië
-Thracië
 West-Thracië
 
 
@@ -6760,7 +6658,6 @@ Nationaal park Plitvicemeren
 
 
 
-Servo-Kroatisch
 
 
 
@@ -6770,11 +6667,9 @@ Slavonië
 
 
 Split-Dalmatië
-Kerkhoven met middeleeuwse stećci-grafstenen
 Ston
 
 
-Syrmië
 
 
 
@@ -6806,7 +6701,6 @@ Syrmië
 
 Île de la Tortue
 
-Alpen
 
 Bács-Kiskun
 
@@ -6826,7 +6720,6 @@ Borsod-Abaúj-Zemplén
 Boedapest
 
 
-Karpaten
 
 
 
@@ -6834,7 +6727,6 @@ Karpaten
 
 Csongrád-Csanád
 
-Donau
 Nationaal park Donau-Drava
 
 
@@ -6888,7 +6780,6 @@ Komárom-Esztergom
 
 
 Balatonmeer
-Neusiedlermeer
 
 
 
@@ -6956,7 +6847,6 @@ district Székesfehérvár
 
 
 
-Historisch cultuurlandschap van de Tokaj wijnstreek
 Tolna
 
 
@@ -7014,7 +6904,6 @@ Bintan
 
 
 
-
 Nationaal Park Bromo Tengger Semeru
 Nationaal Park Bukit Barisan Selatan
 
@@ -7059,7 +6948,6 @@ Nationaal Park Komodo
 
 Tobameer
 
-Kleine Sunda-eilanden
 
 Lombok
 Nationaal Park Lore Lindu
@@ -7070,7 +6958,6 @@ Madoera
 
 
 
-Maleise archipel
 Molukken
 
 
@@ -7089,7 +6976,6 @@ Slamet
 Merapi
 Sinabung
 Tambora
-Nieuw-Guinea
 
 Nias
 Noord-Sulawesi
@@ -7135,7 +7021,6 @@ Sanoerstrand
 
 
 
-
 Zuidoost-Sulawesi
 Zuid-Kalimantan
 Zuid-Sulawesi
@@ -7163,7 +7048,6 @@ Nationaal Park Tanjung Puting
 Ternate
 Duizendeilanden
 Tidore
-
 Togian-eilanden
 
 
@@ -7194,7 +7078,6 @@ Araneilanden
 
 Blasket-eilanden
 
-Britse Eilanden
 
 
 
@@ -7254,7 +7137,6 @@ Dingle
 Inishmaan
 Inishmore
 
-Ierland
 
 
 
@@ -7311,12 +7193,10 @@ Bet Shearim
 Bet Shemesh
 
 Caesarea
-Dode Zee
 
 
 
 
-Golanhoogten
 Goesj Etsion
 
 
@@ -7324,10 +7204,7 @@ Goesj Etsion
 
 
 
-Jeruzalem
 Vlakte van Jizreël
-Woestijn van Judea
-
 
 Kefar Sava
 
@@ -7340,7 +7217,6 @@ Modi'ien-Makkabiem-Re'oet
 Karmelgebergte
 Herzlberg
 Olijfberg
-
 Zion
 
 
@@ -7367,7 +7243,6 @@ Sjfela
 Megiddo
 
 Boven Galilea
-Westelijke Jordaanoever
 
 Zikhron Ya'akov
 
@@ -7450,14 +7325,12 @@ Bardhaman
 
 
 
-Golf van Bengalen
 
 
 Belgaum
 
 
 
-Bengalen
 Bangalore
 Baharampur
 
@@ -7613,9 +7486,7 @@ Gadag
 
 
 
-
 Gir Forest National Park
-
 
 
 
@@ -7711,7 +7582,6 @@ Gulbarga
 
 
 Kamptee (census town)
-Kangchenjunga
 
 Kanchipuram
 
@@ -7741,7 +7611,6 @@ Karur
 
 Kasaragod
 
-Jammu en Kasjmir
 Kasjmirvallei
 
 
@@ -7980,7 +7849,6 @@ Puducherry
 
 Poona
 
-
 Purba Medinipur
 
 
@@ -8071,7 +7939,6 @@ Solan
 
 Dakshin 24 Parganas
 
-Zuid-Azië
 Zuid-Goa
 Zuid-India
 Karimganj
@@ -8084,7 +7951,6 @@ Srinagar
 
 Port Blair
 Sultanpur (Uttar Pradesh)
-
 nationaal park Sundarbans
 
 
@@ -8100,12 +7966,10 @@ Dudhrej
 
 
 
-
 Thane
 
 Thanjavur
 
-Tharwoestijn
 Theni
 Trivandrum
 
@@ -8219,7 +8083,6 @@ Rowanduz
 
 
 Sulaymaniyah
-Syrische Woestijn
 Tel Afar
 
 
@@ -8443,7 +8306,6 @@ Apulië
 
 
 
-Brennerpas
 Brenzone
 
 
@@ -8637,7 +8499,6 @@ Tremitische Eilanden
 Italië
 
 
-Julische Alpen
 
 
 
@@ -8647,7 +8508,6 @@ Meer van Bracciano
 Comomeer
 Gardameer
 Iseomeer
-
 Trasimeense Meer
 
 
@@ -8720,7 +8580,6 @@ Marken
 
 
 
-
 Meran
 
 
@@ -8729,7 +8588,6 @@ Cagliari
 Rome
 città metropolitana van Venetië
 Milaan
-
 
 
 
@@ -8854,7 +8712,6 @@ Pelagische Eilanden
 
 
 
-prehistorische paalwoningen in de Alpen
 
 
 
@@ -8927,7 +8784,6 @@ provincie Varese
 provincie Verona
 provincie Vicenza
 provincie Viterbo
-Pustertal
 
 
 
@@ -9036,7 +8892,6 @@ Sicilië
 
 
 
-
 Zuid-Tirol
 
 
@@ -9048,7 +8903,6 @@ Zuid-Tirol
 
 
 
-Stubaier Alpen
 
 
 
@@ -9143,7 +8997,6 @@ Akaba
 Dana
 
 
-
 Jordanië
 
 Mafrak
@@ -9212,7 +9065,6 @@ Chugoku
 Daitō-eilanden
 
 
-Oost-Azië
 
 
 Ehime
@@ -9401,7 +9253,6 @@ Koka
 Kumamoto
 
 
-Koenasjir
 
 
 
@@ -9423,7 +9274,6 @@ Prefectuur Kioto
 
 Biwameer
 
-Rotsen van Liancourt
 
 
 
@@ -9682,7 +9532,6 @@ Soya
 
 
 Tendo
-Het architecturale werk van Le Corbusier
 
 
 Tochigi
@@ -9783,7 +9632,6 @@ Nationaal park Amboseli
 
 
 
-Grote Slenk
 Hell's gate Nationaal Park
 
 
@@ -9795,8 +9643,6 @@ Kenia
 
 
 
-Turkanameer
-Victoriameer
 
 
 
@@ -9808,7 +9654,6 @@ Victoriameer
 Mombassa
 
 Nationaal park / natuurlijk bos Mount Kenya
-
 
 
 Nationaal park Nairobi
@@ -9890,12 +9735,9 @@ Saint Kitts en Nevis
 
 
 
-DMZ Korea
-
 Kumgangsan
 
 Noord-Korea
-Panmunjeom
 
 
 
@@ -10039,7 +9881,6 @@ Aqtöbe
 Alma-Ata
 Oblast Almaty
 Aral, Kazakhstan
-Aralmeer
 
 Atıraw
 Bajkonoer
@@ -10066,7 +9907,6 @@ Taldıqorğan
 
 Champassak
 Champassak
-Gouden Driehoek
 
 Khammuan
 
@@ -10075,7 +9915,6 @@ Khammuan
 Muang Xay
 
 Paksan
-Nationaal park Phong Nha-Kẻ Bàng
 
 
 Vlakte der Kruiken
@@ -10161,9 +10000,7 @@ Westelijke Provincie
 
 
 Nationaal Park Aukštaitija
-Baltische staten
 
-Koerse Schoorwal
 
 
 
@@ -10173,7 +10010,6 @@ Koerse Schoorwal
 
 
 Litouwen
-Klein-Litouwen
 
 
 
@@ -10279,7 +10115,6 @@ Zuara
 
 
 
-
 Hoge Atlas
 
 
@@ -10296,9 +10131,6 @@ Midden-Atlas
 
 
 Ouzoud
-
-
-
 
 
 
@@ -10655,7 +10487,6 @@ Jerez
 
 
 
-Meso-Amerika
 
 
 Hoogland van Mexico
@@ -10752,7 +10583,6 @@ Villa del Carbón
 
 
 
-Yucatán
 
 Zamora
 
@@ -11043,7 +10873,6 @@ Eidfjord
 Eidsvoll
 Elverum
 Etne
-Europese weg 18
 Europese weg 69
 Fauske
 Fedje
@@ -11117,18 +10946,15 @@ Moss
 
 Namsos
 
-Noordse landen
 
 Noordkaap
 Nord-Norge
-Noordzee
 Noorwegen
 Notodden
 
 Odda
 Oppdal
 
-Orkney-eilanden
 
 Os
 
@@ -11148,7 +10974,6 @@ Saltfjellet-Svartisen Nationaal Park
 Sandnes
 
 
-Scandinavië
 
 
 Ski
@@ -11159,7 +10984,6 @@ Sogndal
 Sørlandet
 
 
-Geodetische boog van Struve
 Stryn
 Sunndal
 Spitsbergen
@@ -11301,7 +11125,6 @@ Dhofar
 
 
 Masirah
-Ras Musandam
 Masqat
 
 
@@ -11370,7 +11193,6 @@ San Martín
 
 
 
-Titicacameer
 
 
 
@@ -11962,7 +11784,6 @@ Federaal Bestuurde Stamgebieden
 
 
 Haripur, Pakistan
-Hindoekoesj
 Hunza
 
 Indusbeschaving
@@ -11974,7 +11795,6 @@ Indusbeschaving
 
 
 
-Khyberpas
 
 Larkano
 
@@ -12018,7 +11838,6 @@ Swat
 
 
 
-Beskiden
 
 
 
@@ -12059,7 +11878,6 @@ Nationaal Park Drawa
 
 
 
-Reuzengebergte
 
 
 
@@ -12069,7 +11887,6 @@ Woiwodschap Groot-Polen
 
 
 
-Hoge Tatra
 
 
 
@@ -12134,7 +11951,6 @@ Opole
 
 
 
-
 Nationaal Park Pieniny
 
 
@@ -12144,7 +11960,6 @@ Woiwodschap Subkarpaten
 Woiwodschap Podlachië
 Polen
 
-Pommeren
 Woiwodschap Pommeren
 
 
@@ -12160,17 +11975,12 @@ Woiwodschap Pommeren
 
 
 
-Silezië
-Silezische Beskiden
 Woiwodschap Silezië
 
 
 
 
-Sudeten
 
-
-Sūduva
 
 
 
@@ -12190,13 +12000,10 @@ Nationaal park Słowiński
 
 
 
-Tatra
 Nationaal Park Tatra
 
 Driestad
 
-
-Opper-Lausitz
 
 
 
@@ -12205,8 +12012,6 @@ Opper-Lausitz
 Ermland-Mazurië
 Warschau
 
-Voor-Pommeren
-Westelijke Tatra
 Woiwodschap West-Pommeren
 
 Nationaal Park Wielkopolska
@@ -12214,7 +12019,6 @@ Nationaal Park Wigry
 
 
 
-Houten tserkva's van de Karpaten in Polen en Oekraïne
 
 
 
@@ -12520,7 +12324,6 @@ District Covasna
 
 
 
-Dobroedzja
 
 
 
@@ -12629,22 +12432,15 @@ Belgrado
 
 
 
-Kamenicë
-
-Klinë
-
-
-
-
-Mitrovicë
 
 
 
 
 
 
-Peć
-Podujevë
+
+
+
 
 
 Servië
@@ -12652,8 +12448,6 @@ Servië
 
 
 
-
-Suharekë
 
 
 
@@ -12671,8 +12465,6 @@ Aleksandrov
 Aleksandrovsk-Sachalinski
 Kraj Altaj
 Altaj
-
-Aloesjta
 Oblast Amoer
 
 
@@ -12683,8 +12475,6 @@ Artjom
 Astrachan
 Oblast Astrachan
 Atlasov
-Bachtsjysaraj
-
 Balasjicha
 Barnaoel
 Basjkirostan
@@ -12715,7 +12505,6 @@ Tsjerepovets
 Tsjita
 Tsjoekotka
 Tsjoevasjië
-Krim
 
 
 
@@ -12726,18 +12515,15 @@ Doedinka
 
 Evenkiyskiy rayon
 Hoge Noorden
-Feodosia
 Frans Jozefland
 Gatsjina
 
-Georgische militaire weg
 
 Gorno-Altajsk
 
 
 Finse Golf
 Historisch centrum van Sint-Petersburg en gerelateerde groepen van monumenten
-Hoerzoef
 
 Ingoesjetië
 
@@ -12770,7 +12556,6 @@ Karelische Landengte
 
 Oblast Kemerovo
 Nationaal park Kenozero
-Kertsj
 Chabarovsk
 Kraj Chabarovsk
 Chakassië
@@ -12820,7 +12605,6 @@ Oblast Leningrad
 
 Oblast Lipetsk
 Listvjanka
-Loehansk
 
 Oblast Magadan
 
@@ -12878,7 +12662,6 @@ Oblast Omsk
 Oblast Orenburg
 Orjol
 Oblast Orjol
-Ossetië
 Palech
 
 Petsjora
@@ -12923,7 +12706,6 @@ Oblast Samara
 Oblast Saratov
 Sergiev Posad
 Serpoechov
-Setoemaa
 Noordland
 Severobajkalsk
 
@@ -12931,7 +12713,6 @@ Severo-Koerilsk
 
 
 Sjali
-Sjtsjjolkino
 Sjtsjolkovo
 Sjebekino
 Sjlisselburg
@@ -12953,7 +12734,6 @@ Staraja Roessa
 
 Kraj Stavropol
 Stoepino
-Soedak
 Soergoet
 Soesoeman
 Soezdal
@@ -12991,7 +12771,6 @@ Oeglitsj
 Oelan-Oede
 Oeljanovsk
 Oblast Oeljanovsk
-Oeralgebied
 Oessoeriejsk
 Oest-Nera
 
@@ -13020,14 +12799,12 @@ Vjazma
 West-Siberië
 Wrangel
 Jakoetsk
-Jalta
 Jamalië
 Jaroslavl
 Oblast Jaroslavl
 Jekaterinenburg
 Jelizovo
 Jenisejsk
-Jevpatorija
 Josjkar-Ola
 Nationaal park Joegyd Va
 Joerjev-Polski
@@ -13333,7 +13110,6 @@ Vilhelmina
 
 
 
-Indochina
 
 
 
@@ -13374,7 +13150,6 @@ Jugovzhodna Slovenija
 
 
 Nationaal Park Triglav
-
 
 
 
@@ -13499,7 +13274,6 @@ Zuid-Soedan
 
 Sao Tomé en Principe
 Sao Tomé
-Sovjet-Unie
 
 
 
@@ -13566,8 +13340,6 @@ Meren van Ounianga
 
 
 
-
-Tibestigebergte
 
 
 
@@ -13747,7 +13519,6 @@ Egeïsche Zee-regio
 Antiochië
 
 
-Aras
 
 
 
@@ -13764,7 +13535,6 @@ Aras
 
 
 
-Zwarte Zee
 Zwarte Zee-regio
 
 
@@ -13813,7 +13583,6 @@ Efeze
 
 
 
-Vruchtbare Sikkel
 
 
 
@@ -13858,7 +13627,6 @@ Gallipoli
 
 
 
-Koerdistan
 
 
 
@@ -13876,7 +13644,6 @@ Marmara-regio
 
 Middellandse Zee-regio
 
-Midden-Oosten
 
 Ararat
 
@@ -13923,14 +13690,12 @@ Zuidoost-Anatolië
 
 
 
-
 Troas
 Troje
 
 Turkije
 
 
-Al-Jazira, Mesopotamia
 
 
 
@@ -14008,7 +13773,6 @@ Zhubei
 
 
 Natronmeer
-Tanganyikameer
 
 
 
@@ -14032,7 +13796,6 @@ Nationaal park Serengeti
 
 
 
-TAZARA
 Usambaragebergte
 Zanzibar
 Altsjevsk
@@ -14040,14 +13803,11 @@ Bachmoet
 
 Berdjansk
 
-Bessarabië
 Bilhorod-Dnistrovsky
-Boekovina
 Tsjerkasy
 Tsjernihiv
 Tsjernivtsi
 Tsjernobyl
-Donaudelta
 
 Donetsbekken
 
@@ -14925,7 +14685,6 @@ Californië
 
 
 
-
 Nationaal park Carlsbad Caverns
 
 
@@ -15204,7 +14963,6 @@ Clinton, Oneida County, New York
 
 
 
-Colorado
 
 
 
@@ -15472,7 +15230,6 @@ Delmarva-schiereiland
 
 
 
-Diomedeseilanden
 
 
 
@@ -16161,7 +15918,6 @@ Groot-Boston
 
 Guilford Center
 
-Golf van Mexico
 
 
 
@@ -16869,7 +16625,6 @@ Lihue
 
 
 
-Line-eilanden
 
 
 
@@ -16883,6 +16638,7 @@ Line-eilanden
 
 
 Klein Diomedes
+
 
 
 
@@ -18046,7 +17802,6 @@ Platte
 
 
 
-Polynesië
 
 
 
@@ -18699,7 +18454,6 @@ Shenandoahvallei
 
 
 Alaska Panhandle
-Zuidoost-Azië
 Zuid-Californië
 
 
@@ -19136,7 +18890,6 @@ Universal Studios
 
 
 Upper Peninsula
-
 
 
 
@@ -19636,12 +19389,10 @@ Ewa Beach
 
 
 Andizan
-Bactrië
 Archeologisch complex Bactrië-Margiana
 Buchara
 
 Fargʻona
-Vallei van Fergana
 Xiva
 
 
@@ -19657,7 +19408,6 @@ Termiz
 Urganch
 Oezbekistan
 Latijn
-
 
 
 
@@ -19813,7 +19563,6 @@ Al Mukalla
 
 
 
-
 Jemen
 
 Nationaal park Addo Elephant
@@ -19831,7 +19580,6 @@ Oost-Rand
 Tshwane
 Wieg van de mensheid
 
-Drakensbergen
 
 Oost-Kaap
 Oost-Londen
@@ -19845,10 +19593,7 @@ Vrijstaat
 Port Elizabeth
 
 
-
-
 Jeffreysbaai
-
 
 
 
@@ -19920,7 +19665,6 @@ Eastern
 
 
 
-Victoriawatervallen
 
 
 
@@ -19936,4 +19680,262 @@ Groot-Zimbabwe
 
 nationaal park Matobo
 
+
+Albanese Alpen
+Egeïsche Zee
+
+
+Alpen
+
+Aloesjta
+Amazoneregenwoud
+Amazone
+Oerbeukenbossen van de Karpaten en Oude beukenbossen van Duitsland
+
+Appalachen
+Arabisch schiereiland
+Aralmeer
+Aras
+
+Atlasgebergte
+Australazië
+Bactrië
+Bachtsjysaraj
+
+Balkangebergte
+Oostzee
+Baltische staten
+
+Beierse Alpen
+Golf van Bengalen
+Kieler Bucht
+
+Bengalen
+Beskiden
+Bessarabië
+Zwarte Zee
+Boheemse Woud
+
+Brennerpas
+Britse Eilanden
+Boekovina
+
+Karpaten
+
+
+Centraal-Azië
+Kanaaltunnel
+Colorado
+Kongobekken
+Krim
+Koerse Schoorwal
+
+
+Donau
+Donaudelta
+Darién
+Dode Zee
+Diomedeseilanden
+Dobroedzja
+Drakensbergen
+Oost-Azië
+Elbsandsteingebergte
+Epupa-watervallen
+Europa
+Europese weg 18
+Europese weg 4
+Feodosia
+Vallei van Fergana
+Vruchtbare Sikkel
+Fichtelgebergte
+
+Waddeneilanden
+
+Georgische militaire weg
+Reuzengebergte
+Glorieuzen
+Gobi
+Golanhoogten
+Gouden Driehoek
+
+
+
+Grote Meren
+
+
+Grote Slenk
+
+
+
+
+Hoogland van Guyana
+Golf van Mexico
+
+Hawar-eilanden
+Hoge Tatra
+Himalaya
+Hindoekoesj
+
+Hoorn van Afrika
+Hoerzoef
+
+Iberisch Schiereiland
+Watervallen van de Iguaçu
+Ierland
+
+Jeruzalem
+Juan de Nova
+Woestijn van Judea
+
+Julische Alpen
+
+
+Kamenicë
+Kangchenjunga
+Karabach
+
+
+Jammu en Kasjmir
+Kertsj
+
+Khyberpas
+
+Klinë
+DMZ Korea
+
+Koenasjir
+Koerdistan
+Internationaal park La Amistad
+Bodenmeer
+Meer van Genève
+
+Neusiedlermeer
+
+Ontariomeer
+Prespameer
+Tanganyikameer
+Turkanameer
+Victoriameer
+Kleine Antillen
+Kleine Sunda-eilanden
+Rotsen van Liancourt
+Line-eilanden
+Klein-Litouwen
+Loehansk
+Indochina
+Maleise archipel
+
+Middellandse Zee
+
+Spaanse Hoogvlakte
+Meso-Amerika
+Midden-Oosten
+Mitrovicë
+
+
+Natuurreservaat Mount Nimba
+Paektusan
+Roraima
+
+
+Ras Musandam
+Nieuw-Guinea
+Niagarawatervallen
+Nijl
+Noordse landen
+Noord-Afrika
+Noord-Friese Waddeneilanden
+Noordzee
+Nubië
+Ertsgebergte
+Orkney-eilanden
+Ossetië
+
+Pamir
+Pangong
+Panmunjeom
+
+Paraguay
+Patagonië
+Peć
+Perzische Golf
+Nationaal park Phong Nha-Kẻ Bàng
+
+
+Podujevë
+Polynesië
+Pommeren
+prehistorische paalwoningen in de Alpen
+Prehistorische rotskunst in de Coa Vallei en de Siega Verde
+
+Pustertal
+Pyreneeën
+Rijn
+Rodopegebergte
+
+
+
+
+
+
+Saimaakanaal
+Sint Maarten
+Scandinavië
+
+Servo-Kroatisch
+Setoemaa
+Sjtsjjolkino
+Silezië
+Silezische Beskiden
+
+
+Zuid-Azië
+Zuidoost-Azië
 Zuidelijk Afrika
+Zuid-Europa
+
+Kerkhoven met middeleeuwse stećci-grafstenen
+Saint George
+
+Geodetische boog van Struve
+Stubaier Alpen
+Soedak
+Sudeten
+
+Sūduva
+Suharekë
+Syrische Woestijn
+Syrmië
+Tarimbekken
+Tatra
+TAZARA
+
+Tharwoestijn
+Het architecturale werk van Le Corbusier
+
+Thracië
+Tibestigebergte
+Vuurland
+
+Titicacameer
+Historisch cultuurlandschap van de Tokaj wijnstreek
+Straat Torreseilanden
+Opper-Lausitz
+Al-Jazira, Mesopotamia
+Oeralgebied
+
+Victoriawatervallen
+
+
+Waddenzee
+
+West-Afrika
+Westelijke Jordaanoever
+Voor-Pommeren
+Westelijke Tatra
+Bovenwindse Eilanden
+
+Houten tserkva's van de Karpaten in Polen en Oekraïne
+Jalta
+Jevpatorija
+Yucatán

@@ -1,4 +1,4 @@
-d9292885
+a1777086
 
 Andorra-a-Velha
 
@@ -52,7 +52,6 @@ Corredor de Wakhan
 
 
 São João
-Prokletija
 
 
 
@@ -138,8 +137,6 @@ Erevã
 
 
 Cabinda
-Bacia do Congo
-Quedas do Monte Negro
 
 Quedas de Calandula
 
@@ -247,8 +244,6 @@ Tucumã
 
 
 
-Alpes Bávaros
-
 
 
 
@@ -286,7 +281,6 @@ Ebensee
 
 
 
-Montes de Karwendel
 
 
 Klagenfurt
@@ -511,7 +505,6 @@ Península de Tasman
 Ilha Thursday
 Ilhas Tiwi
 
-Ilhas do Estreito de Torres
 
 
 
@@ -546,7 +539,6 @@ Azerbaijão
 
 
 
-Carabaque
 Canquendi
 
 
@@ -654,13 +646,11 @@ Silete
 
 
 Antuérpia
-Ardenas
 
 
 
 
 
-Campanários da Bélgica e da França
 Bélgica
 
 
@@ -683,7 +673,6 @@ Bruxelas
 Flandres Oriental
 
 
-Flandres
 Brabante Flamengo
 
 
@@ -721,7 +710,6 @@ Luxemburgo
 
 
 
-Picardia
 
 
 
@@ -766,7 +754,6 @@ Uagadugu
 
 
 Balčik
-Cordilheira dos Bálcãs
 
 
 Belogradčik
@@ -834,13 +821,10 @@ Preslav
 
 
 
-Arábia
 Bahrein
 Madinat Hamad
-Juzur Hawar
 Madinat 'Isa
 
-Golfo Pérsico
 Ar Rifa'
 Sitrah
 Província do Sul
@@ -860,7 +844,6 @@ Uidá
 Paracu
 
 
-Parque Nacional W
 
 
 Bangar
@@ -896,11 +879,6 @@ Pando
 
 
 Santa Cruz
-
-
-
-
-
 
 
 
@@ -1541,13 +1519,11 @@ Toledo
 
 
 
-
 Parque Provincial de Algonquin
 
 
 Ilha Anticosti
 
-Apalaches
 
 Províncias atlânticas do Canadá
 Parque Nacional Aulavik
@@ -1588,7 +1564,6 @@ Pradarias canadenses
 Montanhas Rochosas Canadianas
 
 Ilha Cape Breton
-Cordilheira das Cascatas
 
 
 
@@ -1640,9 +1615,6 @@ Parque Nacional Glacier
 Napanee
 Sudbury
 Região Metropolitana de Toronto
-Grandes Lagos da América do Norte
-Grandes Planícies
-Montanhas Verdes
 
 Parque Nacional Gros Morne
 
@@ -1676,8 +1648,6 @@ Parque Nacional Kootenay
 
 
 
-Lago dos Bosques
-Lago Ontário
 
 
 
@@ -1729,7 +1699,7 @@ Terra Nova e Labrador
 Nova Glasgow
 
 
-Cataratas do Niágara
+
 
 Condado de Norfolk
 
@@ -1748,7 +1718,6 @@ Nova Escócia
 
 
 
-Noroeste Pacífico
 
 
 
@@ -1784,7 +1753,6 @@ Canal Rideau
 Parque Nacional Riding Mountain
 
 
-Montanhas Rochosas
 
 
 Ilha Sable
@@ -1830,7 +1798,6 @@ São João da Terra Nova
 Parque Nacional Terra Nova
 
 
-Ilhas Thousand
 
 
 
@@ -1849,7 +1816,6 @@ Ilha Vancouver
 Vitória
 
 
-Parque Internacional da Paz Waterton-Glacier
 Parque Nacional Lagos Waterton
 
 Oeste do Canadá
@@ -1967,8 +1933,6 @@ Küssnacht am Rigi
 
 
 
-lago de Constança
-Lago Léman
 Laufenburg (Suíça)
 Lausana
 
@@ -1997,7 +1961,6 @@ Distrito de Plessur
 
 
 
-Rio Reno
 
 Suíça romanda
 
@@ -2066,7 +2029,6 @@ Ilha Palmerston
 
 
 
-
 Araucanía
 
 
@@ -2108,14 +2070,12 @@ Monte Águia
 
 
 
-
 Ilha Robinson Crusoe
 
 
 
 
 
-Terra do Fogo
 
 
 
@@ -2152,7 +2112,6 @@ Iaundé
 
 
 
-Cataratas de Ban Gioc - Detian
 
 
 
@@ -2167,7 +2126,6 @@ Pequim
 Lago Karakul
 
 
-Ásia Central
 
 
 
@@ -2234,7 +2192,6 @@ Fuyang
 
 
 
-Deserto de Gobi
 
 
 Grande Canal da China
@@ -2273,7 +2230,6 @@ Hechuan
 
 
 
-Himalaias
 
 
 
@@ -2330,7 +2286,6 @@ Vale Jiuzhaigou
 Kaili
 
 
-Estrada do Caracórum
 
 
 
@@ -2382,13 +2337,11 @@ Chaozhou
 
 
 Monte Emei
-Evereste
 
 
 
 Monte Kailash
 Monte Lu
-Montanha Baekdu
 Monte Sanqingshan
 Monte Song
 Monte Tai
@@ -2413,8 +2366,6 @@ Nordeste da China
 Noroeste
 
 Ordos
-Pamir
-
 
 
 Ilhas Paracel
@@ -2496,7 +2447,6 @@ Sudoeste
 Taizhou (Chequião)
 
 
-Bacia do Tarim
 
 
 
@@ -2651,7 +2601,6 @@ Eixo cafeeiro
 Departamento de Córdova
 
 
-Região de Darién
 
 Girón (Colômbia)
 
@@ -2730,7 +2679,6 @@ Vichada
 
 Guanacaste
 
-Parque Nacional La Amistad
 
 
 Limón
@@ -2917,7 +2865,6 @@ Vysočina
 
 
 
-Muro de Berlim
 
 
 
@@ -3071,7 +3018,6 @@ Frísia Oriental
 
 
 
-montanhas de arenito do Elba
 
 
 
@@ -3084,7 +3030,6 @@ montanhas de arenito do Elba
 
 
 Esslingen
-
 
 
 
@@ -3333,7 +3278,6 @@ Nuremberga
 Oldemburgo
 
 
-Montes Metalíferos
 
 
 
@@ -3540,7 +3484,6 @@ Wurtzburgo
 
 
 Ballerup
-Baía de Kiel
 
 
 Copenhaga
@@ -3553,7 +3496,6 @@ Copenhaga
 
 
 
-Ilhas Frísias
 Fiónia
 
 
@@ -3567,8 +3509,6 @@ Helsingor
 
 
 
-
-Jutlândia
 
 
 
@@ -3601,7 +3541,6 @@ Jutlândia do Norte
 
 
 
-
 Stevns
 
 
@@ -3612,7 +3551,6 @@ Stevns
 
 
 
-Mar Frísio
 Zelândia Ocidental
 Zelândia
 
@@ -3623,7 +3561,6 @@ Parque Nacional de Morne Trois Pitons
 
 República Dominicana
 
-Ilha de São Domingos
 
 San Fernando de Monte Cristi
 San Felipe de Puerto Plata
@@ -3638,7 +3575,6 @@ Argélia
 Deserto da Argélia
 Argel
 
-Cordilheira do Atlas
 
 
 Bugia
@@ -3815,14 +3751,9 @@ Mênfis
 Médio Egito
 
 Monte Sinai
-Rio Nilo
-Norte de África
-
 
 Porto Said
 Roseta
-
-deserto do Saara
 
 
 
@@ -3859,7 +3790,6 @@ Corunha
 
 
 
-
 Alcoi
 
 
@@ -3876,7 +3806,6 @@ Almeria
 
 
 
-Florestas primárias de faias dos Cárpatos e de outras regiões da Europa
 Andaluzia
 
 
@@ -4046,7 +3975,6 @@ Parque Nacional de Guadarrama
 
 
 
-
 Jaén
 
 
@@ -4098,10 +4026,8 @@ Maiorca
 
 
 
-
 Melilha
 Minorca
-
 
 
 
@@ -4159,7 +4085,6 @@ Parque Nacional dos Picos de Europa
 
 
 
-Parque Arqueológico do Côa
 Alicante
 Granada
 
@@ -4172,7 +4097,6 @@ Valência
 
 
 
-Pirenéus
 
 
 
@@ -4245,7 +4169,6 @@ Serra Nevada
 
 
 
-Europa meridional
 Espanha
 
 Parque Nacional das Tablas de Daimiel
@@ -4329,7 +4252,6 @@ Etiópia
 
 
 Awassa
-Corno de África
 Djidjiga
 Jima
 Konso
@@ -4357,7 +4279,6 @@ Mar do Arquipélago
 
 Aura, Finlândia
 Rio Aura
-Mar Báltico
 
 Finlândia Central
 Ostrobótnia Central
@@ -4368,7 +4289,6 @@ Finlândia Oriental
 
 
 
-estrada europeia 4
 
 Finlândia
 
@@ -4609,7 +4529,6 @@ Päijänne Tavastia
 
 
 
-Canal de Saimaa
 
 
 
@@ -4748,7 +4667,6 @@ Alpes da Alta Provença
 Alpes Marítimos
 Alsácia
 Alsácia-Lorena
-Floresta amazônica
 
 
 
@@ -4759,7 +4677,6 @@ Floresta amazônica
 
 
 Aquitânia
-
 
 
 
@@ -4866,7 +4783,6 @@ Parque Nacional das Cevenas
 
 
 Champanha-Ardenas
-Eurotúnel
 
 
 
@@ -4923,7 +4839,6 @@ Dunquerque
 
 
 
-Ilha Europa
 
 
 
@@ -4963,7 +4878,6 @@ Arquipélago de Gambier
 Gironda
 
 
-Ilhas Gloriosas
 
 Grande Leste
 
@@ -4975,7 +4889,6 @@ Grande Leste
 Guadalupe
 
 Parque Guiana Amazonian
-Planalto das Guianas
 
 Alta Garona
 Altos Alpes
@@ -5003,7 +4916,6 @@ Ilhas dos Santos
 
 
 
-Ilha de João da Nova
 
 Ilhas Kerguelen
 
@@ -5045,7 +4957,6 @@ Nouaye
 
 
 Saintes-Maries-de-la-Mer
-Pequenas Antilhas
 
 
 
@@ -5089,7 +5000,6 @@ Mancha
 Arquipélago das Marquesas
 Marselha
 Martinica
-
 
 
 
@@ -5268,7 +5178,6 @@ São Jorge do Oiapoque
 
 
 
-Ilha de São Martinho
 
 
 
@@ -5374,7 +5283,6 @@ Versalhes
 
 
 Wallis e Futuna
-Ilhas de Barlavento
 
 
 
@@ -5547,7 +5455,6 @@ Cantuária
 
 
 
-Caimão Brac
 Ilhas Cayman
 Cardiganshire
 Ilhas do Canal
@@ -5616,7 +5523,6 @@ Condado de Tyrone
 
 
 
-Chipre
 
 
 
@@ -5725,14 +5631,12 @@ Calçada dos Gigantes
 
 
 península de Gower
-Grande Caimão
 
 
 
 
 
 Grande Manchester
-
 
 
 
@@ -6138,7 +6042,7 @@ Santo Asafo
 
 
 
-Saint George
+
 
 
 
@@ -6364,7 +6268,6 @@ Parque Nacional Molé
 Alto Oriental
 Alto Ocidental
 
-África Ocidental
 
 
 
@@ -6394,7 +6297,6 @@ Guiné
 
 
 
-Reserva natural integral do Monte Nimba
 Ano Bom
 
 
@@ -6407,7 +6309,6 @@ Guiné Equatorial
 
 Acaia
 Aqueronte
-Mar Egeu
 Egina
 Etólia-Acarnânia
 
@@ -6505,7 +6406,6 @@ Cós
 Citera
 Cítnos
 Lacônia
-Lago Prespa
 
 
 Lárissa
@@ -6571,7 +6471,6 @@ Pilos
 Retimno
 Retimno
 Rodes
-Ródope
 
 Samotrácia
 
@@ -6600,7 +6499,6 @@ Tebas
 Salonica
 Salonica
 Tessália
-Trácia
 Trácia Ocidental
 
 
@@ -6760,7 +6658,6 @@ Parque Nacional dos Lagos de Plitvice
 
 
 
-Língua servo-croata
 
 
 
@@ -6770,11 +6667,9 @@ Eslavônia
 
 
 Condado de Split-Dalmácia
-Stécci
 Ston
 
 
-Sírmia
 
 
 Umago
@@ -6806,7 +6701,6 @@ Porto Príncipe
 
 
 
-Alpes
 
 Bács-Kiskun
 
@@ -6826,7 +6720,6 @@ Borsod-Abaúj-Zemplén
 Budapeste
 
 
-Cárpatos
 
 
 
@@ -6834,7 +6727,6 @@ Cárpatos
 
 Csongrád-Csanád
 
-Rio Danúbio
 
 
 
@@ -6888,7 +6780,6 @@ Komárom-Esztergom
 
 
 Lago Balaton
-Lago de Neusiedl
 
 
 
@@ -6956,7 +6847,6 @@ Szabolcs-Szatmár-Bereg
 
 
 
-Tokaj-Hegyalja
 Tolna
 
 
@@ -7012,7 +6902,6 @@ Bintão
 
 
 
-Bornéu
 
 
 Parque Nacional de Bromo-Tengger-Semeru
@@ -7059,7 +6948,6 @@ Cupão
 
 Lago Toba
 
-Pequenas Ilhas da Sonda
 
 Lombok
 Parque Nacional de Lore Lindu
@@ -7070,7 +6958,6 @@ Madura
 
 Macáçar
 
-Arquipélago malaio
 Ilhas Molucas
 
 
@@ -7089,7 +6976,6 @@ Slamet
 Merapi
 Monte Sinabung
 Monte Tambora
-Nova Guiné
 Ngawi (cidade)
 Nias
 Celebes do Norte
@@ -7129,7 +7015,6 @@ Samosir
 
 
 Monte Semeru
-Rio Sepik
 
 
 
@@ -7163,7 +7048,6 @@ Parque Nacional Tanjung Puting
 Ternate
 Mil Ilhas
 Tidore
-
 Ilhas Togian
 
 
@@ -7194,7 +7078,6 @@ Ilhas de Aran
 
 Ilhas Blasket
 
-Ilhas Britânicas
 Conjunto Arqueológico do Vale do Boyne
 
 
@@ -7254,7 +7137,6 @@ Gweedore
 
 
 
-Irlanda
 
 
 
@@ -7311,12 +7193,9 @@ Parque Nacional de Bet She’arim
 Bet Shemesh
 Bene Beraq
 Cesareia Marítima
-Mar Morto
 
 
 
-
-Colinas de Golã
 
 
 
@@ -7326,8 +7205,6 @@ Colinas de Golã
 
 
 Vale de Jizreel
-
-Montanhas da Judeia
 Carmiel
 
 Lida
@@ -7340,7 +7217,6 @@ Monte Meron
 Monte Carmelo
 Monte Herzl
 Monte das Oliveiras
-Monte Scopus
 Monte Sião
 
 Nazaré
@@ -7367,7 +7243,6 @@ Sefelá
 Megido
 Tiberíades
 Alta Galileia
-Cisjordânia
 
 Zihron Yaakov
 
@@ -7450,14 +7325,12 @@ Bareli
 
 
 
-Golfo de Bengala
 
 
 
 
 
 
-Bengala
 Bangalore
 
 
@@ -7613,7 +7486,6 @@ Rio Ganges
 
 
 
-
 Parque Nacional da Floresta de Gir
 
 
@@ -7621,7 +7493,6 @@ Parque Nacional da Floresta de Gir
 
 
 
-Grande Estrada Principal
 
 Parque Nacional do Grande Himalaia
 Gujarate
@@ -7719,7 +7590,6 @@ Kadri
 
 
 
-
 Kanyakumari
 
 Cananor
@@ -7741,7 +7611,6 @@ Carnataca
 
 
 
-Caxemira
 Vale de Caxemira
 
 Murwara
@@ -7995,7 +7864,6 @@ Panjabe
 
 
 
-
 Rajastão
 
 
@@ -8071,7 +7939,6 @@ Sholapur
 
 Distrito de 24 Parganas sul
 
-Ásia Meridional
 Goa Sul
 Índia do Sul
 Karimganj
@@ -8083,7 +7950,6 @@ Karimganj
 Darwha
 Shrirangapattana
 Port Blair
-
 
 Parque Nacional dos Sundarbans
 
@@ -8099,13 +7965,11 @@ Tawang Town
 
 
 
-
 Taná
 
 
 
 
-Deserto do Thar
 
 
 
@@ -8219,7 +8083,6 @@ Rawandiz
 
 As-Sulaymaniyah
 As-Sulaymaniyah
-Deserto Sírio
 
 
 
@@ -8443,7 +8306,6 @@ Bolonha
 
 
 
-Passo do Brennero
 Brenzone
 
 
@@ -8637,7 +8499,6 @@ Ilhas Tremiti
 
 
 
-Alpes Julianos
 Camarina
 
 
@@ -8647,7 +8508,6 @@ Lago de Bracciano
 Lago de Como
 Lago de Garda
 Lago de Iseo
-Lago Maior
 
 
 
@@ -8724,7 +8584,6 @@ Marcas
 
 
 
-
 Cagliari
 
 cidade metropolitana de Veneza
@@ -8747,7 +8606,6 @@ Milão
 
 
 
-Monte Branco
 
 
 
@@ -8854,7 +8712,6 @@ Pompeia
 
 
 
-Sítios palafíticos pré-históricos em redor dos Alpes
 
 
 
@@ -8927,7 +8784,6 @@ província de Varese
 província de Verona
 província de Vicenza
 província de Viterbo
-
 
 
 
@@ -9031,7 +8887,6 @@ Sardenha
 
 
 
-Rio Soča
 
 
 
@@ -9048,7 +8903,6 @@ Província autónoma de Bolzano
 
 
 
-Alpes de Stubai
 
 
 
@@ -9141,7 +8995,6 @@ Amã
 
 
 Reserva da Biosfera de Dana
-Houran
 
 Gérasa
 Jordânia
@@ -9212,7 +9065,6 @@ Parque Nacional Daisetsuzan
 Ilhas Daito
 
 
-Ásia Oriental
 
 
 Ehime
@@ -9401,7 +9253,6 @@ Kōka
 Kumamoto
 
 
-Kunashir
 
 
 
@@ -9423,7 +9274,6 @@ Quioto
 Quiuxu
 Lago Biwa
 Lago Chuzenji
-Rochedos de Liancourt
 
 
 
@@ -9682,7 +9532,6 @@ Ilha de Taketomi
 
 
 Tendo
-O Trabalho Arquitetônico de Le Corbusier, uma Contribuição Impressionante para o Movimento Moderno
 
 
 Tochigi
@@ -9783,7 +9632,6 @@ Parque Nacional de Amboseli
 
 
 
-Grande Vale do Rifte
 
 
 
@@ -9795,8 +9643,6 @@ Quénia
 Quisi
 
 
-Lago Turkana
-Lago Vitória
 
 
 
@@ -9808,7 +9654,6 @@ Melinde
 Mombaça
 Monte Quénia
 Parque Nacional e Floresta Natural do Monte Quénia
-
 
 
 Parque Nacional de Nairobi
@@ -9890,12 +9735,9 @@ São Cristóvão e Neves
 
 
 
-Zona Desmilitarizada Coreana
-
 Kumgangsan
 
 Coreia do Norte
-Panmunjon
 
 
 
@@ -10039,7 +9881,6 @@ Aqtöbe
 
 Almaty (região)
 
-Mar de Aral
 
 
 
@@ -10066,7 +9907,6 @@ Turquestão
 Planalto Bolaven
 
 Champassak
-Triângulo Dourado
 Cidade Kaisǭn Phomvihān
 Khammouane
 
@@ -10075,7 +9915,6 @@ Khammouane
 Muang Xay
 Pakxe
 Muang Pakxan
-Parque Nacional de Phong Nha-Kẻ Bàng
 
 
 Planície dos Jarros
@@ -10161,9 +10000,7 @@ Lesoto
 
 
 
-Países Bálticos
 
-Istmo da Curlândia
 
 
 
@@ -10173,7 +10010,6 @@ Istmo da Curlândia
 
 
 Lituânia
-Lituânia Menor
 
 
 
@@ -10274,7 +10110,6 @@ Arzila
 
 Xexuão
 
-
 Arfoud
 
 
@@ -10297,10 +10132,7 @@ Atlas Médio
 
 Cascatas de Ouzoud
 
-Rio do Ouro
 Safim
-
-
 
 Tânger
 
@@ -10657,7 +10489,6 @@ Jeréz
 
 
 
-
 Planalto Mexicano
 
 Cidade do México
@@ -10752,7 +10583,6 @@ Villa del Carbón
 
 
 Iucatã
-Península de Iucatã
 
 
 
@@ -11043,7 +10873,6 @@ Eidfjord
 Eidsvoll
 Elverum
 Etne
-estrada europeia 18
 estrada europeia 69
 Fauske
 Fedje
@@ -11117,18 +10946,15 @@ Moss
 
 Namsos
 
-Países nórdicos
 
 Cabo Norte
 Noruega Setentrional
-Mar do Norte
 Noruega
 Notodden
 
 Odda
 Oppdal
 
-Órcades
 
 Os i Hordaland
 
@@ -11148,7 +10974,6 @@ Røros
 Sandnes
 
 
-Escandinávia
 
 
 Ski
@@ -11159,7 +10984,6 @@ Fiorde de Sogn
 Noruega Meridional
 
 
-Arco Geodésico de Struve
 Stryn
 Sunndal
 
@@ -11301,7 +11125,6 @@ Zufar
 Cassapo
 Enclave de Madha
 Ilha Masirah
-Península de Musandam
 Mascate
 
 Omã
@@ -11370,7 +11193,6 @@ San Martín
 
 
 
-Lago Titicaca
 
 
 
@@ -11962,7 +11784,6 @@ Gilgit-Baltistão
 
 
 
-
 Vale de Hunza
 
 Civilização do Vale do Indo
@@ -11974,7 +11795,6 @@ Carachi
 
 
 Caiber Paquetuncuá
-Passo Khyber
 Laore
 
 
@@ -12018,7 +11838,6 @@ Swat
 
 
 
-Beskides
 
 
 Biała Prudnicka
@@ -12059,13 +11878,11 @@ Parque Nacional Białowieża
 
 
 
-Montanhas dos Gigantes
 
 
 
 Grande Polónia
 Voivodia da Grande Polónia
-
 
 
 
@@ -12139,15 +11956,11 @@ Voivodia de Opole
 
 
 
-
 Voivodia da Subcarpácia
 Voivodia da Podláquia
 Polónia
 
-
 Voivodia da Pomerânia
-
-
 
 
 
@@ -12165,9 +11978,6 @@ Voivodia da Pomerânia
 Voivodia da Silésia
 
 
-
-
-Sudetos
 
 
 
@@ -12190,13 +12000,10 @@ Estetino
 
 
 
-Montanhas Tatra
 
 
 Tricidade
 
-
-Alta Lusácia
 
 
 
@@ -12205,8 +12012,6 @@ Alta Lusácia
 Voivodia da Vármia-Masúria
 Varsóvia
 
-
-
 Voivodia da Pomerânia Ocidental
 
 
@@ -12214,7 +12019,6 @@ Voivodia da Pomerânia Ocidental
 
 Ilha Wolin
 
-Tserkvas de madeira da região dos Cárpatos na Polónia e Ucrânia
 Breslávia
 
 
@@ -12549,7 +12353,6 @@ Constança
 
 
 
-
 Dobruja do Norte
 
 
@@ -12629,27 +12432,18 @@ Belgrado
 
 
 
-Kamenica
 
 
 
 
 
 
-Kosovska Mitrovica
 
 
-
-
-
-
-Peć
 
 
 
 Sérvia
-
-
 
 
 
@@ -12671,8 +12465,6 @@ Aleksandrov
 Alexandrovsk-Sakhalinsk
 Krai de Altai
 Altai
-
-
 Oblast de Amur
 
 
@@ -12683,8 +12475,6 @@ Oblast de Arcangel
 Astracã
 Oblast de Astracã
 Ilha Atlasov
-Bajchisarai
-Balaclava
 
 
 Bascortostão
@@ -12715,7 +12505,6 @@ Oblast de Cheliabinsk
 
 Chukotka
 Chuváxia
-península da Crimeia
 Daguestão
 
 
@@ -12726,9 +12515,7 @@ Daguestão
 
 
 
-Teodósia
 Terra de Francisco José
-
 
 
 
@@ -12737,7 +12524,6 @@ Gorno-Altaisk
 Grózni
 Golfo da Finlândia
 Centro Histórico de São Petersburgo e Conjuntos Monumentais Relacionados
-
 
 Inguxétia
 
@@ -12769,7 +12555,6 @@ Istmo da Carélia
 Cazã
 
 Oblast de Kemerovo
-
 
 
 Krai de Khabarovsk
@@ -12820,7 +12605,6 @@ Oblast de Leningrado
 
 Oblast de Lipetsk
 
-Lugansk
 
 Oblast de Magadan
 
@@ -12882,7 +12666,6 @@ Oblast de Oriol
 
 
 
-
 Oblast de Penza
 
 
@@ -12924,9 +12707,7 @@ Oblast de Saratov
 Serguiev Possad
 
 
-
 Severobaikalsk
-
 
 
 
@@ -12952,7 +12733,6 @@ Ilhas Solovetsky
 
 
 Krai de Stavropol
-
 
 
 
@@ -12991,7 +12771,6 @@ Uglitch
 
 Ulianovsk
 Oblast de Ulianovsk
-Urais
 Ussurijsk
 
 
@@ -13020,14 +12799,12 @@ Viazma
 Sibéria Ocidental
 Ilha de Wrangel
 
-Ialta
 Iamália
 Iaroslavl
 Oblast de Iaroslavl
 Ecaterimburgo
 
 
-Yevpatoria
 Iochkar-Ola
 Parque Nacional Yugyd Va
 
@@ -13333,7 +13110,6 @@ Vilhelmina
 
 
 
-Indochina
 
 Singapura
 
@@ -13375,7 +13151,6 @@ Eslovénia do Sudeste
 
 
 
-Žumberak
 
 
 
@@ -13499,7 +13274,6 @@ Ilha do Príncipe
 
 São Tomé e Príncipe
 Ilha de São Tomé
-União Soviética
 
 
 
@@ -13566,8 +13340,6 @@ Lagos de Ounianga
 
 
 Jamena
-
-Tibesti
 
 
 
@@ -13747,7 +13519,6 @@ Ancara
 Antáquia
 Antália
 
-Rio Arax
 Ardaã
 Artvim
 
@@ -13764,7 +13535,6 @@ Batmane
 
 
 
-Mar Negro
 Região do Mar Negro
 
 
@@ -13813,7 +13583,6 @@ Elaze
 Erzincã
 
 Esquixequir
-Crescente Fértil
 
 
 
@@ -13858,7 +13627,6 @@ Caiseri
 
 Quilisse
 Cônia
-Curdistão
 
 Cutáquia
 Querclareli
@@ -13876,7 +13644,6 @@ Região de Mármara
 
 Região do Mediterrâneo
 Mersim
-Médio Oriente
 
 Monte Ararat
 
@@ -13915,7 +13682,6 @@ Sirte
 Região do Sudeste da Anatólia
 
 
-
 Xernaque
 Tarso
 
@@ -13930,7 +13696,6 @@ Tunjeli
 Turquia
 
 
-Alta Mesopotâmia
 
 Uxaque
 
@@ -14008,7 +13773,6 @@ Yu Shan
 Ilha Quíloa
 
 Lago Natron
-Lago Tanganica
 
 Ilha de Mafia
 Beia
@@ -14032,7 +13796,6 @@ Cidade de Pedra de Zanzibar
 
 
 
-Caminho de Ferro Tanzânia–Zâmbia
 
 Arquipélago de Zanzibar
 
@@ -14040,14 +13803,11 @@ Arquipélago de Zanzibar
 
 Berdyansk
 Beregovo
-
 Bilhorod-Dnistrovsky
-Bucovina
 Tcherkássi
 Chernigov
 
 
-delta do Danúbio
 
 Bacia do Donets
 
@@ -14899,7 +14659,6 @@ condado de Camden
 
 
 
-
 Monumento Nacional Cânion de Chelly
 Parque Nacional de Canyonlands
 
@@ -15204,7 +14963,6 @@ Condado de Collier
 
 
 
-Colorado
 
 
 
@@ -15472,7 +15230,6 @@ Torre do Diabo
 
 
 
-Ilhas Diomedes
 
 
 
@@ -16161,7 +15918,6 @@ Parque Nacional das Montanhas de Guadalupe
 
 Guilford Center
 
-Golfo do México
 
 
 
@@ -16869,7 +16625,6 @@ condado de Lincoln
 
 
 
-Espórades Equatoriais
 condado de Linn
 
 
@@ -16893,6 +16648,7 @@ Diomedes Menor
 
 
 Condado de Livingston
+
 
 
 
@@ -18046,7 +17802,6 @@ Condado de Plumas
 Condado de Polk
 
 
-Polinésia
 
 
 
@@ -18699,7 +18454,6 @@ condado de Southampton
 Carolina do Sul
 Dakota do Sul
 Panhandle do Alasca
-Sudeste Asiático
 Sul da Califórnia
 
 
@@ -19195,7 +18949,6 @@ Paróquia de Vermilion
 
 
 
-
 Villano Beach
 Kaltag
 Sparta
@@ -19636,12 +19389,10 @@ Montevidéu
 
 Uruguai
 Andijon
-
 Cultura Arqueológica Báctria–Margiana
 Bucara
 
 
-Vale de Fergana
 
 
 
@@ -19658,7 +19409,6 @@ Tashkent
 Usbequistão
 latim
 
-Granadinas
 
 São Vicente
 São Vicente e Granadinas
@@ -19809,7 +19559,6 @@ Vučitrn
 Hadramaute
 
 Al Mukalla
-
 Sana
 
 Socotorá
@@ -19832,7 +19581,6 @@ Tshwane
 Berço da humanidade
 
 
-
 Cabo Oriental
 
 Baía Falsa
@@ -19844,14 +19592,11 @@ Estado Livre
 
 Porto Elizabeth
 
-Parque Transfronteiriço do Grande Limpopo
 
-Parque da zona húmida de iSimangaliso
 Baía de Jeffreys
 Joanesburgo
 
 
-Parque Transfronteiriço Kgalagadi
 
 
 
@@ -19920,7 +19665,6 @@ Lusaca
 
 
 Parque Nacional de Luangwa Sul
-Cataratas Vitória
 
 Bulavaio
 
@@ -19936,5 +19680,263 @@ Maxonalândia
 
 
 
-África Austral
 Zimbábue
+Prokletija
+Mar Egeu
+
+
+Alpes
+
+
+Floresta amazônica
+
+Florestas primárias de faias dos Cárpatos e de outras regiões da Europa
+
+Apalaches
+Arábia
+Mar de Aral
+Rio Arax
+Ardenas
+Cordilheira do Atlas
+
+
+Bajchisarai
+Balaclava
+Cordilheira dos Bálcãs
+Mar Báltico
+Países Bálticos
+Cataratas de Ban Gioc - Detian
+Alpes Bávaros
+Golfo de Bengala
+Baía de Kiel
+Campanários da Bélgica e da França
+Bengala
+Beskides
+
+Mar Negro
+
+Bornéu
+Passo do Brennero
+Ilhas Britânicas
+Bucovina
+
+Cárpatos
+Cordilheira das Cascatas
+Caimão Brac
+Ásia Central
+Eurotúnel
+Colorado
+Bacia do Congo
+península da Crimeia
+Istmo da Curlândia
+Chipre
+
+Rio Danúbio
+delta do Danúbio
+Região de Darién
+Mar Morto
+Ilhas Diomedes
+
+
+Ásia Oriental
+montanhas de arenito do Elba
+Quedas do Monte Negro
+Ilha Europa
+estrada europeia 18
+estrada europeia 4
+Teodósia
+Vale de Fergana
+Crescente Fértil
+
+Flandres
+Ilhas Frísias
+
+
+Montanhas dos Gigantes
+Ilhas Gloriosas
+Deserto de Gobi
+Colinas de Golã
+Triângulo Dourado
+
+Grande Caimão
+Grande Estrada Principal
+Grandes Lagos da América do Norte
+Parque Transfronteiriço do Grande Limpopo
+Grandes Planícies
+Grande Vale do Rifte
+Montanhas Verdes
+Granadinas
+
+
+Planalto das Guianas
+Golfo do México
+Houran
+Juzur Hawar
+
+Himalaias
+
+Ilha de São Domingos
+Corno de África
+
+
+
+
+Irlanda
+Parque da zona húmida de iSimangaliso
+
+Ilha de João da Nova
+
+Montanhas da Judeia
+Alpes Julianos
+
+Jutlândia
+Kamenica
+
+Carabaque
+Estrada do Caracórum
+Montes de Karwendel
+Caxemira
+
+Parque Transfronteiriço Kgalagadi
+Passo Khyber
+
+
+Zona Desmilitarizada Coreana
+
+Kunashir
+Curdistão
+Parque Nacional La Amistad
+lago de Constança
+Lago Léman
+Lago Maior
+Lago de Neusiedl
+Lago dos Bosques
+Lago Ontário
+Lago Prespa
+Lago Tanganica
+Lago Turkana
+Lago Vitória
+Pequenas Antilhas
+Pequenas Ilhas da Sonda
+Rochedos de Liancourt
+Espórades Equatoriais
+Lituânia Menor
+Lugansk
+Indochina
+Arquipélago malaio
+
+
+
+
+
+Médio Oriente
+Kosovska Mitrovica
+Monte Branco
+Evereste
+Reserva natural integral do Monte Nimba
+Montanha Baekdu
+
+Monte Scopus
+
+Península de Musandam
+Nova Guiné
+Cataratas do Niágara
+Rio Nilo
+Países nórdicos
+Norte de África
+
+Mar do Norte
+
+Montes Metalíferos
+Órcades
+
+Noroeste Pacífico
+Pamir
+
+Panmunjon
+
+
+
+Peć
+Golfo Pérsico
+Parque Nacional de Phong Nha-Kẻ Bàng
+Picardia
+
+
+Polinésia
+
+Sítios palafíticos pré-históricos em redor dos Alpes
+Parque Arqueológico do Côa
+
+
+Pirenéus
+Rio Reno
+Ródope
+Rio do Ouro
+Montanhas Rochosas
+
+
+deserto do Saara
+
+Canal de Saimaa
+Ilha de São Martinho
+Escandinávia
+Rio Sepik
+Língua servo-croata
+
+
+
+
+
+Rio Soča
+Ásia Meridional
+Sudeste Asiático
+África Austral
+Europa meridional
+
+Stécci
+Saint George
+
+Arco Geodésico de Struve
+Alpes de Stubai
+
+Sudetos
+
+
+
+Deserto Sírio
+Sírmia
+Bacia do Tarim
+Montanhas Tatra
+Caminho de Ferro Tanzânia–Zâmbia
+
+Deserto do Thar
+O Trabalho Arquitetônico de Le Corbusier, uma Contribuição Impressionante para o Movimento Moderno
+Ilhas Thousand
+Trácia
+Tibesti
+Terra do Fogo
+
+Lago Titicaca
+Tokaj-Hegyalja
+Ilhas do Estreito de Torres
+Alta Lusácia
+Alta Mesopotâmia
+Urais
+
+Cataratas Vitória
+
+
+Mar Frísio
+Parque Internacional da Paz Waterton-Glacier
+África Ocidental
+Cisjordânia
+
+
+Ilhas de Barlavento
+Parque Nacional W
+Tserkvas de madeira da região dos Cárpatos na Polónia e Ucrânia
+Ialta
+Yevpatoria
+Península de Iucatã
+Žumberak
