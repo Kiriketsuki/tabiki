@@ -52,7 +52,10 @@ export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
  */
 export async function openApp(phone: AndroidDevice): Promise<Page> {
   adb('am', 'start', '-W', '-n', ACTIVITY)
-  const app = Number(adb('pidof', APP))
+  // If another app started Tabiki just before, the command does not wait for the process.
+  const processOfTheApp = () => Number(adb(`pidof ${APP} || true`))
+  await expect.poll(processOfTheApp).toBeGreaterThan(0)
+  const app = processOfTheApp()
   const find = () => phone.webViews().find((view) => view.pid() === app)
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
