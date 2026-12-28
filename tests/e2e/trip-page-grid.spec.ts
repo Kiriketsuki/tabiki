@@ -58,15 +58,16 @@ test('the signs at the right end in one line', async ({ page }) => {
 test('the fields of a stop have one space between them', async ({ page }) => {
   const form = await editStop(page)
   const lines = await Promise.all(
-    ['Theme', 'Start', 'How long, in minutes'].map((name) =>
+    ['Name', 'Day', 'Start'].map((name) =>
       box(form.getByLabel(name, { exact: true })),
     ),
   )
-  const [theme, start, minutes] = lines.map(({ y, height }) => y + height)
-  expect(Math.abs(minutes - start - (start - theme))).toBeLessThanOrEqual(1)
+  const [name, day, start] = lines.map(({ y, height }) => y + height)
+  expect(Math.abs(start - day - (day - name))).toBeLessThanOrEqual(1)
 
-  // The message still comes, and it takes its room only then.
+  // The message still comes after a try to save, and it takes its room only then.
   await form.getByLabel('End', { exact: true }).fill('01:00')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(form.locator('#item-time-end-error')).not.toBeEmpty()
 })
 

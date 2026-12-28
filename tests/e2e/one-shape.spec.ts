@@ -123,7 +123,7 @@ test('the fields of two forms have the same distance', async ({ page }) => {
   await openStop(page)
   await tap(page, 'Edit')
   await page.locator('#stop-notes').scrollIntoViewIfNeeded()
-  expect(await distance('stop-day', 'stop-name')).toBe(FIELD)
+  expect(await distance('stop-name', 'stop-day')).toBe(FIELD)
 })
 
 test('only a filled button has bold words', async ({ page }) => {

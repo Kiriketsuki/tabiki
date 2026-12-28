@@ -57,7 +57,7 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   await page.keyboard.press('Enter')
   const editor = page.getByRole('dialog', { name: 'Edit stop' })
   await expect(editor).toBeVisible()
-  await expect(editor.getByLabel('Day', { exact: true })).toBeFocused()
+  await expect(editor.getByLabel('Name', { exact: true })).toBeFocused()
   await expect(
     editor.getByRole('button', { name: 'Edit', exact: true }),
   ).toHaveCount(0)
