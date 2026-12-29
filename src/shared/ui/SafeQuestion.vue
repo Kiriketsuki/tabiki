@@ -21,11 +21,41 @@ const emit = defineEmits<{ keep: []; lose: [] }>()
 // The safe answer gets the focus, so Enter never loses anything.
 const safe = useTemplateRef<InstanceType<typeof PaperButton>>('safe')
 const whole = useTemplateRef<HTMLElement>('whole')
+let view: IntersectionObserver | undefined
+
+/** A question can sit inside a window that scrolls as well as the page. */
+function scrollPosition(question: HTMLElement): number {
+  let top = 0
+  for (let part = question.parentElement; part; part = part.parentElement)
+    top += part.scrollTop
+  return top
+}
+
 onMounted(() => {
   ;(safe.value?.$el as HTMLElement | undefined)?.focus()
+  const question = whole.value
+  if (!question) return
   // Firefox moves only the focused answer into view, and not what it is about.
-  whole.value?.scrollIntoView?.({ block: 'nearest' })
+  const show = () =>
+    question.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  show()
+  if (!globalThis.IntersectionObserver) return
+
+  // A late file above the question can push it out of sight without a scroll.
+  // When the person scrolls away, leave the page where they put it.
+  let top = scrollPosition(question)
+  view = new IntersectionObserver(
+    (entries, observer) => {
+      if (entries.at(-1)?.intersectionRatio === 1) return
+      if (scrollPosition(question) !== top) return observer.disconnect()
+      show()
+      top = scrollPosition(question)
+    },
+    { threshold: 1 },
+  )
+  view.observe(question)
 })
+onUnmounted(() => view?.disconnect())
 
 // The page can scroll when the question comes, so an answer can stand where the
 // first button was. The second tap of a double tap must not lose anything.
