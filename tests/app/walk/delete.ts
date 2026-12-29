@@ -33,6 +33,7 @@ export async function prepareTrips() {
     'the saved theme',
     () => localStorage.getItem('trkip:theme') === 'dark',
   )
+  await sampleSession(tripDatabase)
   await saveMaps()
   await tap('Trips')
   await checkBoth()
@@ -47,6 +48,7 @@ export async function checkBoth() {
       document.querySelector('[data-trip-id="second"]'),
   )
   await check('original')
+  await checkSession(true, tripDatabase)
 }
 
 export async function removeFirstTrip() {
@@ -84,7 +86,7 @@ async function otherTrip() {
 /** Run after a complete stop. Leave the final question for the phone driver. */
 export async function askToDeleteAll() {
   await otherTrip()
-  sampleSession()
+  await checkSession(true, tripDatabase)
   await tap('Settings')
   await tap(all)
   await tap('Keep my trips', question)
@@ -111,7 +113,7 @@ export async function askToDeleteAll() {
   )
   signOut.click()
   if (!signOut.checked) throw new Error('No sign-out choice.')
-  checkSession(true)
+  await checkSession(true, tripDatabase)
 }
 
 export const confirmDelete = () => tap(all, question)
@@ -121,7 +123,7 @@ export async function afterDelete() {
   await tap('Trips')
   await text('No trips yet.')
   await check('none')
-  checkSession(false)
+  await checkSession(false, tripDatabase)
   if (localStorage.getItem('trkip:theme') !== 'dark')
     throw new Error('Lost the theme.')
   if (await caches.has('old-trip-files'))

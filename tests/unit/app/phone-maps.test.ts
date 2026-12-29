@@ -137,16 +137,84 @@ it.each(['0/0/0', '1/1/0'])(
   },
 )
 
-it('checks the backup list and the empty sign-in separately', () => {
+function samplePhone() {
+  let choice = { revision: crypto.randomUUID(), generation: '0', signInId: '-' }
+  const phone = {
+    choices: () => Promise.resolve(choice),
+    choose({ revision, signInId }: { revision: string; signInId: string }) {
+      if (revision !== choice.revision) throw new Error('The choice changed.')
+      choice = { ...choice, revision: crypto.randomUUID(), signInId }
+      return Promise.resolve(choice)
+    },
+    remove() {
+      choice = {
+        revision: crypto.randomUUID(),
+        generation: crypto.randomUUID(),
+        signInId: '-',
+      }
+    },
+  }
+  return phone
+}
+
+it('checks the empty test sign-in against the phone and keeps the backup date', async () => {
+  const phone = samplePhone()
   vi.stubGlobal('navigator', { onLine: true })
-  expect(sampleSession).toThrow('flight mode')
-  checkSession(false)
+  await expect(sampleSession(phone)).rejects.toThrow('flight mode')
   vi.stubGlobal('navigator', { onLine: false })
+  await sampleSession(phone)
+  await checkSession(true, phone)
+  const saved = JSON.parse(localStorage.getItem('tabiki:planner-session')!)
+  expect(saved).toEqual({
+    plannerId: 'sample',
+    email: '',
+    signInId: (await phone.choices()).signInId,
+    refreshToken: '',
+  })
+  expect(saved.signInId).not.toBe('-')
   for (const name of ['tabiki.lastBackupTrips', 'tabiki:planner-session']) {
-    sampleSession()
-    checkSession(true)
+    const value = localStorage.getItem(name)!
     localStorage.removeItem(name)
-    expect(() => checkSession(true)).toThrow()
-    expect(() => checkSession(false)).toThrow()
+    await expect(checkSession(true, phone)).rejects.toThrow()
+    localStorage.setItem(name, value)
+  }
+  const earlier = await phone.choices()
+  await phone.choose({
+    revision: earlier.revision,
+    signInId: crypto.randomUUID(),
+  })
+  await expect(checkSession(true, phone)).rejects.toThrow()
+  phone.remove()
+  for (const name of ['tabiki.lastBackupTrips', 'tabiki:planner-session']) {
+    localStorage.removeItem(name)
+  }
+  await checkSession(false, phone)
+  await expect(
+    checkSession(false, { ...phone, choices: () => Promise.resolve(earlier) }),
+  ).rejects.toThrow()
+  for (const name of ['tabiki.lastBackupTrips', 'tabiki:planner-session']) {
+    localStorage.setItem(name, '')
+    await expect(checkSession(false, phone)).rejects.toThrow()
+    localStorage.removeItem(name)
+  }
+  for (const name of ['tabiki.lastBackup', 'tabiki.confirmedBackup']) {
+    const value = localStorage.getItem(name)!
+    localStorage.removeItem(name)
+    await expect(checkSession(false, phone)).rejects.toThrow()
+    localStorage.setItem(name, value)
+  }
+})
+
+it('does not write a page sign-in if the phone cannot confirm it', async () => {
+  vi.stubGlobal('navigator', { onLine: false })
+  const phone = samplePhone()
+  const full = () => Promise.resolve({ full: true as const })
+  for (const bridge of [
+    { ...phone, choices: full },
+    { ...phone, choose: full },
+    { ...phone, choose: phone.choices },
+  ]) {
+    await expect(sampleSession(bridge)).rejects.toThrow()
+    expect(localStorage.getItem('tabiki:planner-session')).toBeNull()
   }
 })

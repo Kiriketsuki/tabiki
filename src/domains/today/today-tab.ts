@@ -59,6 +59,10 @@ export function rememberTrips(trips: readonly ComingTrip[]): void {
   }
 }
 
+export function comingTripIds(): string[] {
+  return readTrips()?.map(({ id }) => id) ?? []
+}
+
 export function forgetComingTrip(tripId: string): void {
   const trips = readTrips()
   if (trips?.some(({ id }) => id === tripId)) {

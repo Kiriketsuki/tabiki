@@ -1,8 +1,15 @@
 import { registerPlugin } from '@capacitor/core'
+import type { PhoneDecisions } from '@/shared/phone-choices'
 import { SerialSqlite } from './SerialSqlite'
 import type { ISqliteAdapter, SqliteAdapterRow } from './SqliteAdapter'
 
 type PhoneValue = string | number | null
+
+interface Opened {
+  readonly check?: string
+  readonly skipCleanup?: boolean
+  readonly filesLeft?: boolean
+}
 
 interface PhoneRows {
   readonly columns: readonly string[]
@@ -15,15 +22,21 @@ interface PhoneRows {
  */
 export interface TripDatabase {
   /** Closes an older connection first. SQLite then takes back its half save. */
-  open(): Promise<void>
+  open(): Promise<void | Opened>
+  checked(call: { readonly id: string }): Promise<void>
   run(call: {
     readonly sql: string
     readonly values: readonly PhoneValue[]
   }): Promise<PhoneRows>
-  delete(): Promise<void>
+  delete(call?: { revision: string; signOut: boolean }): Promise<void | {
+    readonly filesLeft?: boolean
+    readonly full?: boolean
+  }>
 }
 
-export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')
+export const tripDatabase = registerPlugin<TripDatabase & PhoneDecisions>(
+  'TripDatabase',
+)
 
 /**
  * The rules of the connection. They stay outside of a transaction, because SQLite
@@ -54,6 +67,17 @@ function toPhone(value: unknown): PhoneValue {
 /** The trips in the SQLite database of the phone, which the system does not clean. */
 export class PhoneSqliteAdapter extends SerialSqlite implements ISqliteAdapter {
   #isOpen = false
+  #opened?: Opened
+
+  get ticketCheck() {
+    return this.#opened
+  }
+
+  async checkedTickets(id: string): Promise<void> {
+    if (this.#opened?.check !== id) return
+    await this.phone.checked({ id })
+    this.#opened = undefined
+  }
 
   constructor(private readonly phone: TripDatabase = tripDatabase) {
     super()
@@ -65,7 +89,7 @@ export class PhoneSqliteAdapter extends SerialSqlite implements ISqliteAdapter {
     // then the start waits for ever (https://github.com/ionic-team/capacitor/issues/8616).
     // The answer to a second call always arrives, and it also reports a failure.
     void this.phone.open().catch(() => undefined)
-    await this.phone.open()
+    this.#opened = (await this.phone.open()) ?? undefined
     for (const rule of RULES) await this.run(rule)
     const [row] = await this.run('PRAGMA foreign_keys')
     if (row?.['foreign_keys'] !== 1) {

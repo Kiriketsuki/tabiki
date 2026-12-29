@@ -1,5 +1,7 @@
 /** Synthetic local data for the two phone walks. No server or real session. */
+import { rememberBackup } from '@/domains/trip-data/adapters/backup-notes'
 import { cacheKey } from '@/shared/cache-key'
+import { isSignInId, type PhoneDecisions } from '@/shared/phone-choices'
 import type { Copies } from './check-copies'
 
 const trips = ['portugal-sample', 'second']
@@ -101,29 +103,48 @@ export async function checkMaps(left: Copies) {
   if (maps.size) throw new Error('A map cache stayed on the phone.')
 }
 
-export function sampleSession() {
+const date = String(Date.UTC(2025, 0, 1))
+const backup = [
+  { id: 'second', name: 'Other sample', date: '2027-01-01', link: null },
+]
+const session = (signInId: string) =>
+  JSON.stringify({ plannerId: 'sample', email: '', signInId, refreshToken: '' })
+
+/** Install an empty test session before the two cold starts. No credentials. */
+export async function sampleSession(phone: PhoneDecisions) {
   if (navigator.onLine) throw new Error('The samples need flight mode.')
-  // No account and no shared trip. This empty test session only shows the extra choice.
-  localStorage.setItem(
-    'tabiki.lastBackupTrips',
-    JSON.stringify([
-      { id: 'second', name: 'Other sample', date: '2027-01-01', link: null },
-    ]),
+  const before = await phone.choices({})
+  if ('full' in before || before.generation !== '0' || before.signInId !== '-')
+    throw new Error('The test needs a fresh phone.')
+  const signInId = crypto.randomUUID()
+  const saved = await phone.choose({ revision: before.revision, signInId })
+  if (
+    'full' in saved ||
+    saved.signInId !== signInId ||
+    saved.revision === before.revision ||
+    saved.generation !== before.generation
   )
-  localStorage.setItem(
-    'tabiki:planner-session',
-    JSON.stringify({
-      plannerId: 'sample',
-      email: '',
-      signInId: '',
-      refreshToken: '',
-    }),
-  )
+    throw new Error('The phone did not save the test sign-in.')
+  rememberBackup(date, backup, true)
+  localStorage.setItem('tabiki:planner-session', session(signInId))
 }
 
-export function checkSession(present: boolean) {
-  for (const name of ['tabiki.lastBackupTrips', 'tabiki:planner-session']) {
-    if ((localStorage.getItem(name) !== null) !== present)
-      throw new Error('Check the backup list and the test sign-in.')
-  }
+export async function checkSession(present: boolean, phone: PhoneDecisions) {
+  const choice = await phone.choices({})
+  if (
+    'full' in choice ||
+    (present
+      ? !isSignInId(choice.signInId) || choice.generation !== '0'
+      : choice.signInId !== '-' || !isSignInId(choice.generation)) ||
+    localStorage.getItem('tabiki:planner-session') !==
+      (present ? session(choice.signInId) : null)
+  )
+    throw new Error('Check the test sign-in on the page and phone.')
+  if (
+    localStorage.getItem('tabiki.lastBackupTrips') !==
+      (present ? JSON.stringify(backup) : null) ||
+    localStorage.getItem('tabiki.lastBackup') !== date ||
+    localStorage.getItem('tabiki.confirmedBackup') !== date
+  )
+    throw new Error('Check the backup list and date.')
 }

@@ -236,6 +236,8 @@ async function walk(name: string, phase: Phase): Promise<void> {
     existsSync(exportFolder())
   )
     throw new Error('The private copy stayed on the phone.')
+  // Let WebKit write the sample maps and sign-in before the first stop.
+  if (phase === 'two-trips') await wait(10_000)
   picture('end')
   keepLog()
   app.kill()

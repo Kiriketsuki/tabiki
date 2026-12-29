@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanSnapshotRepository } from '@/domains/today/repositories/PlanSnapshotRepository'
 import { TestPlanService } from '@/domains/today/services/TestPlanService'
 import SharePanel from '@/domains/sharing/components/SharePanel.vue'
-import { plannerSessions } from '@/domains/sharing/services/planner-session'
+import {
+  plannerSessions,
+  startPhoneChoices,
+} from '@/domains/sharing/services/planner-session'
 import { createSharing, keepSending } from '@/domains/sharing/sharing'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
@@ -643,6 +646,39 @@ describe('SharePanel', () => {
     await screen.signIn()
     expect(screen.wrapper.text()).toContain('You stopped this link.')
   })
+
+  it.each([true, false])(
+    'explains why a full phone kept the sign-in (expiry %s)',
+    async (expired) => {
+      const signInId = crypto.randomUUID()
+      plannerSessions.save({ ...SESSION, signInId })
+      vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+      const choice = {
+        revision: crypto.randomUUID(),
+        generation: '0',
+        signInId,
+      }
+      await startPhoneChoices({
+        choices: () => Promise.resolve(choice),
+        choose: () => Promise.resolve({ full: true }),
+      })
+      const screen = await openScreen(server)
+      if (expired) {
+        screen.store.refusesToken = true
+        await screen.tap('Publish the trip')
+      } else await screen.tap('Sign out')
+      expect(
+        screen.wrapper
+          .text()
+          .includes('This phone is full. You are still signed in.'),
+      ).toBe(true)
+      expect(screen.wrapper.text().includes('The server cannot answer')).toBe(
+        false,
+      )
+      expect(plannerSessions.load()?.signInId === signInId).toBe(true)
+      expect(server.writes).toHaveLength(0)
+    },
+  )
 
   it('signs out, and then sends nothing that waited', async () => {
     plannerSessions.save(SESSION)

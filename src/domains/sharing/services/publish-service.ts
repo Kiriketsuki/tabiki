@@ -377,7 +377,9 @@ export class PublishService {
     return this.#gate.enter(async () => {
       const refusal = this.#refuseSignIn(planner)
       if (refusal) return refusal
-      this.#deps.sessions.save(null)
+      const { sessions } = this.#deps
+      if (sessions.change) await sessions.change(null)
+      else sessions.save(null)
       await this.#withdrawAll()
       return null
     })
