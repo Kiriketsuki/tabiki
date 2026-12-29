@@ -30,8 +30,8 @@ import {
   switchOn,
   untilAppRuns,
 } from './iphone-phone'
-import { LARGEST } from './map-streets'
 import { backupBeforeATrip, twoTrips } from './walk/backup'
+import { checkDayPicture } from './walk/day-picture'
 import { missingLine, type Phase, SAID } from './walk/lines'
 
 const OUT = 'app-check'
@@ -39,8 +39,6 @@ const LIMIT = 900_000
 const END_MS = 2000
 /** The map loads its pieces first, and the names come last. */
 const MAP_MS = 20_000
-/** A paper without a map has few colours. The streets of one day have hundreds. */
-const COLOURS = 250
 /** Where the small map of a day stands, as parts of the screen. */
 const DAY_MAP = { left: 0.06, right: 0.36, top: 0.4, bottom: 0.7 }
 const LINE = /WALK (OPEN|LICENCES|MAP|DAY|STEP|END|FAULT) (.*)/g
@@ -123,6 +121,7 @@ async function walk(name: string, phase: Phase): Promise<void> {
   writeFileSync(fileForThePage('walk-phase'), phase)
   const app = launch()
   let log = ''
+  const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   await untilAppRuns()
   const end = Date.now() + LIMIT
@@ -156,18 +155,23 @@ async function walk(name: string, phase: Phase): Promise<void> {
     writeFileSync(fileForThePage('seen-map'), 'map')
     await until(/WALK (DAY|FAULT)/)
     await wait(MAP_MS)
-    const day = picture('day')
-    writeFileSync(fileForThePage('seen-day'), 'day')
-    const { colours, largest } = coloursOfTheDay(day)
-    console.log(
-      `${name}: the map of the day has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+    await checkDayPicture(
+      name,
+      (part) => {
+        const result = coloursOfTheDay(picture(part))
+        const { colours, largest } = result
+        console.log(
+          `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+        )
+        return result
+      },
+      keepLog,
     )
-    if (colours < COLOURS || largest > LARGEST)
-      throw new Error(`The map is empty: ${name}`)
+    writeFileSync(fileForThePage('seen-day'), 'day')
   }
   await until(/WALK (END|FAULT)/)
   picture('end')
-  writeFileSync(join(OUT, `${name}.log`), log)
+  keepLog()
   app.kill()
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]
