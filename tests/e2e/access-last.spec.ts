@@ -108,3 +108,59 @@ if(process.env.CHECK_USUAL) {
     })
   })
 }
+
+if (!process.env.CHECK_USUAL) {
+  const sheet='pictures/first-digit'
+  mkdirSync(sheet,{recursive:true})
+  for(const [width,height] of [[320,568],[390,844],[565,800]]){
+   test('keep the next time on the page when text changes at '+width,async({page,browserName})=>{
+    await fillPhone(page)
+    await page.setViewportSize({width,height})
+    await page.clock.setFixedTime(instantAt('2027-05-13','13:30','Europe/Lisbon'))
+    await page.goto(trip)
+    const stop=page.locator('.stop[data-mark="next"]')
+    const start=stop.locator('.stop__start')
+    await start.waitFor()
+    const rows:unknown[]=[]
+    const get=async(style:string,size:number,when:string)=>{
+      const info=await start.evaluate(e=>{
+        const stop=e.closest('.stop')!,words=e.closest('.stop__words')!
+        const ring=stop.querySelector('.stop__ring')!.getBoundingClientRect()
+        const {left,right,width}=e.getBoundingClientRect()
+        return {font:getComputedStyle(e).fontSize,word:words.clientWidth,wide:stop.scrollWidth-stop.clientWidth,start:Math.round(left),end:Math.round(right),time:Math.round(width),hit:ring.right>left+.5,fit:right<=innerWidth+1}
+      })
+      rows.push({style,size,when,...info})
+    }
+    for(const [style,sheetText] of [
+      ['live',''],
+      ['atRow',`.stop{container-type:inline-size!important}.stop__words{container-type:normal!important}.stop[data-mark="next"] .stop__start{font-size:min(2rem,calc(.42 * (100cqi - var(--column) - var(--paper-gap))))!important}`],
+      ['atWhen',`.stop__words{container-type:normal!important}.stop__when{container-type:inline-size!important}`],
+      ['atWords',`.stop__words{container-type:normal!important}.stop__when{width:100%;container-type:inline-size!important}.stop[data-mark="next"] .stop__start{font-size: min(2rem,42cqi)!important}`],
+    ]){
+      if(style!=='live'&&(width!==320||browserName!=='firefox'))continue
+      const node=sheetText?await page.addStyleTag({content:sheetText}):null
+      for(const size of [100,200,312]) {
+        await page.evaluate(size=>document.documentElement.style.fontSize=size+'%',size)
+        await settle(page)
+        await get(style,size,'layout')
+        await page.waitForTimeout(700)
+        await get(style,size,'later')
+        await start.evaluate(e=>e.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'}))
+        await settle(page)
+        await get(style,size,'scroll')
+        if(style==='live'){
+          for (const colorScheme of ['light','dark'] as const) {
+            await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+            await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+            await settle(page)
+            await page.screenshot({path:sheet+'/'+[width,size,colorScheme].join('-')+'.png',animations:'disabled'})
+            await get(style,size,colorScheme)
+          }
+        }
+      }
+      if(node)await node.evaluate(n=>n.remove())
+    }
+    writeFileSync(sheet+'/'+width+'.json',JSON.stringify(rows))
+   })
+  }
+}

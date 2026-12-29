@@ -404,6 +404,16 @@ test.describe('the largest text on a narrow phone', () => {
     const ring = await stop.locator('.stop__ring').boundingBox()
     const time = await stop.locator('.stop__start').boundingBox()
     expect(ring!.x + ring!.width).toBeLessThanOrEqual(time!.x)
+
+    // A person can change the text size with the trip still open.
+    for (const size of [200, 312]) {
+      await page.evaluate((percent) => {
+        document.documentElement.style.fontSize = percent + '%'
+      }, size)
+      await expect
+        .poll(() => stop.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(2)
+    }
     await page.getByRole('button', { name: 'Find a place' }).press('Enter')
     const search = page.getByRole('button', { name: 'Search', exact: true })
     await expect(search).toBeEnabled()
