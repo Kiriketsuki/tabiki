@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
@@ -23,7 +23,6 @@ const STOPS: [number, number][] = [
 ]
 
 const FLIGHT_MS = 700
-vi.mock('@/shared/motion', () => ({ cameraDuration: () => FLIGHT_MS }))
 
 /** Like MapLibre: each camera call stops the flight before it and fires moveend. */
 function fakeMap(height: number) {
@@ -81,6 +80,16 @@ describe('useMapCoreStore', () => {
     setActivePinia(createPinia())
     storage.clear()
     vi.clearAllMocks()
+    document.documentElement.style.setProperty(
+      '--motion-camera-travel',
+      `${FLIGHT_MS}ms`,
+    )
+  })
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--motion-camera-travel')
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('persists and restores map viewport state per trip', () => {
@@ -184,23 +193,31 @@ describe('useMapCoreStore', () => {
     vi.advanceTimersByTime(FLIGHT_MS)
     store.setBottomInset(200)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
   })
 
-  it('fits the stops to the space left by a late notice', () => {
-    const { map, store } = fakeMap(520)
-    store.setBottomInset(308)
-    store.fitToCoordinates(STOPS, { atOnce: true })
-    // The page already has its new height when the map still has the old one.
-    map.state.height = 479
-    const spaces: number[] = []
-    map.fitBounds.mockImplementationOnce(() => {
-      spaces.push(map.state.canvasHeight - map.state.padding)
-    })
-    store.setBottomInset(285)
-    expect(spaces).toEqual([194])
-    expect(store.hasSavedViewport()).toBe(false)
-  })
+  it.each([false, true])(
+    'fits the stops to the space left by a late notice with reduced motion set to %s',
+    (reduce) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduce && query === '(prefers-reduced-motion: reduce)',
+      }))
+      const { map, store } = fakeMap(520)
+      store.setBottomInset(308)
+      store.fitToCoordinates(STOPS, { atOnce: true })
+      vi.advanceTimersByTime(120)
+      // The page already has its new height when the map still has the old one.
+      map.state.height = 479
+      const spaces: number[] = []
+      map.fitBounds.mockImplementationOnce(() => {
+        spaces.push(map.state.canvasHeight - map.state.padding)
+      })
+      store.setBottomInset(285)
+      expect(spaces).toEqual([194])
+      expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
 
   it('finishes a drag before it makes room for a notice', () => {
     const { map, store } = fakeMap(520)
