@@ -94,7 +94,9 @@ for (const [width, height, size] of [
     await expect(map).toBeVisible()
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await day.getByRole('button', { name: 'Close this day' }).press('Tab')
-    const title = day.getByRole('button', { name: /Fly home/ })
+    const title = day
+      .getByRole('heading', { level: 2 })
+      .getByRole('button', { name: /Fly home/ })
     await expect(title).toBeFocused()
     // When the name fits the list, the date must leave both lines in view.
     await expect
