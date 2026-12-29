@@ -89,7 +89,7 @@ public class TripFilesPlugin extends Plugin {
     }
 
     /** A new name is safe only when the folder itself is on the disk. */
-    private static void syncFolder(File folder) throws ErrnoException {
+    static void syncFolder(File folder) throws ErrnoException {
         FileDescriptor open = Os.open(folder.getPath(), OsConstants.O_RDONLY, 0);
         try {
             Os.fsync(open);
@@ -209,19 +209,26 @@ public class TripFilesPlugin extends Plugin {
 
     @PluginMethod
     public void finish(PluginCall call) {
-        inLine(call, () -> {
-            File part = new File(waiting(), nameOf(need(call, "id")));
-            File file = fileOf(call);
-            File booking = file.getParentFile();
-            if (part.length() != call.getData().getLong("size")) throw new IOException("A part of the file is missing.");
-            if (file.exists()) throw new IOException("A file with this name is already there.");
-            make(booking);
-            Os.rename(part.getPath(), file.getPath());
-            syncFolder(booking);
-            syncFolder(root());
-            syncFolder(root().getParentFile());
-            return new JSObject();
+        submit(call, () -> {
+            synchronized (TripRemoval.GATE) {
+                return screen.use(() -> publish(call));
+            }
         });
+    }
+
+    private JSObject publish(PluginCall call) throws Exception {
+        TripDatabasePlugin.removal(getContext()).requireWritable();
+        File part = new File(waiting(), nameOf(need(call, "id")));
+        File file = fileOf(call);
+        File booking = file.getParentFile();
+        if (part.length() != call.getData().getLong("size")) throw new IOException("A part of the file is missing.");
+        if (file.exists()) throw new IOException("A file with this name is already there.");
+        make(booking);
+        Os.rename(part.getPath(), file.getPath());
+        syncFolder(booking);
+        syncFolder(root());
+        syncFolder(root().getParentFile());
+        return new JSObject();
     }
 
     @PluginMethod
@@ -262,8 +269,8 @@ public class TripFilesPlugin extends Plugin {
     public void list(PluginCall call) {
         inLine(call, () -> {
             JSArray paths = new JSArray();
-            for (File booking : filesIn(root())) {
-                for (File file : filesIn(booking)) paths.put(booking.getName() + "/" + file.getName());
+            for (File booking : ticketsIn(root())) {
+                for (File file : ticketsIn(booking)) paths.put(booking.getName() + "/" + file.getName());
             }
             JSObject answer = new JSObject();
             answer.put("paths", paths);
@@ -275,7 +282,16 @@ public class TripFilesPlugin extends Plugin {
     public void deleteAll(PluginCall call) {
         submit(call, () -> {
             try {
-                return screen.use(this::removeLocalFiles);
+                try {
+                    if (!call.getBoolean("retiredOnly", false)) {
+                        synchronized (TripRemoval.GATE) {
+                            screen.use(this::moveAll);
+                        }
+                    }
+                } finally {
+                    screen.use(this::removeLocalFiles);
+                }
+                return new JSObject();
             } finally {
                 // A slow document provider must never hold the ticket lock.
                 screen.requireCurrent();
@@ -285,13 +301,18 @@ public class TripFilesPlugin extends Plugin {
     }
 
     /** One new name takes all tickets away at once. The next start deletes what stays. */
-    private JSObject removeLocalFiles() throws IOException, ErrnoException {
+    private JSObject moveAll() throws IOException, ErrnoException {
+        make(waiting());
+        if (root().exists()) {
+            Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+            syncFolder(waiting());
+            syncFolder(root().getParentFile());
+        }
+        return new JSObject();
+    }
+
+    private JSObject removeLocalFiles() throws IOException {
         try {
-            make(waiting());
-            if (root().exists()) {
-                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
-                syncFolder(root().getParentFile());
-            }
             deleteFolder(waiting());
             if (waiting().exists()) throw new IOException("The phone kept some ticket files.");
         } finally {
@@ -301,12 +322,20 @@ public class TripFilesPlugin extends Plugin {
         return new JSObject();
     }
 
+    /** A read fault must not look like a successful check of an empty folder. */
+    private static File[] ticketsIn(File folder) throws IOException {
+        if (!TripRemoval.present(folder)) return new File[0];
+        File[] children = folder.listFiles();
+        if (children == null) throw new IOException("The ticket folder did not open.");
+        return children;
+    }
+
     private static File[] filesIn(File folder) {
         File[] files = folder.listFiles();
         return files != null ? files : new File[0];
     }
 
-    private static void deleteFolder(File folder) {
+    static void deleteFolder(File folder) {
         for (File file : filesIn(folder)) deleteFolder(file);
         folder.delete();
     }

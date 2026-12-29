@@ -37,6 +37,9 @@ export interface PlannerSession {
 export type ShareStoreReason =
   | 'offline'
   | 'unavailable'
+  | 'still-signed-in'
+  | 'phone-full'
+  | 'phone-choice'
   | 'unconfirmed'
   | 'refused'
   | 'wrong-password'
@@ -48,6 +51,10 @@ export type ShareStoreReason =
 const MESSAGES: Readonly<Record<ShareStoreReason, string>> = {
   offline: 'Tabiki cannot reach the server. Check the signal and try again.',
   unavailable: 'The server cannot answer now. Try again later.',
+  'still-signed-in':
+    'This phone is full. You are still signed in. Free some space and try again.',
+  'phone-full': 'This phone is full. Free some space and try again.',
+  'phone-choice': 'This phone could not confirm the change. Try again.',
   unconfirmed:
     'The server did not confirm this change. The group can still see the old version.',
   refused: 'The server refused this change.',

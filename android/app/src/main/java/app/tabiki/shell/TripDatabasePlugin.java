@@ -1,6 +1,6 @@
 package app.tabiki.shell;
 
-import android.database.sqlite.SQLiteDatabase;
+import android.content.Context;
 import androidx.sqlite.SQLite;
 import androidx.sqlite.SQLiteConnection;
 import androidx.sqlite.SQLiteStatement;
@@ -30,6 +30,7 @@ public class TripDatabasePlugin extends Plugin {
     private static SQLiteConnection connection;
     private final WorkLine line = new WorkLine();
     private ScreenLock.Screen screen;
+    private boolean skipCleanup;
 
     @Override
     public void load() {
@@ -49,6 +50,35 @@ public class TripDatabasePlugin extends Plugin {
         }, () -> call.reject(WorkLine.CLOSED));
     }
 
+    static TripRemoval removal(Context context) {
+        return new TripRemoval(context.getDatabasePath(FILE), context.getFilesDir(), context.getNoBackupFilesDir(),
+            TripBackupAgent.restoredMark(context), TripFilesPlugin::syncFolder);
+    }
+
+    private interface Transition {
+        JSObject run(TripRemoval removal) throws Exception;
+    }
+
+    private void transition(PluginCall call, Transition work) {
+        line.execute(() -> {
+            try {
+                TripRemoval removal = removal(getContext());
+                JSObject answer;
+                synchronized (TripRemoval.GATE) {
+                    answer = screen.use(() -> work.run(removal));
+                }
+                // Only the unique folder that we already moved. No live folder or lock here.
+                if (removal.moved != null) {
+                    TripFilesPlugin.deleteFolder(removal.moved);
+                    if (removal.moved.exists()) answer.put("filesLeft", true);
+                }
+                call.resolve(answer);
+            } catch (Exception | LinkageError error) {
+                call.reject(screen.current() ? "The change to the database did not finish." : WorkLine.CLOSED);
+            }
+        }, () -> call.reject(WorkLine.CLOSED));
+    }
+
     private File file() {
         return getContext().getDatabasePath(FILE);
     }
@@ -63,14 +93,19 @@ public class TripDatabasePlugin extends Plugin {
     /** A page that starts again must not find the half save of the page before it. */
     @PluginMethod
     public void open(PluginCall call) {
-        inLine(call, () -> {
+        transition(call, removal -> {
             closeConnection();
+            String check = removal.beforeOpen();
+            skipCleanup |= removal.skipCleanup;
             File folder = file().getParentFile();
             if (folder != null && !folder.isDirectory() && !folder.mkdirs()) {
                 throw new IllegalStateException("The folder of the database does not open.");
             }
             connection = new BundledSQLiteDriver().open(file().getPath());
-            return new JSObject();
+            JSObject answer = new JSObject();
+            if (check != null) answer.put("check", check);
+            if (skipCleanup) answer.put("skipCleanup", true);
+            return answer;
         });
     }
 
@@ -90,12 +125,59 @@ public class TripDatabasePlugin extends Plugin {
         });
     }
 
+    private static JSObject answer(TripRemoval.Choice choice) {
+        JSObject result = new JSObject();
+        result.put("revision", choice.revision);
+        result.put("generation", choice.generation);
+        result.put("signInId", choice.signInId);
+        return result;
+    }
+
+    @PluginMethod
+    public void choices(PluginCall call) {
+        transition(call, removal -> {
+            try {
+                if (call.getBoolean("confirm", false)) return answer(removal.confirm());
+                return answer(removal.choices(call.getString("adopt")));
+            } catch (TripRemoval.Full full) {
+                JSObject result = new JSObject();
+                result.put("full", true);
+                return result;
+            }
+        });
+    }
+
+    @PluginMethod
+    public void choose(PluginCall call) {
+        transition(call, removal -> {
+            try {
+                return answer(removal.select(call.getString("revision"), call.getString("signInId")));
+            } catch (TripRemoval.Full full) {
+                JSObject result = new JSObject();
+                result.put("full", true);
+                return result;
+            }
+        });
+    }
+
     @PluginMethod
     public void delete(PluginCall call) {
-        inLine(call, () -> {
-            closeConnection();
-            SQLiteDatabase.deleteDatabase(file());
-            if (file().exists()) throw new IllegalStateException("The database is still there.");
+        transition(call, removal -> {
+            JSObject answer = new JSObject();
+            try {
+                if (!removal.delete(call.getString("revision"), call.getBoolean("signOut", false),
+                        TripDatabasePlugin::closeConnection)) answer.put("filesLeft", true);
+            } catch (TripRemoval.Full full) {
+                answer.put("full", true);
+            }
+            return answer;
+        });
+    }
+
+    @PluginMethod
+    public void checked(PluginCall call) {
+        transition(call, removal -> {
+            removal.checked(call.getString("id"));
             return new JSObject();
         });
     }
