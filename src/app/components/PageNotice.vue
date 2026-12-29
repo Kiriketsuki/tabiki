@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { appCopyIsNew } from '@/app/app-copy'
 import { updateApp, updateReady, updating } from '@/app/app-update'
 import { loadWantedPage, pageState } from '@/app/page-files'
@@ -13,12 +13,30 @@ const message = computed(() => {
   if (showUpdate.value) return 'A new version of Tabiki is ready.'
   return appCopyIsNew.value ? 'Tabiki now works without a signal.' : ''
 })
+
+// Loading can hide the same update on every slow page. Say each notice
+// once, but leave its words beside the button when the notice returns.
+const announced = new Set<string>()
+const reminder = ref(false)
+watch(
+  message,
+  (words) => {
+    reminder.value = announced.has(words)
+    if (words && pageState.value === 'ready') announced.add(words)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="page-notice">
     <div :class="{ 'page-notice__bar': message }">
-      <span aria-live="polite" aria-atomic="true">{{ message }}</span>
+      <span>
+        <span aria-live="polite" aria-atomic="true">{{
+          reminder ? '' : message
+        }}</span>
+        <template v-if="reminder">{{ message }}</template>
+      </span>
       <div v-if="showUpdate" class="paper-notice-actions">
         <button
           type="button"
