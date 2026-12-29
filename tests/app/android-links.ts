@@ -13,7 +13,7 @@ import {
 } from './android-phone'
 import { DATABASE } from './android-root'
 import { takePicture } from './android-windows'
-import { Audit, isAndroidCrash } from './links/audit'
+import { Audit, hasLinkActivity, isAndroidCrash } from './links/audit'
 import { sampleLinks } from './links/sample'
 import { walk } from './links/walk'
 
@@ -57,8 +57,7 @@ async function approve() {
         'https://' + host + path,
       )
       const share = path === '/s' || path === '/s/'
-      if (share && !answer.includes(APP + '/app.tabiki.shell.LinkActivity'))
-        throw new Error()
+      if (share && !hasLinkActivity(answer, APP)) throw new Error()
       if (!share && answer.includes(APP + '/')) throw new Error()
     }
     console.log('Android chose Tabiki only for share paths on ' + host + '.')
@@ -85,11 +84,7 @@ async function recents() {
   audit.inspect('recent tasks', recent)
   audit.inspect('activities', adb('dumpsys', 'activity', 'activities'))
   // Even a phone that hides addresses in dumpsys must keep only the clean task.
-  if (
-    !recent.includes(APP) ||
-    recent.includes(APP + '/app.tabiki.shell.LinkActivity')
-  )
-    throw new Error()
+  if (!recent.includes(APP) || hasLinkActivity(recent, APP)) throw new Error()
   console.log('Checked the task and the list of open apps.')
 }
 

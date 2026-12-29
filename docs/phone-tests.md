@@ -15,7 +15,7 @@ When a draft changes the shell or its tests, GitHub builds and checks the packag
 | `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart          | 7 min  |
 | `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report              | 4 min  |
 
-The Play bundle uses the Android parts without `links`, and adds `pages` for a phone with 16 KB memory pages.
+The Play bundle uses all Android parts and adds `pages` for a phone with 16 KB memory pages.
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -26,6 +26,21 @@ The Play bundle uses the Android parts without `links`, and adds `pages` for a p
 | `links`                   | Checks a chat tap, the trip, the logs and any crash report            |
 
 The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
+
+## Checks for the stores
+
+| Workflow             | What it checks                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `play-bundle.yml`    | The bundle, then `walk`, `database`, `backup`, `both`, `flight` and `links` on Android |
+| `play-bundle.yml`    | `pages` checks the start and an update on Android 16 with 16 KB memory pages           |
+| `iphone-archive.yml` | The archive for a real iPhone, its privacy file, its name and its version              |
+| `release-app.yml`    | Both store builds and all parts of the iPhone tests with the name of the store app     |
+
+Both store builds compare the licences in the app with the pages and the native packages.
+The release asks both phones to run all tests. A build without the phone checks gets no checksums in the report.
+The iPhone tests need a separate build for the simulator. They use the same commit and version as the archive.
+The job for `both` installs a local test app beside the packages from the bundle. Each one must show only its own trip.
+Only the Android packages for the tests get a temporary signature. [The owner handles the store signatures](release-app.md).
 
 ## Run one part alone
 

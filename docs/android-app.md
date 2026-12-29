@@ -15,7 +15,8 @@ The link always gives the newest test app. Install it over the old one, and the 
 
 The test app starts empty, and the trips in the web app stay where they are. To see your trips in the test app, make a backup in the settings of the web app. Then open its ZIP file in the test app.
 
-**Google does not block this link now.** Its new check of the maker of an app covers only some stores until 2027. After that it covers each app on each phone. [Issue 14](https://github.com/Kiriketsuki/tabiki/issues/14#issuecomment-8136036171) holds the words of Google and the steps for the owner.
+The [first Google check](https://developer.android.com/developer-verification/guides/faq) covers some stores and leaves direct downloads out.
+Google plans to extend the check in 2027. [The steps for Tabiki Test](release-app.md#the-free-account-for-tabiki-test) cover the free account and the existing name.
 
 ## Make a new test app
 
@@ -53,6 +54,10 @@ Another phone installs a local build of Tabiki Test beside the packages from the
 The run also reports the size of the download for an ARM phone and the virtual phone.
 The [walk on the virtual phone](https://github.com/Kiriketsuki/tabiki/actions/runs/52341424751) could read the page. The store app itself keeps debugging off.
 No step changes the download of Tabiki Test.
+For a release, follow [the steps for the owner](release-app.md#android-on-google-play).
+
+Version 1 keeps R8 off. In [the size check](https://github.com/Kiriketsuki/tabiki/actions/runs/52374740752/job/161999767255), R8 cut the estimated ARM64 download from 8.64 MB to 6.12 MB.
+No phone ran the smaller build. The owner chose the build that passed the phone checks. [Issue 604](https://github.com/Kiriketsuki/tabiki/issues/604) keeps the next tests for later.
 
 ### Rules for new phone apps on 28 December 2026
 

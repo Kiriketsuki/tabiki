@@ -95,14 +95,14 @@ describe('the rights of a pull request', () => {
   }
 })
 
-const phoneRun =
-  "github.event_name == 'workflow_dispatch' || " +
-  "(github.event_name == 'pull_request' && !github.event.pull_request.draft)"
-
 it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
-  '%s starts phones only by hand or on a ready pull request',
+  '%s skips phones for drafts and keeps the manual and release checks',
   (file) => {
     const { on, jobs } = read(file)
+    const phoneRun =
+      (file === 'android-app.yml' ? '' : 'inputs.release || ') +
+      "github.event_name == 'workflow_dispatch' || " +
+      "(github.event_name == 'pull_request' && !github.event.pull_request.draft)"
     expect(on).toMatchObject({
       pull_request: {
         types: ['opened', 'synchronize', 'reopened', 'ready_for_review'],
@@ -139,15 +139,18 @@ it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
   },
 )
 
-it('gives only the sign job access to the test app environment', () => {
+it.each([
+  ['test-app', 'test-app.yml/sign'],
+  ['play-upload', 'release-app.yml/sign-android'],
+])('gives just one signing job access to %s', (target, expected) => {
   const jobs = workflows.flatMap(({ file, workflow }) =>
     Object.entries(workflow.jobs).flatMap(([job, { environment }]) => {
       const name =
         typeof environment === 'string' ? environment : environment?.name
-      return name === 'test-app' ? [`${file}/${job}`] : []
+      return name === target ? [`${file}/${job}`] : []
     }),
   )
-  expect(jobs).toEqual(['test-app.yml/sign'])
+  expect(jobs).toEqual([expected])
 })
 
 it('installs the publishing tool from its own lock before sign-in', () => {

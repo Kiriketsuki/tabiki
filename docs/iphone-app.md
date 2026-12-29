@@ -106,7 +106,8 @@ The code in `firebase-share-store.ts` uses HTTPS requests. It adds no service fo
 The iPhone can include the trips in its own backup. The app maker cannot read that copy either.
 
 Some requests work without a planner account. The map asks for areas in `use-map-core.ts` and `tile-download.ts`.
-The search in `OverpassClient.ts` sends the area and the kind of place. The request in `CurrencyService.ts` asks for the same rates for everyone.
+The search in `OverpassClient.ts` sends the map area and the search words or kind of place.
+The request in `CurrencyService.ts` asks for the same rates for everyone.
 The map area may be far from the phone. These calls never ask the phone for its location.
 Before submission, check what each server keeps, including search terms and network addresses. Check the actual server in `VITE_PLACE_SERVER`.
 
@@ -134,3 +135,4 @@ Apple may ask for documents and give a code for `ITSEncryptionExportComplianceCo
 **iPhone archive** builds Tabiki with Xcode 27 for a real iPhone. It keeps `Tabiki.xcarchive.zip`.
 `tests/app/iphone-archive.py` checks the privacy file, name, version, build number and supported phones inside the archive.
 The workflow checks the ARM code and stops if it finds a signature. The archive cannot go on a phone as it stands.
+For a release, follow [the steps for the owner on a Mac](release-app.md#iphone-on-the-app-store).
