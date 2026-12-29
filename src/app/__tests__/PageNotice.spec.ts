@@ -50,6 +50,41 @@ it('keeps the same live text for a slow page and an update, outside the button',
   busy.value = false
 })
 
+it.each(['a slow page', 'a lost signal'])(
+  'keeps the update in view without saying it again after %s',
+  async (pause) => {
+    const state = pageState as Ref<string>
+    const ready = updateReady as Ref<boolean>
+    const words = 'A new version of Tabiki is ready.'
+    state.value = 'ready'
+    ready.value = false
+    const view = mount(PageNotice)
+    try {
+      const line = view.get('[aria-live="polite"]')
+      ready.value = true
+      await nextTick()
+      expect(line.text()).toBe(words)
+      if (pause === 'a slow page') state.value = 'slow'
+      else ready.value = false
+      await nextTick()
+      expect(line.text()).toBe(pause === 'a slow page' ? 'Loading…' : '')
+      expect(view.find('button').exists()).toBe(false)
+
+      state.value = 'ready'
+      ready.value = true
+      await nextTick()
+      expect(view.get('button').text()).toBe('Update')
+      expect(view.text()).toContain(words)
+      expect(view.get('[aria-live]').element).toBe(line.element)
+      expect(line.text()).toBe('')
+    } finally {
+      view.unmount()
+      ready.value = true
+      state.value = 'missing'
+    }
+  },
+)
+
 it('says once when the signal changes, even with a second event', async () => {
   vi.useFakeTimers()
   const view = mount(OfflineBanner)
