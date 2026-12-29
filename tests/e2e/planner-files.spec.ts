@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { stubNetwork } from '@test/helpers/real-database'
@@ -98,23 +99,35 @@ test('Issue 452: deleting all trips keeps planner files so offline restore and i
   await page.getByRole('link', { name: 'Settings' }).tap()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save a backup' }).tap(),
+    page.getByRole('button', { name: 'Back up everything' }).tap(),
   ])
   const backupPath = await download.path()
-  expect(backupPath).toBeTruthy()
+  if (!backupPath) throw new Error('Missing backup file')
+  const backupBytes = readFileSync(backupPath)
 
   await page.getByRole('button', { name: 'Delete all trips' }).tap()
-  await page.getByRole('button', { name: 'Delete all trips' }).last().tap()
-  await page.waitForURL(`${server.origin}/`)
+  const confirm = page
+    .getByRole('group', { name: 'Delete all trips?' })
+    .getByRole('button', { name: 'Delete all trips' })
+  await Promise.all([page.waitForEvent('load'), confirm.tap()])
+  await expect(
+    page.getByRole('button', { name: 'Back up everything' }),
+  ).toBeVisible({ timeout: 20_000 })
 
   server.isCut = true
   await context.setOffline(true)
   await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'Back up everything' }),
+  ).toBeVisible({ timeout: 20_000 })
 
   expect((await cachedPlannerUrls(page)).length).toBeGreaterThanOrEqual(4)
 
-  await page.getByRole('link', { name: 'Settings' }).tap()
-  await page.locator('input[type="file"]').setInputFiles(backupPath!)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'tabiki-backup.zip',
+    mimeType: 'application/zip',
+    buffer: backupBytes,
+  })
   await expect(page.getByText('Tabiki restored one trip.')).toBeVisible({
     timeout: 20_000,
   })
