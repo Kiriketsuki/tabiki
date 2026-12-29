@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Map as MapLibreMap, VectorSourceSpecification } from 'maplibre-gl'
-import { readTile, tileKeyOf } from '@/domains/map/services/saved-map'
+import { openTileReader, tileKeyOf } from '@/domains/map/services/saved-map'
 import { mapSigns } from '@/domains/map/services/map-signs'
 import { loadMapFont } from '@/domains/map/services/saved-style'
 import { PIN_SPACE_IMAGE, smallMapStyle } from './small-map-style'
@@ -68,10 +68,11 @@ function openTiles(
     return { source: { type: 'vector', url: ONLINE_TILES }, close: () => {} }
   }
   const { map } = source
+  const tiles = openTileReader(map)
   const protocol = `tabiki-today-${crypto.randomUUID()}`
   library.addProtocol(protocol, async ({ url }) => {
     const key = tileKeyOf(url)
-    const data = await readTile(map, key)
+    const data = await tiles.read(key)
     if (!data) throw new Error(`The saved map lacks tile ${key}.`)
     return { data }
   })

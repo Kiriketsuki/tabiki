@@ -8,6 +8,7 @@ import {
   MapBusy,
   restoreMap,
   readTile,
+  openTileReader,
   removeMap,
   tileKeyOf,
 } from '@/domains/map/services/saved-map'
@@ -297,5 +298,70 @@ describe('Issue 488: the key of a tile from its own address', () => {
     )
     expect(tileKeyOf(address)).toBe('14/7800/6133')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('Issue 638: parallel tile verification and cached tile reader', () => {
+  it('checks saved tiles in parallel instead of one by one', async () => {
+    const map = await saveMap(trip, area, { request })
+    const entries = stores.get(map.cache)!
+    let active = 0
+    let peak = 0
+    vi.stubGlobal('caches', {
+      keys: () => Promise.resolve([...stores.keys()]),
+      has: (name: string) => Promise.resolve(stores.has(name)),
+      delete: (name: string) => Promise.resolve(stores.delete(name)),
+      open: () =>
+        Promise.resolve({
+          match: async (key: string) => {
+            peak = Math.max(peak, ++active)
+            await new Promise((resolve) => setTimeout(resolve, 2))
+            active--
+            return entries.get(key)?.clone()
+          },
+        }),
+    })
+
+    expect(await restoreMap(trip, 'bodies')).toEqual(map)
+    expect(peak).toBeGreaterThan(1)
+    expect(peak).toBeLessThanOrEqual(16)
+  })
+
+  it('opens the cache once when reading several tiles through openTileReader', async () => {
+    const map = await saveMap(trip, area, { request })
+    const entries = stores.get(map.cache)!
+    const has = vi.fn((name: string) => Promise.resolve(stores.has(name)))
+    const open = vi.fn(() =>
+      Promise.resolve({
+        match: (key: string) => Promise.resolve(entries.get(key)?.clone()),
+      }),
+    )
+    vi.stubGlobal('caches', { has, open })
+
+    const reader = openTileReader(map)
+    const [first, second, unknown] = await Promise.all([
+      reader.read(area.tiles[0]),
+      reader.read(area.tiles[1]),
+      reader.read('9/999/999'),
+    ])
+
+    expect(first?.byteLength).toBe(3)
+    expect(second?.byteLength).toBe(3)
+    expect(unknown).toBeNull()
+    expect(has).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns null without creating a cache when the saved cache is gone', async () => {
+    const map = await saveMap(trip, area, { request })
+    stores.delete(map.cache)
+    const has = vi.fn(() => Promise.resolve(false))
+    const open = vi.fn()
+    vi.stubGlobal('caches', { has, open })
+
+    const reader = openTileReader(map)
+    expect(await reader.read(area.tiles[0])).toBeNull()
+    expect(has).toHaveBeenCalledTimes(1)
+    expect(open).not.toHaveBeenCalled()
   })
 })

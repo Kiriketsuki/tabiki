@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
+  DEFAULT_STYLE_URL,
   useMapCoreStore,
   type MapCorner,
   type MapViewportState,
@@ -134,12 +135,12 @@ async function mountMap(
         : props.tripKey
           ? restoreMap(props.tripKey)
           : null,
+      loadMapFont(),
     ])
     const paper = !saved && (forcePaper || !mapCore.isOnline)
-    await Promise.all([
-      loadMapFont(),
-      !saved && !paper && ensurePmtilesProtocol(maplibre),
-    ])
+    if (!saved && !paper && mapCore.styleUrl !== DEFAULT_STYLE_URL) {
+      await ensurePmtilesProtocol(maplibre)
+    }
     if (mount !== generation || !containerRef.value) return
     if (saved) local = savedStyle(maplibre, saved)
     showingPaper.value = paper

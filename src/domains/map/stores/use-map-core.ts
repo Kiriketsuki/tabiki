@@ -26,7 +26,7 @@ export interface MapCorner {
 }
 
 const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
-const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+export const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 /** Without a goal, a new trip shows the world. */
 const DEFAULT_CENTER: [number, number] = [15, 22]
 const DEFAULT_ZOOM = 0.3

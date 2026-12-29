@@ -36,6 +36,7 @@ export interface SavedMap {
 }
 
 const MAP_PREFIX = 'tabiki:saved-map:'
+const VERIFY_AT_ONCE = 16
 const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => cacheKey('/__map/' + key)
@@ -113,6 +114,38 @@ export function tileKeyOf(address: string): string {
   return address.split('/').slice(-3).join('/')
 }
 
+export interface TileReader {
+  read(key: string): Promise<ArrayBuffer | null>
+}
+
+/**
+ * Reuses one cache handle and a constant-time length lookup across all tiles of a
+ * map, instead of opening the cache again for each tile.
+ */
+export function openTileReader(map: SavedMap): TileReader {
+  const lengths = new Map<string, number>(
+    map.tiles.map((key, index) => [key, map.lengths[index]]),
+  )
+  let cache: Promise<Cache | null> | undefined
+  const open = () =>
+    (cache ??= caches
+      .has(map.cache)
+      .then((exists) => (exists ? caches.open(map.cache) : null))
+      .catch(() => {
+        cache = undefined
+        return null
+      }))
+  return {
+    async read(key: string) {
+      const size = lengths.get(key)
+      if (size === undefined) return null
+      const store = await open()
+      if (!store) return null
+      return read(store, key, size)
+    },
+  }
+}
+
 export async function readTile(map: SavedMap, key: string) {
   const index = map.tiles.indexOf(key)
   if (index < 0 || !(await caches.has(map.cache))) return null
@@ -126,12 +159,24 @@ async function complete(
 ) {
   if (!(await caches.has(map.cache))) return false
   const cache = await caches.open(map.cache)
-  for (const [index, key] of map.tiles.entries()) {
-    signal?.throwIfAborted()
-    const verify = check === 'headers' ? match : read
-    if (!(await verify(cache, key, map.lengths[index]))) return false
+  const verify = check === 'headers' ? match : read
+  let next = 0
+  let ok = true
+  async function worker() {
+    while (ok && next < map.tiles.length) {
+      signal?.throwIfAborted()
+      const index = next++
+      if (!(await verify(cache, map.tiles[index], map.lengths[index]))) {
+        ok = false
+        return
+      }
+    }
   }
-  return caches.has(map.cache)
+  await Promise.all(
+    Array.from({ length: Math.min(VERIFY_AT_ONCE, map.tiles.length) }, worker),
+  )
+  signal?.throwIfAborted()
+  return ok && (await caches.has(map.cache))
 }
 
 export async function restoreMap(

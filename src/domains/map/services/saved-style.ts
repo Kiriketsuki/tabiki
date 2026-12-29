@@ -9,7 +9,7 @@ import {
   TITLE_FONT,
   withoutDateLine,
 } from './atlas'
-import { readTile, tileKeyOf, type SavedMap } from './saved-map'
+import { openTileReader, tileKeyOf, type SavedMap } from './saved-map'
 import { PLANET, validTile } from './tile-download'
 
 export { MAP_FONT }
@@ -36,6 +36,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   const protocol = 'tabiki-' + crypto.randomUUID()
   const detailPrefix = protocol + '://detail/'
   const available = new Set(map.tiles)
+  const tiles = openTileReader(map)
   const overview = atlasLayers('overview')
   const detail = atlasLayers('detail')
   const printed = [...overview, ...detail]
@@ -102,7 +103,7 @@ export function savedStyle(lib: typeof import('maplibre-gl'), map: SavedMap) {
   lib.addProtocol(protocol, async ({ url }, controller) => {
     const key = tileKeyOf(url)
     const data = available.has(key)
-      ? await readTile(map, key).catch(() => null)
+      ? await tiles.read(key).catch(() => null)
       : null
     controller.signal.throwIfAborted()
     if (data) return { data }
