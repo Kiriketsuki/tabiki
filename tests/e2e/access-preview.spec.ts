@@ -1,8 +1,9 @@
-/** A one-time survey of the screens that came with set fourteen. */
+/** A one-time survey of the screens from sets fourteen and fifteen. */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { fillPhone, phone, trip } from '@test/helpers/filled-trip'
+import { failFrame } from '@test/helpers/fail-frame'
 import { twoCodes } from '@test/helpers/import-values'
 import { previewSample, stubNetwork } from '@test/helpers/real-database'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
@@ -621,3 +622,56 @@ for(const kind of ['point','route'] as const){
     })
   })
 }
+
+test('report',async({page})=>{
+  await fillPhone(page)
+  const open=button(page,'Make a report')
+  await expect(open).toBeEnabled()
+  await open.press('Enter')
+  const dialog=page.getByRole('dialog',{name:'Make a report'})
+  const file=dialog.getByRole('region',{name:'Report file'})
+  await expect(file).toBeVisible()
+  await measure(page,'report')
+  const events=[]
+  for(const [w,h,z] of [[390,664,100],[320,568,200],[320,568,312],[568,320,312]]){
+    await page.setViewportSize({width:w,height:h})
+    await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',z)
+    await settle(page)
+    const details=()=>file.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      const shown=(y:number)=>el.contains(document.elementFromPoint(r.x+r.width/2,y))
+      const box=el.closest('.paper-body')!
+      const window=el.closest('dialog')!
+      return {active:el===document.activeElement,target:document.activeElement?.tagName,whole:r.height,top:shown(r.top+1),end:shown(r.bottom-1),wide:box.scrollWidth-box.clientWidth,dialog:window.scrollWidth-window.clientWidth,scroll:box.scrollTop,position:window.scrollTop}
+    })
+    await dialog.getByLabel('What happened?').press('Tab')
+    await settle(page)
+    const first=await details()
+    const path=out+'/report-'+w+'-'+z+'-'
+    await page.screenshot({path:path+'first.png'})
+    await page.keyboard.press('End')
+    await page.waitForTimeout(650)
+    const end=await details()
+    await page.screenshot({path:path+'end.png'})
+    await page.keyboard.press('Home')
+    await page.waitForTimeout(650)
+    const start=await details()
+    events.push([w,z,first,end,start])
+    keep('report-events',events)
+  }
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+})
+test('frame-failed',async({page})=>{
+  await fillPhone(page)
+  await failFrame(page)
+  await page.goto('/settings')
+  await expect(page.getByRole('heading',{name:'Tabiki could not open this page.'})).toBeVisible()
+  await measure(page,'frame-failed')
+  const open=button(page,'Make a report')
+  await expect(open).toBeEnabled()
+  await open.press('Enter')
+  await expect(page.getByRole('region',{name:'Report file'})).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+})

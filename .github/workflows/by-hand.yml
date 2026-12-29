@@ -119,7 +119,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: screen-before
-          ref: 6fd7a070a08ffdc103f940e9e0127ee9233eed9d
+          ref: 74c1a273dfcfae49782786f5aac0b12a56e3145c
           persist-credentials: false
 
       - name: Build the same app without the repairs
