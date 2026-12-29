@@ -36,6 +36,27 @@ final class PickerTests: XCTestCase {
             item.tap()
         }
 
+        // On launch, WebKit can report a link before the trip list settles.
+        func openFromList(_ item: XCUIElement, _ name: String) {
+            XCTAssertTrue(starts(web, "No signal.").waitForExistence(timeout: limit))
+            let clock = ProcessInfo.processInfo
+            let deadline = clock.systemUptime + limit
+            var previous = CGRect.null
+            var since = clock.systemUptime
+            while clock.systemUptime < deadline {
+                let frame = item.exists && item.isEnabled && item.isHittable ? item.frame : .null
+                if frame != previous {
+                    previous = frame
+                    since = clock.systemUptime
+                } else if !frame.isEmpty && clock.systemUptime - since >= 3 {
+                    item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return
+                }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            }
+            XCTFail("The trip list did not settle for " + name)
+        }
+
         func button(_ title: String) {
             tap(web.buttons[title], title)
         }
@@ -104,7 +125,8 @@ final class PickerTests: XCTestCase {
             tap(starts(web, "Flight to Lisbon"), "Flight to Lisbon")
         }
 
-        tap(web.links["Import"], "Import on the empty trip list")
+        XCTAssertTrue(web.buttons["Open the backup"].waitForExistence(timeout: limit))
+        openFromList(web.links["Import"], "Import on the empty trip list")
         choose("trip.trkip", from: "Choose a file", without: "Portugal Sample")
         XCTAssertTrue(web.buttons["Import"].isEnabled)
         button("Back")
@@ -118,7 +140,7 @@ final class PickerTests: XCTestCase {
         // The map button only scrolls to the trip. Open the row in the journal.
         let row = NSPredicate(format: "label CONTAINS[c] %@ AND NOT (label CONTAINS[c] %@)",
                               "Portugal Sample", "on the map")
-        tap(web.buttons.matching(row).firstMatch, "the trip after a restart")
+        openFromList(web.buttons.matching(row).firstMatch, "the trip after a restart")
         booking()
         button("Open ticket.pdf")
         // The controls appear as soon as the PDF loads. The status stays until its page has ink.
