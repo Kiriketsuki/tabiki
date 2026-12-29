@@ -361,6 +361,22 @@ test.describe('the largest text on a narrow phone', () => {
     expect.soft(wide).toEqual([])
   }
 
+  test('the page title keeps each word and grows at least twice as large', async ({
+    page,
+  }) => {
+    for (const path of ['/settings', '/open-file', '/import']) {
+      await page.goto(path)
+      const title = page.getByRole('heading', { level: 1 })
+      await expect(title).toBeVisible()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      expect(await badWords(page.getByRole('main'), 'h1'), path).toEqual([])
+      const size = await title.evaluate((el) =>
+        parseFloat(getComputedStyle(el).fontSize),
+      )
+      expect(size).toBeGreaterThanOrEqual(64)
+    }
+  })
+
   test('the years and the kinds of stops keep their words', async ({
     page,
   }) => {
