@@ -22,7 +22,7 @@ on:
         description: One part of the phone tests, or all of them
         type: choice
         # The part "database" also looks at the copy of the phone, which needs its tickets.
-        options: [all, stores, database, walk, lost-page, links]
+        options: [all, stores, database, walk, lost-page, links, access]
         default: all
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -169,6 +169,31 @@ jobs:
             done
           done
 
+      - name: Read the tree of the app
+        if: steps.phone.outcome == 'success' && inputs.part == 'access'
+        run: |
+          npx tsx tests/app/access-iphone.ts
+          if ! ruby -rxcodeproj -e 'exit'; then
+            export GEM_PATH="$(brew --prefix cocoapods)/libexec:$(gem environment gempath)"
+          fi
+          ruby tests/app/read-iphone.rb
+          name() { jq -r "$1" ios/App/App/capacitor.config.json; }
+          xcodebuild test \
+            -project ios/App/App.xcodeproj -scheme ReadTabiki \
+            -destination "platform=iOS Simulator,id=$(cat build/device)" \
+            -parallel-testing-enabled NO -derivedDataPath build/ios \
+            -resultBundlePath build/read.xcresult \
+            CODE_SIGNING_ALLOWED=NO APP_ID="$(name .appId)" \
+            APP_NAME="$(name .appName)" MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+
+      - name: Keep the tree
+        if: always() && inputs.part == 'access'
+        run: |
+          if [ -d build/read.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/read.xcresult --output-path app-check/access/trees
+          fi
+
       - name: Test the stores and open Tabiki
         if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
@@ -199,4 +224,5 @@ jobs:
           path: |
             app-check
             !app-check/*.app
+            !app-check/access/trees/*.mp4
           retention-days: 14
