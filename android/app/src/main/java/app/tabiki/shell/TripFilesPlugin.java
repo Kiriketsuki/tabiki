@@ -16,8 +16,6 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * The attached files of the bookings. A file gets its name only when all of it is on
@@ -26,7 +24,7 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TripFiles")
 public class TripFilesPlugin extends Plugin {
 
-    private final ExecutorService line = Executors.newSingleThreadExecutor();
+    private final WorkLine line = new WorkLine();
 
     private interface Work {
         JSObject run() throws Exception;
@@ -40,7 +38,7 @@ public class TripFilesPlugin extends Plugin {
                 String message = error.getMessage();
                 call.reject(message != null ? message : error.toString());
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     /**
