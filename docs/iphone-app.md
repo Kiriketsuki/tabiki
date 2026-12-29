@@ -47,6 +47,15 @@ The check cannot cut the power, because a virtual iPhone writes into the files o
 
 The test `tests/app/iphone-walk.ts` saves the map of a trip. Then it opens the trip, the map and a Japanese ticket without the web, also after a restart of the phone. No tool can tap inside the app, so a script in a copy of the app does it. A virtual iPhone has no flight mode. So the page loses the right to use any web address, and it hears that there is no signal.
 
+## Save a file
+
+Tabiki checks the size of its private copy before it opens Files. Files confirms a save with one address.
+[Apple describes the export](<https://developer.apple.com/documentation/uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentat:)>) as a copy outside the app.
+The address confirms the save. It gives the app no right to read the new file or check its size again.
+
+The test opens Files and compares the trip and ticket in the private copy. It then ends the app and checks the next start.
+A person still needs to try Save and Cancel in Files, also with a folder in the cloud.
+
 ## When the phone ends the page
 
 An iPhone can end the page too, and `PageKeeper.swift` follows the same rule as on [Android](android-app.md#when-the-phone-ends-the-page). It also helps when no page was open yet. Capacitor alone then leaves the app white. After the third time within a minute, one sentence asks the person to open the app again.
@@ -97,11 +106,13 @@ The code in `firebase-share-store.ts` uses HTTPS requests. It adds no service fo
 The iPhone can include the trips in its own backup. The app maker cannot read that copy either.
 
 Some requests work without a planner account. The map asks for areas in `use-map-core.ts` and `tile-download.ts`.
-The search in `OverpassClient.ts` sends the area and the kind of place. The request in `CurrencyService.ts` asks for the same rates for everyone.
+The search in `OverpassClient.ts` sends the map area and the search words or kind of place.
+The request in `CurrencyService.ts` asks for the same rates for everyone.
 The map area may be far from the phone. These calls never ask the phone for its location.
 Before submission, check what each server keeps, including search terms and network addresses. Check the actual server in `VITE_PLACE_SERVER`.
 
-The app calls none of the [APIs that need a reason](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
+The app checks the free space before it saves a file. It needs room for the private copy and the file in Files.
+The privacy file gives [reason E174.1](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) for that check. The number stays on the phone.
 `TripFilesPlugin.swift` and `IncomingFilesPlugin.swift` read file sizes. They use neither a file date nor a call to `stat`.
 `PageKeeper.swift` reads the clock with `Date()`. It never asks how long the phone has run.
 Capacitor has its own privacy file in `node_modules/@capacitor/ios/Sources/Capacitor`.
@@ -124,3 +135,4 @@ Apple may ask for documents and give a code for `ITSEncryptionExportComplianceCo
 **iPhone archive** builds Tabiki with Xcode 27 for a real iPhone. It keeps `Tabiki.xcarchive.zip`.
 `tests/app/iphone-archive.py` checks the privacy file, name, version, build number and supported phones inside the archive.
 The workflow checks the ARM code and stops if it finds a signature. The archive cannot go on a phone as it stands.
+For a release, follow [the steps for the owner on a Mac](release-app.md#iphone-on-the-app-store).

@@ -1,0 +1,82 @@
+name: Explore Tabiki
+
+on:
+  push:
+    branches: ['task/**']
+    paths:
+      - 'tools/explorer/**'
+      - '!tools/explorer/*.md'
+      - '.github/workflows/explore.yml'
+  workflow_run:
+    workflows: ['Nightly Tests in Firefox']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: A number from 0 through 4294967295. Leave blank for a new walk.
+        type: string
+      drill:
+        description: Plant all seven faults and check each repair in Playwright
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  optional:
+    if: >-
+      github.repository == 'Kiriketsuki/tabiki' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions: {}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 18
+    env:
+      PLAYWRIGHT_HTML_OPEN: never
+    steps:
+      - name: Get the public commit without a sign-in
+        run: |
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Kiriketsuki/tabiki.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+          package-manager-cache: false
+      - name: Check the walk and build the test copy
+        run: |
+          npm ci --ignore-scripts
+          node --test tools/explorer/*.test.ts
+          npx tsc --noEmit -p tools/explorer
+          npx vite build --mode measure
+      - name: Walk, compare and repeat in a fresh container
+        env:
+          # Repeat the same seed on task pushes. Nightly walks take a new seed.
+          SEED: ${{ github.event_name == 'push' && '867362119' || inputs.seed }}
+          DRILL: ${{ github.event_name == 'push' || inputs.drill }}
+        run: bash tools/explorer/isolated.sh
+      - name: Keep the traces from Playwright
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-traces
+          path: out/proof/*/trace.jsonl
+          retention-days: 30
+          if-no-files-found: error
+      - name: Keep the pictures from Playwright
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-pictures
+          path: out/proof/*/page.png
+          retention-days: 30
+          if-no-files-found: error
+      - name: Keep the numbers and the path
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk
+          path: |
+            out/proof/summary.json
+            out/proof/walk.md
+          retention-days: 30
+          if-no-files-found: error

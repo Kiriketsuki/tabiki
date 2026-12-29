@@ -1,4 +1,5 @@
 import type { ShareTable } from '@/domains/sharing/repositories/ShareRepository'
+import { recordFault } from '@/shared/report-log'
 import {
   isFromOther,
   isUnchecked,
@@ -435,6 +436,9 @@ export class PublishWork {
 
   #explain(error: unknown): PublishResult {
     if (error instanceof WorkEnds) return error.result
+    if (!(error instanceof ShareStoreError && error.reason === 'cancelled')) {
+      recordFault('fault:share')
+    }
     if (!(error instanceof ShareStoreError)) throw error
     switch (error.reason) {
       case 'cancelled':

@@ -25,6 +25,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - android/**
+      - tests/app/ExportCopyTest.java
+      - tests/app/ExportLineTest.java
       - scripts/native-licences.mjs
       - scripts/licences/chromium.txt
       - tests/app/native-licences.py
@@ -32,6 +34,8 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
+      - tests/app/WorkLineTest.java
+      - tests/app/android-signal-watch.js
       - tests/app/database/**
       - tests/app/links/**
       - src/app/phone-links.ts
@@ -74,6 +78,8 @@ jobs:
           npm ci
           npx vite build
           npx cap sync android
+          # Only this test build watches the screen before Playwright can connect.
+          cat tests/app/android-signal-watch.js >> android/app/src/main/assets/public/boot.js
         env:
           # The link test only reads the server in memory.
           VITE_FIREBASE_PROJECT_ID: demo-tabiki
@@ -89,6 +95,19 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-
+
+      - name: Check a failed save and an old screen that still has work
+        run: |
+          sources=android/app/src/main/java/app/tabiki/shell
+          javac -d "$RUNNER_TEMP" "$sources/WorkLine.java" "$sources/ExportLine.java" "$sources/ExportCopy.java" \
+            tests/app/ExportCopyTest.java tests/app/ExportLineTest.java
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportCopyTest
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportLineTest
+
+      - name: Check a call that comes after its screen is gone
+        run: |
+          javac -d "$RUNNER_TEMP" android/app/src/main/java/app/tabiki/shell/WorkLine.java tests/app/WorkLineTest.java
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.WorkLineTest
 
       - name: Build the app
         working-directory: android
@@ -151,6 +170,8 @@ jobs:
         part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both", "flight", "links"]' || format('["{0}"]', inputs.part)) }}
     env:
       STORE_APK: store-app/app-debug.apk
+      # Only the app above has the watch in boot.js.
+      SIGNAL_MARKS: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

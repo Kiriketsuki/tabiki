@@ -13,7 +13,11 @@ import {
 } from 'vue'
 import { useRoute } from 'vue-router'
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
-import { savedMapOf } from '@/domains/map/services/saved-map'
+import {
+  restoreMap,
+  savedMapOf,
+  type SavedMap,
+} from '@/domains/map/services/saved-map'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { savedWalks } from '@/domains/route/services/saved-walks'
 import TripMissing from '@/domains/trip/components/TripMissing.vue'
@@ -116,14 +120,34 @@ const screen = computed(
     describeToday(trip.value, now.value, phoneZone.value, walks.value),
 )
 
-// The list of the saved map lies outside Vue, so the page reads it again after
-// each change.
-const savedMap = shallowRef(savedMapOf(slug))
-const readSavedMap = () => (savedMap.value = savedMapOf(slug))
-onMounted(() => window.addEventListener('tabiki:map-removed', readSavedMap))
-onUnmounted(() =>
-  window.removeEventListener('tabiki:map-removed', readSavedMap),
-)
+// The phone can remove the tiles and leave the list. Only null means that
+// we know there is no map. While we check, show the pins without fetching.
+const savedMap = shallowRef<SavedMap | null>()
+let mapCheck = 0
+function readSavedMap() {
+  const run = ++mapCheck
+  if (!savedMapOf(slug)) {
+    savedMap.value = null
+    return
+  }
+  savedMap.value = undefined
+  void restoreMap(slug).then((map) => {
+    if (run === mapCheck) savedMap.value = map
+  })
+}
+function checkMapOnReturn() {
+  if (document.visibilityState === 'visible') readSavedMap()
+}
+onMounted(() => {
+  readSavedMap()
+  window.addEventListener('tabiki:map-removed', readSavedMap)
+  document.addEventListener('visibilitychange', checkMapOnReturn)
+})
+onUnmounted(() => {
+  mapCheck++
+  window.removeEventListener('tabiki:map-removed', readSavedMap)
+  document.removeEventListener('visibilitychange', checkMapOnReturn)
+})
 
 /** From the day before the trip until its last day, a saved map can still help. */
 const needsMap = computed(() => {

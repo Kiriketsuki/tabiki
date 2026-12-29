@@ -156,8 +156,9 @@ describe('useExportStore — downloadAsZip', () => {
     await store.exportTrip('japan-2026', undefined, findWithEverything)
     expect(store.phase).toBe('complete')
 
-    store.downloadAsZip()
-
+    const saving = store.downloadAsZip()
+    expect(store.phase).toBe('zipping')
+    await saving
     expect(store.phase).toBe('complete')
     expect(exportToZip).toHaveBeenCalledOnce()
     expect(downloadZip).toHaveBeenCalledOnce()
@@ -169,17 +170,17 @@ describe('useExportStore — downloadAsZip', () => {
     const findWithEverything = vi.fn().mockResolvedValue(FULL_TRIP)
     await store.exportTrip('japan-2026', undefined, findWithEverything)
 
-    store.downloadAsZip(MOCK_EXPORT_RESULT)
+    await store.downloadAsZip(MOCK_EXPORT_RESULT)
 
     expect(exportToZip).toHaveBeenCalledWith(MOCK_EXPORT_RESULT)
     expect(downloadZip).toHaveBeenCalledWith(expect.any(Blob), 'japan-2026.zip')
   })
 
-  it('downloadAsZip is a no-op when phase is not complete', () => {
+  it('downloadAsZip is a no-op when phase is not complete', async () => {
     const store = useExportStore()
 
     // phase is 'idle'
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     expect(exportToZip).not.toHaveBeenCalled()
     expect(store.phase).toBe('idle')
@@ -194,7 +195,7 @@ describe('useExportStore — downloadAsZip', () => {
     const store = useExportStore()
 
     await store.exportTrip('japan-2026', undefined, findWithEverything)
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     expect(store.phase).toBe('error')
     expect(store.error).toBe('ZIP_FAILED')

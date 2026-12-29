@@ -45,6 +45,18 @@ Given(
   },
 )
 
+Given(
+  'I open Settings with no trips in the saved list for Today',
+  async function (this: TrKipWorld) {
+    await this.page.addInitScript(() =>
+      localStorage.setItem('tabiki:coming-trips', '[]'),
+    )
+    await this.goto('/settings')
+    await expect(this.page.getByRole('link', { name: 'Trips' })).toBeVisible()
+    await expect(this.page.getByRole('link', { name: 'Today' })).toHaveCount(0)
+  },
+)
+
 When('I open the Today screen', async function (this: TrKipWorld) {
   await this.goto('/trips/portugal-sample/today')
   await expect(this.page.locator('.today__day')).toBeVisible()

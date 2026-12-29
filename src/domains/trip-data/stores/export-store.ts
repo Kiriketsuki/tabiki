@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { isPhoneApp } from '@/shared/phone-app'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 import type {
   ExportOptions,
@@ -55,7 +56,7 @@ export const useExportStore = defineStore('export', () => {
     }
   }
 
-  function downloadAsZip(exportResult?: ExportResult): void {
+  async function downloadAsZip(exportResult?: ExportResult): Promise<void> {
     if (phase.value !== 'complete') return
     const target = exportResult ?? result.value
     if (!target) return
@@ -63,7 +64,10 @@ export const useExportStore = defineStore('export', () => {
 
     try {
       const blob = exportToZip(target)
-      downloadZip(blob, `${target.tripSlug}.zip`)
+      await downloadZip(
+        blob,
+        isPhoneApp() ? 'tabiki-trip.zip' : `${target.tripSlug}.zip`,
+      )
       phase.value = 'complete'
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Zip failed'

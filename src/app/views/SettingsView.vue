@@ -23,8 +23,10 @@ import type { RestoreQuestion } from '@/domains/trip-data/services/backup-compar
 import { useBackup } from '@/app/composables/useBackup'
 import BackupWarnings from '@/app/components/BackupWarnings.vue'
 import { isPhoneApp } from '@/shared/phone-app'
+import { appVersion } from '@/shared/app-version'
 import { BackupService } from '@/domains/trip-data/services/backup-service'
 import DeleteAllTrips from '@/app/components/DeleteAllTrips.vue'
+import ReportButton from '@/app/components/ReportButton.vue'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { backupDue } from '@/domains/trip-data/adapters/backup-file'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
@@ -72,7 +74,6 @@ const LicencesView = defineAsyncComponent(() => import('./LicencesView.vue'))
 const PhoneCopyWords = defineAsyncComponent(
   () => import('@/domains/trip-data/components/PhoneCopyWords.vue'),
 )
-const version = import.meta.env.VITE_APP_VERSION || 'local build'
 /** The address for questions. Without it, the line stays away. */
 const contact = import.meta.env.VITE_CONTACT
 const theme = useThemeStore()
@@ -387,11 +388,19 @@ const currency = computed({
     </section>
 
     <section class="settings__section paper-fold">
+      <h2 class="settings__section-title">Something is wrong?</h2>
+      <ReportButton :disabled="working" />
+      <small
+        >You can read the whole report before you decide who gets it.</small
+      >
+    </section>
+
+    <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Delete all trips</h2>
       <DeleteAllTrips v-model:wiping="wiping" :disabled="!!busy" />
     </section>
     <small class="paper-fold settings__version">
-      Version {{ version }}
+      Version {{ appVersion() }}
       <br />
       <!-- A page of its own, so a person can read it before the app starts. -->
       <a class="settings__privacy" href="/privacy.html"

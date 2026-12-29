@@ -6,7 +6,7 @@ import {
   AttachmentService,
   isPdf,
 } from '@/domains/booking/services/AttachmentService'
-import { downloadBlob } from '@/shared/download'
+import { useTicketSave } from '@/domains/booking/composables/use-ticket-save'
 import { logger } from '@/shared/logger'
 import { PaperButton } from '@/shared/ui/paper'
 
@@ -27,11 +27,12 @@ const PdfTicket = defineAsyncComponent({
 const pdf = ref<Blob>()
 const picture = ref<string>()
 const isMissing = ref(false)
+const { saving, notice, error, save } = useTicketSave()
 let isClosed = false
 
 async function read(): Promise<void> {
   try {
-    const file = await new AttachmentService().readAttachment(
+    const file = await new AttachmentService().readTicket(
       props.ticket.file_path,
     )
     if (isClosed) return
@@ -61,12 +62,15 @@ onUnmounted(() => {
           v-if="pdf"
           kind="quiet"
           :aria-label="`Download ${ticket.filename}`"
-          @click="downloadBlob(pdf, ticket.filename)"
+          :disabled="saving"
+          @click="save(pdf, ticket.filename)"
         >
           Download
         </PaperButton>
         <PaperButton @click="emit('close')">Close</PaperButton>
       </header>
+      <p v-if="notice" role="status">{{ notice }}</p>
+      <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="isMissing" role="alert">
         This file is missing. Open the booking to add it again.
       </p>

@@ -1,4 +1,5 @@
 import { cameraDuration } from '@/shared/motion'
+import { recordFault } from '@/shared/report-log'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
@@ -181,6 +182,8 @@ export const useMapCoreStore = defineStore('map-core', () => {
   }
 
   function setError(message: string | null): void {
+    // One failed map can give one error per tile.
+    if (message && !error.value) recordFault('fault:map')
     error.value = message
   }
 

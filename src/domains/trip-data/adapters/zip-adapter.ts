@@ -1,4 +1,4 @@
-import { downloadBlob } from '@/shared/download'
+import { saveFile } from '@/shared/save-file'
 import { zipSync } from 'fflate'
 import type { ExportResult } from '@/domains/trip-data/types/export-types'
 
@@ -14,6 +14,6 @@ export function exportToZip(result: ExportResult): Blob {
   return new Blob([zipped.buffer], { type: 'application/zip' })
 }
 
-export function downloadZip(blob: Blob, filename?: string): void {
-  downloadBlob(blob, filename ?? 'export.zip')
+export function downloadZip(blob: Blob, filename?: string) {
+  return saveFile(blob, filename ?? 'export.zip')
 }

@@ -196,6 +196,36 @@ test('opens a trip without a warning when nobody changed it', async ({
   })
   const lines = async () =>
     (await sql(page, 'SELECT id FROM routes ORDER BY id')).length
+  const routesReady = () =>
+    page.evaluate(() => {
+      const root = document.querySelector('#app') as unknown as {
+        __vue_app__?: {
+          config: {
+            globalProperties: {
+              $pinia: {
+                _s: Map<
+                  string,
+                  {
+                    started: boolean
+                    computing: boolean
+                    pending: boolean
+                    routes: unknown[]
+                  }
+                >
+              }
+            }
+          }
+        }
+      } | null
+      const layer =
+        root?.__vue_app__?.config.globalProperties.$pinia._s.get('route-layer')
+      return Boolean(
+        layer?.started &&
+        !layer.computing &&
+        !layer.pending &&
+        layer.routes.length === 31,
+      )
+    })
   await importSample(page)
   await expect.poll(lines, SLOW).toBe(31)
 
@@ -207,9 +237,14 @@ test('opens a trip without a warning when nobody changed it', async ({
   await page.getByText('Portugal Sample').first().tap()
   await expect(page).toHaveURL(/\/trips\/portugal-sample/)
 
-  const warnings = page.getByRole('dialog', { name: 'This phone is full' })
-  await expect
-    .poll(async () => [notStored.length, await warnings.count()], SLOW)
-    .toEqual([31, 0])
+  // Wait for all 31 lines before checking logs, warnings and saved rows.
+  await expect.poll(routesReady, SLOW).toBe(true)
+  // One save holds many lines, so one refused save can stand for all 31.
+  await expect.poll(() => notStored.length, SLOW).toBeGreaterThan(0)
+  // A wrong warning would open after the refused save.
+  await page.waitForTimeout(1_000)
+  await expect(
+    page.getByRole('dialog', { name: 'This phone is full' }),
+  ).toHaveCount(0)
   expect(await lines()).toBe(0)
 })

@@ -6,16 +6,16 @@ When a draft changes the shell or its tests, GitHub builds and checks the packag
 
 ## The parts
 
-| Android (`android-app.yml`) | What it does                                                                       | Time   |
-| --------------------------- | ---------------------------------------------------------------------------------- | ------ |
-| `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
-| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
-| `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
-| `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
-| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
-| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        | 4 min  |
+| Android (`android-app.yml`) | What it does                                                                             | Time   |
+| --------------------------- | ---------------------------------------------------------------------------------------- | ------ |
+| `walk`                      | Uses the app as a person does, updates it, and ends its page                             | 10 min |
+| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket       | 13 min |
+| `backup`                    | Copies the phone and restores it, also while the app saves                               | 10 min |
+| `both`                      | Puts Tabiki and Tabiki Test on one phone, looks if each keeps its trip, and freezes apps | 4 min  |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart          | 7 min  |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report              | 4 min  |
 
-The Play bundle uses the Android parts without `links`, and adds `pages` for a phone with 16 KB memory pages.
+The Play bundle uses all Android parts and adds `pages` for a phone with 16 KB memory pages.
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -26,6 +26,21 @@ The Play bundle uses the Android parts without `links`, and adds `pages` for a p
 | `links`                   | Checks a chat tap, the trip, the logs and any crash report            |
 
 The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
+
+## Checks for the stores
+
+| Workflow             | What it checks                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `play-bundle.yml`    | The bundle, then `walk`, `database`, `backup`, `both`, `flight` and `links` on Android |
+| `play-bundle.yml`    | `pages` checks the start and an update on Android 16 with 16 KB memory pages           |
+| `iphone-archive.yml` | The archive for a real iPhone, its privacy file, its name and its version              |
+| `release-app.yml`    | Both store builds and all parts of the iPhone tests with the name of the store app     |
+
+Both store builds compare the licences in the app with the pages and the native packages.
+The release asks both phones to run all tests. A build without the phone checks gets no checksums in the report.
+The iPhone tests need a separate build for the simulator. They use the same commit and version as the archive.
+The job for `both` installs a local test app beside the packages from the bundle. Each one must show only its own trip.
+Only the Android packages for the tests get a temporary signature. [The owner handles the store signatures](release-app.md).
 
 ## Run one part alone
 
@@ -60,9 +75,15 @@ In Chromium without a screen, a picture of the whole page can lose a part of the
 
 **WebKit changes the backup after 24 hours.** In the first day, it keeps its own folders out of the copy at Apple. After that, it puts them back. A test on a new phone does not show this. So `iphone-backup.ts` makes the files look two days old. WebKit does not always react to this during the test. Then the test takes the notes of WebKit away itself, and looks if our own note still holds.
 
-**A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first. The web view can also miss a signal that goes in the second of its start. So use `startFlightMode` before you open the app.
+**Android needs time to drop its last network.** The app needs the right `ACCESS_NETWORK_STATE` to see the change. Use `startFlightMode` before you open the app if the test needs a phone without a signal.
+
+**The web view can miss a change as it starts.** The `flight` test cuts the signal before, during and after the start. It compares Android with `navigator.onLine` and the warning on the page. The test opens the trip and checks the saved streets before it loads the page again.
+
+**Android App** adds a watch to `boot.js` and sets `SIGNAL_MARKS=yes`. The watch catches a warning before Playwright can see the screen. The Play bundle has no watch. Both builds run the same checks on the open page.
 
 **A note in `localStorage` comes late to the disk.** The web view of Android writes several notes together, as [the source of Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/services/storage/dom_storage/local_storage_impl.cc) shows. The default delay is five seconds. A batch can reach the disk earlier or later. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
+
+**Android can put its own window over the app.** One example is "Pixel Launcher isn't responding". It darkens the page below it, and it takes the taps. So take each picture with `takePicture` in `android-windows.ts`. It taps "Wait" for another app, and it fails at once when Android names our own app. A picture of a fault comes without it, so that the window stays visible.
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 
