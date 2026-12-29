@@ -90,9 +90,7 @@ for (const [width, height, size] of [
     const day = page.locator('.open-day')
     const map = day.locator('canvas')
     await expect(map).toBeVisible()
-    await day
-      .getByRole('button', { name: 'Add stop', exact: true })
-      .press('Tab')
+    await day.getByRole('button', { name: 'Sample day' }).press('Tab')
     await expect(map).toBeFocused()
     // The outer edge of the canvas ends under the printed frame.
     const frame = day.locator('.trip-map-surface__frame')
