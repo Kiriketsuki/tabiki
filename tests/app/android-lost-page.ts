@@ -25,6 +25,10 @@ const OUT = 'app-check'
 const STOPS = 40
 const LOST = 'Words that you did not save are gone.'
 const TRIP = '/trips/portugal-sample'
+/** WorkLine.java refuses a call with these words when the screen of its page is gone. */
+const REFUSAL = 'This page is gone, so its work stops.'
+/** The phone needs longer for them than Android needs to end a page and its screen. */
+const CALLS = 4000
 /** The app counts the lost pages of the last minute. */
 const OVER_A_MINUTE = 65_000
 /**
@@ -49,6 +53,31 @@ async function pageAgain(): Promise<Page> {
   phone = await connect()
   return openApp(phone)
 }
+
+/**
+ * Leaves many calls in the phone, so that some come to a plugin after its screen is gone.
+ * The question about the backup takes long, and the question to the database waits for it.
+ */
+async function leaveCalls(page: Page): Promise<void> {
+  await page.evaluate((calls) => {
+    type Ask = (plugin: string, name: string, data?: object) => Promise<unknown>
+    const { Capacitor: phone } = window as unknown as {
+      Capacitor: { nativePromise: Ask }
+    }
+    const ignore = () => undefined
+    for (let call = 0; call < calls; call++) {
+      phone.nativePromise('PhoneBackup', 'state').catch(ignore)
+      if (call % 10 > 0) continue
+      phone
+        .nativePromise('TripDatabase', 'run', { sql: 'SELECT 1' })
+        .catch(ignore)
+      phone.nativePromise('TripFiles', 'list').catch(ignore)
+    }
+  }, CALLS)
+}
+
+const countRefusals = () =>
+  Number(answerOf(`logcat -d | grep -cF '${REFUSAL}' || true`))
 
 async function losePage(): Promise<Page> {
   const before = appProcess()
@@ -82,7 +111,12 @@ try {
   // The tab "Today" stands there only on a day of the trip.
   const today = () => page.getByRole('heading', { name: /^Portugal Sample, / })
   await expect(today()).toBeVisible()
+  await leaveCalls(page)
   page = await losePage()
+  // Without a late call, this loss says nothing about the closed line.
+  const late = countRefusals()
+  expect(late).toBeGreaterThan(0)
+  console.log(`OK  The app lives on after ${late} late calls of the lost page`)
   expect(pathOf(page)).toBe(`${TRIP}/today`)
   await expect(today()).toBeVisible()
   await expect(page.getByText(LOST)).toHaveCount(0)
