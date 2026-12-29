@@ -223,3 +223,47 @@ for (const when of [
     console.log('MOVE562', when, fitted.lng, chosen.lng, saved)
   })
 }
+
+test.describe('the box with more contrast', () => {
+  test.use({ serviceWorkers: 'block' })
+  for (const [width, height] of sizes) {
+    test('the choice of letters at ' + width, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium')
+      await page.setViewportSize({ width, height })
+      await page.route('**/*.css', async (route) => {
+        const response = await route.fetch()
+        const body = (await response.text()).replaceAll(
+          'color-mix(',
+          'unknown-colour(',
+        )
+        await route.fulfill({ response, body })
+      })
+      await page.goto('/settings')
+      const letters = page.getByRole('switch', {
+        name: 'Plain letters for names',
+      })
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({
+          colorScheme,
+          contrast: 'more',
+          reducedMotion: 'reduce',
+        })
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          colorScheme,
+        )
+        await expect(letters).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await letters.evaluate((field) =>
+          field.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        )
+        const border = await letters.evaluate(
+          (field) => getComputedStyle(field).borderTop,
+        )
+        const label = 'letters-' + width + '-' + colorScheme
+        console.log('BOX562', label, border)
+        await page.screenshot({ path: 'pictures/' + label + '.png' })
+      }
+    })
+  }
+})

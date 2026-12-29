@@ -244,10 +244,22 @@ test('the selected tab keeps its line in forced colours', async ({
 
 test('more contrast gives the quiet words full ink and a thicker focus line', async ({
   page,
+  browserName,
 }) => {
   await stubNetwork(page)
+  // Chrome 110 ignores a colour mix. Make that function unknown in one browser.
+  if (browserName === 'chromium')
+    await page.route('**/*.css', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text()).replaceAll(
+        'color-mix(',
+        'unknown-colour(',
+      )
+      await route.fulfill({ response, body })
+    })
   await page.goto('/settings')
   const choices = page.getByRole('group', { name: 'Colours' })
+  const letters = page.getByRole('switch', { name: 'Plain letters for names' })
   const other = choices.getByRole('button', { pressed: false }).first()
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({
@@ -266,6 +278,10 @@ test('more contrast gives the quiet words full ink and a thicker focus line', as
       .getByRole('button', { pressed: true })
       .evaluate((el) => getComputedStyle(el).color)
     await expect(other).toHaveCSS('color', ink)
+    await expect(letters).not.toBeChecked()
+    await expect(letters).toHaveCSS('border-top-style', 'solid')
+    await expect(letters).toHaveCSS('border-top-width', '1px')
+    await expect(letters).toHaveCSS('border-top-color', ink)
   }
 })
 
