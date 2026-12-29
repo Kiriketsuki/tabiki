@@ -15,7 +15,7 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl'
+import { Marker as MapLibreMarker, type Map as MapLibreMap } from 'maplibre-gl'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type {
   PersistedDay,
@@ -195,19 +195,6 @@ const fitCoordinates = computed<readonly [number, number][]>(() => {
 
 const cardAreaRef = ref<HTMLElement | null>(null)
 const mapInstance = shallowRef<MapLibreMap | null>(null)
-const markerCtor = shallowRef<typeof MapLibreMarker | null>(null)
-let markerLoading: Promise<void> | null = null
-
-function ensureMarkerCtor(): void {
-  if (markerCtor.value || markerLoading) return
-  markerLoading = import('maplibre-gl')
-    .then(({ Marker }) => {
-      markerCtor.value = Marker
-    })
-    .catch(() => {
-      markerLoading = null
-    })
-}
 const steppedZoom = createSteppedZoom()
 const mapViewportVersion = ref(0)
 const activeDayId = ref<string | null>(null)
@@ -486,7 +473,6 @@ function handleMapReady(map: MapLibreMap): void {
     mapInstance.value.off('idle', liftDestinationMarkers)
   }
   mapInstance.value = markRaw(map)
-  ensureMarkerCtor()
   // The pin that a person places moves to a new map, too.
   previewMarker.value?.addTo(map)
   map.on('moveend', onMoveEnd)
@@ -601,28 +587,24 @@ watch(
   { immediate: true },
 )
 
-watch(
-  [mapInstance, previewCoords, isTooFar, markerCtor],
-  ([map, coords, isFar, Marker]) => {
-    if (!map) return
-    if (!coords || isFar) {
-      previewMarker.value?.remove()
-      previewMarker.value = null
-      return
-    }
-    if (!Marker) return
-    // onPointerMove updates the marker imperatively when it already exists,
-    // so this watcher only needs to handle creation. Coords-without-marker
-    // only occurs on (re)activation of pin-drop mode.
-    if (!previewMarker.value) {
-      previewMarker.value = markRaw(
-        new Marker({ element: buildPreviewElement(), anchor: 'bottom' })
-          .setLngLat([coords.lng, coords.lat])
-          .addTo(map),
-      )
-    }
-  },
-)
+watch([mapInstance, previewCoords, isTooFar], ([map, coords, isFar]) => {
+  if (!map) return
+  if (!coords || isFar) {
+    previewMarker.value?.remove()
+    previewMarker.value = null
+    return
+  }
+  // onPointerMove updates the marker imperatively when it already exists,
+  // so this watcher only needs to handle creation. Coords-without-marker
+  // only occurs on (re)activation of pin-drop mode.
+  if (!previewMarker.value) {
+    previewMarker.value = markRaw(
+      new MapLibreMarker({ element: buildPreviewElement(), anchor: 'bottom' })
+        .setLngLat([coords.lng, coords.lat])
+        .addTo(map),
+    )
+  }
+})
 
 // ------- destination markers (Fix 5) -------
 
@@ -658,9 +640,9 @@ function buildDestinationElement(label: string): HTMLElement {
 }
 
 watch(
-  [mapInstance, () => props.destinations, markerCtor],
-  ([map, destinations, Marker]) => {
-    if (!map || !Marker) return
+  [mapInstance, () => props.destinations],
+  ([map, destinations]) => {
+    if (!map) return
     const existing = destinationMarkers.value
     const next = new Map<string, MapLibreMarker>()
     const list = destinations ?? []
@@ -675,7 +657,7 @@ watch(
         existing.delete(dest.id)
       } else {
         const marker = markRaw(
-          new Marker({
+          new MapLibreMarker({
             element: buildDestinationElement(dest.name),
             anchor: 'bottom',
           })
