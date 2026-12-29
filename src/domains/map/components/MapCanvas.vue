@@ -154,6 +154,8 @@ async function mountMap(
     containerRef.value.replaceChildren()
     mapInstance = new maplibre.Map({
       container: containerRef.value,
+      // One observer handles the size and the sheet together, after a drag.
+      trackResize: typeof ResizeObserver === 'undefined',
       style:
         local?.style ??
         (paper
@@ -271,8 +273,7 @@ onMounted(() => {
 
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      mapInstance?.resize()
-      mapCore.setBottomInset(props.bottomInsetPx)
+      mapCore.setBottomInset(props.bottomInsetPx, mapInstance)
     })
     resizeObserver.observe(containerRef.value)
   }

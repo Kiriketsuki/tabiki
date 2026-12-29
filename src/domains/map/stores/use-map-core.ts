@@ -146,6 +146,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
 
   let connectivityUsers = 0
   let runningFit: Fit | null = null
+  let waitingInsetPx: number | null = null
 
   function handleOnline(): void {
     isOnline.value = true
@@ -196,6 +197,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
   function detachMap(): void {
     map.value = null
     runningFit = null
+    waitingInsetPx = null
     ready.value = false
     booting.value = false
   }
@@ -239,12 +241,17 @@ export const useMapCoreStore = defineStore('map-core', () => {
 
   function handleMoveEnd(event: object): void {
     runningFit = null
-    if (!isPersonMove(event)) return
-
-    const viewport = captureViewport()
-    if (!viewport) return
-    const snapsToNorth = Math.abs(viewport.bearing) < BEARING_SNAP_DEG
-    saveViewport(snapsToNorth ? { ...viewport, bearing: 0 } : viewport)
+    const viewport = isPersonMove(event) ? captureViewport() : null
+    if (viewport) {
+      const snapsToNorth = Math.abs(viewport.bearing) < BEARING_SNAP_DEG
+      saveViewport(snapsToNorth ? { ...viewport, bearing: 0 } : viewport)
+    }
+    // A resize sends its own moveend. Take the last size only once.
+    if (waitingInsetPx !== null) {
+      const inset = waitingInsetPx
+      waitingInsetPx = null
+      setBottomInset(inset)
+    }
   }
 
   /**
@@ -257,12 +264,27 @@ export const useMapCoreStore = defineStore('map-core', () => {
   ): void {
     if (!instance) return
 
-    const maxInsetPx = instance.getContainer().clientHeight * MAX_INSET_SHARE
-    const bottom = Math.min(insetPx, maxInsetPx)
-    if (instance.getPadding().bottom === bottom) return
+    // A change of padding can end a drag before the map reports its position.
+    // Only a flight to the stops can start again. The first view has no flight.
+    if (instance.isMoving() && (!runningFit || runningFit.options.atOnce)) {
+      waitingInsetPx = insetPx
+      return
+    }
 
+    const box = instance.getContainer()
+    const canvas = instance.getCanvas()
+    const resize =
+      canvas.clientHeight !== box.clientHeight ||
+      canvas.clientWidth !== box.clientWidth
+    const maxInsetPx = box.clientHeight * MAX_INSET_SHARE
+    const bottom = Math.min(insetPx, maxInsetPx)
+    const changePadding = instance.getPadding().bottom !== bottom
+    if (!resize && !changePadding) return
+
+    // A notice can shorten the page before the map has measured its new height.
     const stoppedFit = runningFit
-    instance.setPadding({ bottom })
+    if (resize) instance.resize()
+    if (changePadding) instance.setPadding({ bottom })
     if (stoppedFit) {
       fitToCoordinates(stoppedFit.coordinates, stoppedFit.options, instance)
     }
