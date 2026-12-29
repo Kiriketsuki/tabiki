@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
+import { closeWithDriver } from './android-driver'
 import {
   ACTIVITY,
   adb,
@@ -530,5 +531,5 @@ try {
   await picture('fault').catch(() => undefined)
   throw error
 } finally {
-  await phone.close()
+  await closeWithDriver(phone)
 }
