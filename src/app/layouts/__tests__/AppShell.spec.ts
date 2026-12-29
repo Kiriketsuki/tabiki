@@ -38,6 +38,7 @@ vi.mock('@/app/components/RadialFab.vue', () => ({
     name: 'RadialFab',
     props: ['suppressClose', 'inTrip'],
     emits: ['choose'],
+    methods: { close() {}, focus() {} },
     template: '<button data-testid="radial-fab" />',
   },
 }))
