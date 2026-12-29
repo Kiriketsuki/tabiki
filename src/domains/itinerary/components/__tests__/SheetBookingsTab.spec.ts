@@ -91,7 +91,7 @@ describe('SheetBookingsTab words', () => {
         ).map(([type, status]) => ({ ...rows[0], id: type, type, status })),
       },
     })
-    expect(wrapper.findAll('h3').map((head) => head.text())).toEqual([
+    expect(wrapper.findAll('h2').map((head) => head.text())).toEqual([
       'Hotels',
       'Restaurants',
       'Other',
