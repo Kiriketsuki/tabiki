@@ -165,66 +165,80 @@ async function complete(
   return caches.has(map.cache)
 }
 
-/** The list beside the tiles comes last. So a download that did not end has none. */
+/**
+ * The list beside the tiles comes last. So a download that did not end has none. Nobody can
+ * use a copy with a damaged list, so it counts like such a download.
+ */
 async function listBeside(trip: string, name: string) {
   if (tripOfMapCache(name) !== trip) return null
-  try {
-    const cache = await caches.open(name)
-    const data = await (await cache.match(localKey(LIST)))?.text()
-    const map = listOf(trip, data ?? null)
-    return map?.cache === name ? map : null
-  } catch {
-    // One copy that the phone cannot read must not hide a good one.
-    return null
-  }
-}
-
-/** False only for a download that did not end. A list that nobody can read still counts. */
-async function hasList(name: string) {
-  try {
-    const cache = await caches.open(name)
-    return (await cache.match(localKey(LIST))) !== undefined
-  } catch {
-    return true
-  }
+  const cache = await caches.open(name)
+  const response = await cache.match(localKey(LIST))
+  if (!response) return null
+  const map = listOf(trip, await response.text())
+  return map?.cache === name ? map : null
 }
 
 const cachesOf = async (trip: string) =>
   (await caches.keys()).filter((name) => name.startsWith(prefix(trip)))
 
+interface Copies {
+  /** Each copy with a readable list, the last save first. */
+  readonly maps: readonly SavedMap[]
+  /** Each cache whose download ended. A failed read counts too, because nobody knows. */
+  readonly finished: readonly string[]
+  readonly isSure: boolean
+}
+
 const turnOf = (map: SavedMap) => map.turn ?? 0
 const timeOf = (map: SavedMap) => Date.parse(map.savedAt)
 
-/** All copies of this map that ended their download, the last save first. */
-async function copiesOf(trip: string): Promise<readonly SavedMap[]> {
+async function copiesOf(trip: string): Promise<Copies> {
   const noted = current(trip)
-  const copies: SavedMap[] = []
+  const maps: SavedMap[] = []
+  const finished: string[] = []
+  let isSure = true
   for (const name of await cachesOf(trip)) {
-    const map = name === noted?.cache ? noted : await listBeside(trip, name)
-    if (map) copies.push(map)
+    try {
+      // A map of an older version has only the list in localStorage.
+      const map = name === noted?.cache ? noted : await listBeside(trip, name)
+      if (!map) continue
+      maps.push(map)
+    } catch {
+      isSure = false
+    }
+    finished.push(name)
   }
-  return copies.sort((a, b) => turnOf(b) - turnOf(a) || timeOf(b) - timeOf(a))
+  maps.sort((a, b) => turnOf(b) - turnOf(a) || timeOf(b) - timeOf(a))
+  return { maps, finished, isSure }
 }
 
 type Check = 'headers' | 'bodies'
 
-/** The last save with every tile. The list in localStorage can name another one. */
-async function wholeMap(trip: string, check: Check) {
-  for (const map of await copiesOf(trip)) {
-    if (await complete(map, check).catch(() => false)) return map
+/**
+ * Chooses the last save with every tile. The list in localStorage can name another one. A
+ * map that lacks a tile still needs space, so it is the answer when no copy is whole.
+ */
+async function look(trip: string, check: Check) {
+  const { maps, finished, ...copies } = await copiesOf(trip)
+  let { isSure } = copies
+  // Two copies mean that a save or a delete broke off. Then only a full check counts.
+  const full = finished.length > 1 ? 'bodies' : check
+  for (const map of maps) {
+    try {
+      if (await complete(map, full))
+        return { map, isWhole: true, finished, isSure }
+    } catch {
+      // One copy that the phone cannot read must not hide a good one.
+      isSure = false
+    }
   }
-  return null
+  return { map: maps.at(0), isWhole: false, finished, isSure }
 }
 
-/**
- * The map that the app offers for removal and keeps during a save. A map that lacks a tile
- * still needs space, so it counts when no other copy is whole.
- */
-async function mapToKeep(trip: string, check: Check = 'headers') {
-  const map = await wholeMap(trip, check)
-  if (map) return map
-  const noted = current(trip)
-  return noted && (await caches.has(noted.cache)) ? noted : null
+/** One failed read can hide a map, and a second try is often enough. */
+async function choose(trip: string, check: Check = 'headers') {
+  const answer = await look(trip, check)
+  return answer.isSure ? answer : look(trip, check)
 }
 
 const writeList = (map: SavedMap) =>
@@ -245,8 +259,8 @@ async function repairList(map: SavedMap, noted: SavedMap | null) {
 export async function restoreMap(trip: string, check: Check = 'headers') {
   try {
     const noted = current(trip)
-    const map = await wholeMap(trip, check)
-    if (!map) return null
+    const { map, isWhole } = await choose(trip, check)
+    if (!map || !isWhole) return null
     const now = current(trip)?.cache
     if (now === map.cache) return map
     // Another save or a delete changed the map during this check.
@@ -313,6 +327,15 @@ export function hasMapRecord(trip: string) {
   }
 }
 
+/** Looks for the tiles too, because the list in localStorage can be lost or old. */
+export async function hasSavedMap(trip: string): Promise<boolean> {
+  try {
+    return (await copiesOf(trip)).finished.length > 0
+  } catch {
+    return hasMapRecord(trip)
+  }
+}
+
 // Unlike removing a single map, deleting the trip also removes interrupted saves.
 export async function forgetTripMap(trip: string, savedOnly = false) {
   await forgetMapTiles(trip, savedOnly)
@@ -345,13 +368,11 @@ async function downloadMap(
 ): Promise<SavedMap> {
   options.signal?.throwIfAborted()
   if (!globalThis.caches) throw new Error('This browser cannot save maps.')
-  const kept = await mapToKeep(trip)
-  // Without room for this list, the save ends here, and each copy stays.
-  if (kept && kept.cache !== current(trip)?.cache) writeList(kept)
-  // A page can close before its save reaches the manifest switch.
-  const [last] = await copiesOf(trip)
+  // A page can close before its save reaches the manifest switch. Only such a download goes
+  // away here. Each finished copy stays until the new map is complete.
+  const { finished } = await copiesOf(trip)
   for (const name of await cachesOf(trip)) {
-    if (name !== kept?.cache) await caches.delete(name)
+    if (!finished.includes(name)) await caches.delete(name)
   }
   const keptByBrowser = askToKeep()
   await checkSpace(area.storageBytes)
@@ -374,6 +395,7 @@ async function downloadMap(
       },
       options,
     )
+    const older = await copiesOf(trip)
     const map: SavedMap = {
       trip,
       cache: name,
@@ -386,7 +408,7 @@ async function downloadMap(
       ...stats,
       styleVersion: STYLE_VERSION,
       savedAt: new Date().toISOString(),
-      turn: (last ? turnOf(last) : 0) + 1,
+      turn: Math.max(0, ...older.maps.map(turnOf)) + 1,
     }
     if (!(await complete(map, 'bodies', options.signal)))
       throw new Error('The saved map lacks a tile.')
@@ -396,7 +418,8 @@ async function downloadMap(
       throw new Error('The saved map changed during the download.')
     writeList(map)
     // After the switch a cleanup failure must never discard the active copy.
-    if (previous) await caches.delete(previous.cache).catch(() => false)
+    for (const copy of older.finished)
+      await caches.delete(copy).catch(() => false)
     return map
   } catch (error) {
     await caches.delete(name).catch(() => false)
@@ -410,7 +433,7 @@ export async function savedMaps(): Promise<SavedMap[]> {
   const trips = new Set(names.flatMap((name) => tripOfMapCache(name) ?? []))
   const maps: SavedMap[] = []
   for (const trip of trips) {
-    const map = await mapToKeep(trip)
+    const { map } = await choose(trip)
     if (map) maps.push(map)
   }
   return maps.sort((a, b) => b.storageBytes - a.storageBytes)
@@ -420,18 +443,15 @@ export async function savedMaps(): Promise<SavedMap[]> {
  * Removes each finished copy of this map, so that none of them can come back. False means
  * that another map took its place. A download in another window has no list yet, so it stays.
  */
-export function removeMap(map: SavedMap): Promise<boolean> {
-  const { trip, cache } = map
-  const isStill = async (check: Check) =>
-    (await mapToKeep(trip, check))?.cache === cache
+export function removeMap({ trip, cache }: SavedMap): Promise<boolean> {
   return withMapAccess(trip, async () => {
-    // The page can have read each tile, and then it can know better than the headers.
-    if (!(await isStill('headers')) && !(await isStill('bodies'))) return false
-    // A map of an older version has no list beside its tiles, only the one in localStorage.
-    const noted = current(trip)?.cache
-    for (const name of await cachesOf(trip)) {
-      if (name === cache) continue
-      if (name === noted || (await hasList(name))) await caches.delete(name)
+    const { map, finished, isSure } = await choose(trip)
+    if (map?.cache !== cache) return false
+    // The copy without an answer can be a newer map.
+    if (!isSure && finished.length > 1)
+      throw new Error('A copy of this map gives no answer.')
+    for (const name of finished) {
+      if (name !== cache) await caches.delete(name)
     }
     await caches.delete(cache)
     // A browser without locks can finish another save in the meantime.

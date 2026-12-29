@@ -580,9 +580,7 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
 
   it('keeps the last save during the next one when the clock went back', async () => {
     const { next } = await saveOverA(-1)
-    estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
-    await expect(saveMap(trip, area, { request })).rejects.toThrow()
-    expect(names()).toEqual([next.cache])
+    await failToSave()
     expect(await restoreMap(trip)).toEqual(next)
   })
 
@@ -615,9 +613,9 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     expect(await savedMaps()).toEqual([next])
     localStorage.removeItem(list)
     expect(await restoreMap(trip)).toEqual(next)
-    expect(await removeMap(next)).toBe(true)
-    // The list of the other copy can be readable again later.
-    expect(names()).toEqual([])
+    // The unreadable copy could be a newer one, so the app removes nothing.
+    await expect(removeMap(next)).rejects.toThrow('no answer')
+    expect(names()).toEqual([old.cache, next.cache])
   })
 
   it('takes the older map when the tiles of the newer one give no answer', async () => {
@@ -635,6 +633,85 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
       } as Cache
     })
     expect(await restoreMap(trip)).toEqual(old)
+  })
+
+  const failToSave = async () => {
+    estimate.mockResolvedValueOnce({ usage: 1, quota: 1 })
+    await expect(saveMap(trip, area, { request })).rejects.toThrow()
+  }
+  /** One read fails, and the next one works again. */
+  function failOnce(map: SavedMap, part: 'list' | 'tile') {
+    const responses = [...stores.get(map.cache)!.values()]
+    const response = responses.at(part === 'list' ? -1 : 0)!
+    vi.spyOn(response, 'clone').mockImplementationOnce(() => {
+      throw new Error('No answer')
+    })
+  }
+
+  it.each(['list', 'tile'] as const)(
+    'keeps the only map when one read of its %s fails during the next save',
+    async (part) => {
+      const map = await stopAfter(() => saveMap(trip, area, { request }))
+      failOnce(map, part)
+      await failToSave()
+      expect(await restoreMap(trip, 'bodies')).toEqual(map)
+    },
+  )
+
+  it('keeps the whole map when a newer one has a damaged tile', async () => {
+    const { old, next } = await saveOverA(1)
+    const entries = stores.get(next.cache)!
+    const [tile] = entries.keys()
+    entries.set(tile, new Response('x', { headers: { 'Content-Length': '3' } }))
+    // With two copies, the headers alone are not enough.
+    expect(await restoreMap(trip)).toEqual(old)
+    expect(await savedMaps()).toEqual([old])
+    await failToSave()
+    expect(await restoreMap(trip, 'bodies')).toEqual(old)
+  })
+
+  it.each(['list', 'tile'] as const)(
+    'refuses an older choice when one read of the %s of the new map fails',
+    async (part) => {
+      const { old, next } = await saveOverA(1)
+      name(old)
+      failOnce(next, part)
+      expect(await removeMap(old)).toBe(false)
+      expect(await restoreMap(trip)).toEqual(next)
+    },
+  )
+
+  it('frees the space of a damaged map without a list in localStorage', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    loseTile(map)
+    expect(await restoreMap(trip)).toBeNull()
+    expect(await savedMaps()).toEqual([map])
+    expect(await removeMap(map)).toBe(true)
+    expect(names()).toEqual([])
+  })
+
+  it('makes room from a copy with a damaged list before the next save', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    const entries = stores.get(map.cache)!
+    entries.set([...entries.keys()].at(-1)!, new Response('{'))
+    estimate.mockImplementationOnce(() =>
+      Promise.resolve({ quota: stores.has(map.cache) ? 0 : 1e9, usage: 0 }),
+    )
+    const next = await saveMap(trip, area, { request })
+    expect(names()).toEqual([next.cache])
+  })
+
+  it('removes the older copies only after the new map is there', async () => {
+    const { old, next } = await saveOverA(1)
+    const during: string[][] = []
+    const last = await saveMap(trip, area, {
+      request,
+      progress: () => during.push(names()),
+    })
+    for (const seen of during)
+      expect(seen).toEqual([old.cache, next.cache, last.cache])
+    expect(names()).toEqual([last.cache])
+    expect(await restoreMap(trip)).toEqual(last)
   })
 
   it('leaves a running download alone when a person removes the map', async () => {
