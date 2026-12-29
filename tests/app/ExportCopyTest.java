@@ -42,6 +42,7 @@ public final class ExportCopyTest {
         public long size() throws IOException {
             if (!opened) {
                 if (fault.equals("unreadable")) throw new IOException();
+                if (fault.equals("old zero")) return 0;
                 return fault.equals("old pipe") ? -1 : bytes.size();
             }
             if (!closed) throw new AssertionError("Size came before close");
@@ -52,6 +53,7 @@ public final class ExportCopyTest {
         }
 
         public InputStream read() {
+            if (!opened) return new ByteArrayInputStream(bytes.toByteArray());
             read = true;
             return new ByteArrayInputStream(bytes.toByteArray(), 0, bytes.size() - (fault.equals("short read") ? 1 : 0));
         }
@@ -64,14 +66,14 @@ public final class ExportCopyTest {
 
     public static void main(String[] args) throws IOException {
         for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
-        for (String kind : new String[]{"old", "old pipe", "unreadable"}) {
+        for (String kind : new String[]{"old", "old pipe", "old zero", "unreadable"}) {
             Folder target = new Folder(kind);
             byte[] before = {4, 8, 15, 16};
             target.bytes.write(before);
             try {
                 ExportCopy.write(() -> new ByteArrayInputStream(FILE), FILE.length, target);
                 throw new AssertionError("The old file changed: " + kind);
-            } catch (IOException expected) {
+            } catch (ExportCopy.NeedsNewName expected) {
                 if (target.opened || target.deleted || !Arrays.equals(before, target.bytes.toByteArray()))
                     throw new AssertionError("The save touched an older file: " + kind);
             }
