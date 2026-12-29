@@ -236,9 +236,9 @@ async function onApplyMerge(
   animation: import-step var(--motion-panel) var(--ease-standard);
 }
 
-/* A day that gets the focus must stop above the bar with "Import". */
+/* Back and Import can each take a line of text taller than a button. */
 .import-step :deep(button) {
-  scroll-margin-block-end: calc(2 * var(--paper-hit));
+  scroll-margin-block-end: max(2 * var(--paper-hit), 3rem);
 }
 
 @keyframes import-step {
