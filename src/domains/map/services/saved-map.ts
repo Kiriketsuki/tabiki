@@ -370,9 +370,10 @@ async function downloadMap(
   if (!globalThis.caches) throw new Error('This browser cannot save maps.')
   // A page can close before its save reaches the manifest switch. Only such a download goes
   // away here. Each finished copy stays until the new map is complete.
-  const { finished } = await copiesOf(trip)
+  let older = await copiesOf(trip)
+  if (!older.isSure) older = await copiesOf(trip)
   for (const name of await cachesOf(trip)) {
-    if (!finished.includes(name)) await caches.delete(name)
+    if (!older.finished.includes(name)) await caches.delete(name)
   }
   const keptByBrowser = askToKeep()
   await checkSpace(area.storageBytes)
@@ -395,7 +396,6 @@ async function downloadMap(
       },
       options,
     )
-    const older = await copiesOf(trip)
     const map: SavedMap = {
       trip,
       cache: name,

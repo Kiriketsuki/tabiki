@@ -701,6 +701,33 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     expect(names()).toEqual([next.cache])
   })
 
+  it.each(['first', 'second'])(
+    'keeps the new map when its own cache gives no answer in the %s save',
+    async (which) => {
+      const old =
+        which === 'second' ? await saveMap(trip, area, { request }) : undefined
+      const open = caches.open.bind(caches)
+      let failed = 0
+      vi.spyOn(caches, 'open').mockImplementation(async (name) => {
+        const cache = await open(name)
+        return {
+          ...cache,
+          match: (key: string) => {
+            const isNew = name !== old?.cache && !stores.get(name)?.has(key)
+            if (!isNew || !key.endsWith('/list')) return cache.match(key)
+            failed++
+            return Promise.reject(new Error('No answer'))
+          },
+        } as Cache
+      })
+      const map = await saveMap(trip, area, { request })
+      expect(names()).toEqual([map.cache])
+      expect(await restoreMap(trip, 'bodies')).toEqual(map)
+      // The app has no reason to ask the cache that it fills now.
+      expect(failed).toBe(0)
+    },
+  )
+
   it('removes the older copies only after the new map is there', async () => {
     const { old, next } = await saveOverA(1)
     const during: string[][] = []
