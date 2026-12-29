@@ -12,6 +12,8 @@ After the Firefox tests on `main`, GitHub starts two jobs.
    It checks a failed save and a lost page file too.
 2. **Explore Tabiki** takes a path from a seed.
    It checks page errors, dead ends, lost words, slow steps and controls without a name.
+   The walk reports a dead end if the page or dialog has no visible control that accepts input.
+   It can miss a Close button that looks ready but does nothing.
    It checks for sideways scroll at phone width and changes to the trip before Save.
    A fresh instance of Playwright must repeat the fault on the same path and screen.
    See the [browser checks and limits](../tools/explorer/README.md).
