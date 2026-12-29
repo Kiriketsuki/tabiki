@@ -35,6 +35,8 @@ export interface SavedMap {
   readonly downloadBytes: number
   readonly metadataBytes: number | null
   readonly savedAt: string
+  /** Counts the saves of this map, because the clock of a phone can go back. */
+  readonly turn?: number
 }
 
 const storageKey = (trip: string) => MAP_PREFIX + trip
@@ -109,6 +111,7 @@ function listOf(trip: string, data: string | null): SavedMap | null {
       !Number.isInteger(map.overviewZoom) ||
       map.overviewZoom < 0 ||
       map.overviewZoom > MAX_OVERVIEW_ZOOM ||
+      !(map.turn === undefined || positive(map.turn)) ||
       !Number.isFinite(Date.parse(map.savedAt))
     )
       return null
@@ -165,32 +168,50 @@ async function complete(
 /** The list beside the tiles comes last. So a download that did not end has none. */
 async function listBeside(trip: string, name: string) {
   if (tripOfMapCache(name) !== trip) return null
-  const cache = await caches.open(name)
-  const data = await (await cache.match(localKey(LIST)))?.text()
-  const map = listOf(trip, data ?? null)
-  return map?.cache === name ? map : null
+  try {
+    const cache = await caches.open(name)
+    const data = await (await cache.match(localKey(LIST)))?.text()
+    const map = listOf(trip, data ?? null)
+    return map?.cache === name ? map : null
+  } catch {
+    // One copy that the phone cannot read must not hide a good one.
+    return null
+  }
 }
 
+/** False only for a download that did not end. A list that nobody can read still counts. */
+async function hasList(name: string) {
+  try {
+    const cache = await caches.open(name)
+    return (await cache.match(localKey(LIST))) !== undefined
+  } catch {
+    return true
+  }
+}
+
+const cachesOf = async (trip: string) =>
+  (await caches.keys()).filter((name) => name.startsWith(prefix(trip)))
+
+const turnOf = (map: SavedMap) => map.turn ?? 0
 const timeOf = (map: SavedMap) => Date.parse(map.savedAt)
 
-/** All copies of this map that ended their download, the newest first. */
+/** All copies of this map that ended their download, the last save first. */
 async function copiesOf(trip: string): Promise<readonly SavedMap[]> {
   const noted = current(trip)
   const copies: SavedMap[] = []
-  for (const name of await caches.keys()) {
-    if (!name.startsWith(prefix(trip))) continue
+  for (const name of await cachesOf(trip)) {
     const map = name === noted?.cache ? noted : await listBeside(trip, name)
     if (map) copies.push(map)
   }
-  return copies.sort((a, b) => timeOf(b) - timeOf(a))
+  return copies.sort((a, b) => turnOf(b) - turnOf(a) || timeOf(b) - timeOf(a))
 }
 
 type Check = 'headers' | 'bodies'
 
-/** The newest copy with every tile. The list in localStorage can name another one. */
+/** The last save with every tile. The list in localStorage can name another one. */
 async function wholeMap(trip: string, check: Check) {
   for (const map of await copiesOf(trip)) {
-    if (await complete(map, check)) return map
+    if (await complete(map, check).catch(() => false)) return map
   }
   return null
 }
@@ -328,9 +349,9 @@ async function downloadMap(
   // Without room for this list, the save ends here, and each copy stays.
   if (kept && kept.cache !== current(trip)?.cache) writeList(kept)
   // A page can close before its save reaches the manifest switch.
-  for (const name of await caches.keys()) {
-    if (name.startsWith(prefix(trip)) && name !== kept?.cache)
-      await caches.delete(name)
+  const [last] = await copiesOf(trip)
+  for (const name of await cachesOf(trip)) {
+    if (name !== kept?.cache) await caches.delete(name)
   }
   const keptByBrowser = askToKeep()
   await checkSpace(area.storageBytes)
@@ -365,6 +386,7 @@ async function downloadMap(
       ...stats,
       styleVersion: STYLE_VERSION,
       savedAt: new Date().toISOString(),
+      turn: (last ? turnOf(last) : 0) + 1,
     }
     if (!(await complete(map, 'bodies', options.signal)))
       throw new Error('The saved map lacks a tile.')
@@ -405,8 +427,11 @@ export function removeMap(map: SavedMap): Promise<boolean> {
   return withMapAccess(trip, async () => {
     // The page can have read each tile, and then it can know better than the headers.
     if (!(await isStill('headers')) && !(await isStill('bodies'))) return false
-    for (const copy of await copiesOf(trip)) {
-      if (copy.cache !== cache) await caches.delete(copy.cache)
+    // A map of an older version has no list beside its tiles, only the one in localStorage.
+    const noted = current(trip)?.cache
+    for (const name of await cachesOf(trip)) {
+      if (name === cache) continue
+      if (name === noted || (await hasList(name))) await caches.delete(name)
     }
     await caches.delete(cache)
     // A browser without locks can finish another save in the meantime.

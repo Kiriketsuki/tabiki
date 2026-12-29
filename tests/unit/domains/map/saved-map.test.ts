@@ -551,6 +551,92 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     expect(await restoreMap(trip)).toEqual(map)
   })
 
+  /** The phone cannot delete the older copy, and its clock can go back before the save. */
+  async function saveOverA(minutes: number) {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) })
+    const old = await saveMap(trip, area, { request })
+    vi.spyOn(caches, 'delete').mockRejectedValueOnce(new Error('No delete'))
+    vi.setSystemTime(Date.UTC(2026, 11, 1, 0, minutes))
+    const next = await saveMap(trip, area, { request })
+    vi.useRealTimers()
+    expect(names()).toEqual([old.cache, next.cache])
+    return { old, next }
+  }
+
+  it.each([-1, 0, 1])(
+    'shows and removes the last save when the clock moved by %i minutes',
+    async (minutes) => {
+      const { old, next } = await saveOverA(minutes)
+      for (const named of [next, old]) {
+        name(named)
+        expect(await savedMaps()).toEqual([next])
+        expect(await restoreMap(trip)).toEqual(next)
+      }
+      expect(await removeMap(old)).toBe(false)
+      expect(await removeMap(next)).toBe(true)
+      expect(names()).toEqual([])
+    },
+  )
+
+  it('keeps the last save during the next one when the clock went back', async () => {
+    const { next } = await saveOverA(-1)
+    estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
+    await expect(saveMap(trip, area, { request })).rejects.toThrow()
+    expect(names()).toEqual([next.cache])
+    expect(await restoreMap(trip)).toEqual(next)
+  })
+
+  it('shows and removes the last save when an older version made the first', async () => {
+    const { old, next } = await saveOverA(-1)
+    // An older version wrote no list beside the tiles and no number.
+    stores.get(old.cache)!.delete([...stores.get(old.cache)!.keys()].at(-1)!)
+    localStorage.setItem(list, JSON.stringify({ ...old, turn: undefined }))
+    expect(await savedMaps()).toEqual([next])
+    // This map has no list beside its tiles, and the removal must still find it.
+    expect(await removeMap(next)).toBe(true)
+    expect(names()).toEqual([])
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  /** The disk gives no answer for the list beside the tiles of this copy. */
+  function breakList(map: SavedMap) {
+    const entries = stores.get(map.cache)!
+    const key = [...entries.keys()].at(-1)!
+    const response = new Response('{}')
+    vi.spyOn(response, 'clone').mockReturnValue(response)
+    vi.spyOn(response, 'text').mockRejectedValue(new Error('No answer'))
+    entries.set(key, response)
+  }
+
+  it('finds the good map beside a copy with an unreadable list', async () => {
+    const { old, next } = await saveOverA(1)
+    breakList(old)
+    expect(await restoreMap(trip)).toEqual(next)
+    expect(await savedMaps()).toEqual([next])
+    localStorage.removeItem(list)
+    expect(await restoreMap(trip)).toEqual(next)
+    expect(await removeMap(next)).toBe(true)
+    // The list of the other copy can be readable again later.
+    expect(names()).toEqual([])
+  })
+
+  it('takes the older map when the tiles of the newer one give no answer', async () => {
+    const { old, next } = await saveOverA(1)
+    const open = caches.open.bind(caches)
+    vi.spyOn(caches, 'open').mockImplementation(async (name) => {
+      const cache = await open(name)
+      if (name !== next.cache) return cache
+      return {
+        ...cache,
+        match: (key: string) =>
+          key.endsWith('/list')
+            ? cache.match(key)
+            : Promise.reject(new Error('No answer')),
+      } as Cache
+    })
+    expect(await restoreMap(trip)).toEqual(old)
+  })
+
   it('leaves a running download alone when a person removes the map', async () => {
     const map = await saveMap(trip, area, { request })
     const running = `tabiki-map-${trip}:${crypto.randomUUID()}`
