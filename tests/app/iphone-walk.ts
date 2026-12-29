@@ -2,7 +2,7 @@
  * Walks through Tabiki on the virtual iPhone, with a trip, a ticket and a saved map. Then
  * it opens all of it without the web: npx tsx tests/app/iphone-walk.ts <folder of App.app>
  *
- * No tool can tap inside the app, so a script in a copy of the app does it. A virtual
+ * A script in a copy of the app checks the page. XCTest taps in Files. A virtual
  * iPhone has no flight mode. So the page loses the right to use any web address, and it
  * hears that there is no signal.
  */
@@ -24,6 +24,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
 import { unpackBackup } from '../../src/domains/trip-data/adapters/backup-archive'
+import { chooseFiles } from './iphone-picker'
 import {
   APP,
   launch,
@@ -48,6 +49,14 @@ const LINE = /WALK (OPEN|LICENCES|MAP|DAY|STEP|END|FAULT) (.*)/g
 const WEB = / https:\/\/[^\s;"]+/g
 const BOOT = /<script\s+src="\/boot\.js">/
 const NO_SIGNAL = `Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false })`
+// A slow simulator can select the text of the Import link on the first tap.
+// Start at the file page once. The restart must open the normal list of trips.
+const PICKER_START = `
+if (!localStorage.getItem('picker-started')) {
+  localStorage.setItem('picker-started', '1')
+  history.replaceState(null, '', '/import')
+}
+`
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
@@ -250,25 +259,44 @@ async function walk(name: string, phase: Phase): Promise<void> {
   console.log(`OK  ${name}`)
 }
 
+function offlinePage(source: string) {
+  const offline = source
+    .replace(WEB, '')
+    .replace(BOOT, '<script src="/no-signal.js"></script>$&')
+  if (source.replace(WEB, '') === source || !offline.includes('no-signal.js'))
+    throw new Error('The page has a new content rule.')
+  return offline
+}
+
 const copy = join(OUT, 'Walk.app')
 mkdirSync(OUT, { recursive: true })
 cpSync(built, copy, { recursive: true })
 const page = join(copy, 'public', 'index.html')
 const html = readFileSync(page, 'utf8')
 if (!BOOT.test(html)) throw new Error('The page does not load boot.js.')
+
+// Only this first installation starts on Import. XCTest uses the real Files dialog.
+await startPhone()
+simctl('uninstall', PHONE, APP)
+const signalFile = join(copy, 'public', 'no-signal.js')
+writeFileSync(signalFile, NO_SIGNAL + PICKER_START)
+writeFileSync(page, offlinePage(html))
+simctl('install', PHONE, copy)
+chooseFiles()
+simctl('uninstall', PHONE, APP)
+simctl('uninstall', PHONE, 'app.tabiki.samples')
+writeFileSync(signalFile, NO_SIGNAL)
+
 const script = '<script src="/walk.js" defer></script></body>'
 writeFileSync(page, html.replace('</body>', script))
 writeFileSync(
   join(copy, 'public', 'walk.js'),
   await bundlePage('tests/app/walk/page.ts'),
 )
-writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
 writeFileSync(
   join(copy, 'public', 'walk-backup.zip'),
   await backupBeforeATrip(),
 )
-await startPhone()
-simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
 // A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
@@ -287,12 +315,7 @@ console.log('OK  The next start removes the temporary camera photo')
 
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
-const online = readFileSync(installed, 'utf8')
-const offline = online
-  .replace(WEB, '')
-  .replace(BOOT, '<script src="/no-signal.js"></script>$&')
-if (online.replace(WEB, '') === online || !offline.includes('no-signal.js'))
-  throw new Error('The page has a new content rule.')
+const offline = offlinePage(readFileSync(installed, 'utf8'))
 writeFileSync(installed, offline)
 await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)

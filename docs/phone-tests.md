@@ -12,7 +12,7 @@ When a draft changes the shell or its tests, GitHub builds and checks the packag
 | `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket       | 13 min |
 | `backup`                    | Copies the phone and restores it, also while the app saves                               | 10 min |
 | `both`                      | Puts Tabiki and Tabiki Test on one phone, looks if each keeps its trip, and freezes apps | 4 min  |
-| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart          | 7 min  |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, and ends the app after a save | 11 min |
 | `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report              | 4 min  |
 
 The Play bundle uses all Android parts and adds `pages` for a phone with 16 KB memory pages.

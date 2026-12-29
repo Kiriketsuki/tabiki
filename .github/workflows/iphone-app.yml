@@ -34,6 +34,7 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
+      - tests/app/picker/**
       - tests/app/iphone-archive.py
       - tests/app/on-iphone.sh
       - tests/app/database/**

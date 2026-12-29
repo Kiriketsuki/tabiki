@@ -1,0 +1,102 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		D14900000000000000000001 = {
+			isa = PBXProject;
+			attributes = {TargetAttributes = { D14900000000000000000005 = {TestTargetID = D14900000000000000000004;}; };};
+			buildConfigurationList = D14900000000000000000021;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = D14900000000000000000002;
+			productRefGroup = D14900000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (D14900000000000000000004, D14900000000000000000005);
+		};
+		D14900000000000000000002 = {
+			isa = PBXGroup;
+			children = (D14900000000000000000008, D14900000000000000000009, D14900000000000000000010, D14900000000000000000011, D14900000000000000000003);
+			sourceTree = "<group>";
+		};
+		D14900000000000000000003 = {
+			isa = PBXGroup;
+			children = (D14900000000000000000006, D14900000000000000000007);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D14900000000000000000004 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D14900000000000000000022;
+			buildPhases = (D14900000000000000000016, D14900000000000000000018);
+			dependencies = ();
+			name = Samples;
+			productName = Samples;
+			productReference = D14900000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		D14900000000000000000005 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D14900000000000000000023;
+			buildPhases = (D14900000000000000000017);
+			dependencies = (D14900000000000000000019);
+			name = PickerTests;
+			productName = PickerTests;
+			productReference = D14900000000000000000007;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D14900000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Samples.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D14900000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = PickerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D14900000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
+		D14900000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickerTests.swift; sourceTree = "<group>"; };
+		D14900000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tabiki.swift; sourceTree = "<group>"; };
+		D14900000000000000000011 = {isa = PBXFileReference; lastKnownFileType = folder; path = Examples; sourceTree = "<group>"; };
+		D14900000000000000000012 = {isa = PBXBuildFile; fileRef = D14900000000000000000008; };
+		D14900000000000000000013 = {isa = PBXBuildFile; fileRef = D14900000000000000000009; };
+		D14900000000000000000014 = {isa = PBXBuildFile; fileRef = D14900000000000000000010; };
+		D14900000000000000000015 = {isa = PBXBuildFile; fileRef = D14900000000000000000011; };
+		D14900000000000000000016 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D14900000000000000000012); runOnlyForDeploymentPostprocessing = 0; };
+		D14900000000000000000017 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D14900000000000000000013, D14900000000000000000014); runOnlyForDeploymentPostprocessing = 0; };
+		D14900000000000000000018 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (D14900000000000000000015); runOnlyForDeploymentPostprocessing = 0; };
+		D14900000000000000000019 = {isa = PBXTargetDependency; target = D14900000000000000000004; targetProxy = D14900000000000000000020; };
+		D14900000000000000000020 = {isa = PBXContainerItemProxy; containerPortal = D14900000000000000000001; proxyType = 1; remoteGlobalIDString = D14900000000000000000004; remoteInfo = Samples; };
+		D14900000000000000000021 = {isa = XCConfigurationList; buildConfigurations = (D14900000000000000000024); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D14900000000000000000022 = {isa = XCConfigurationList; buildConfigurations = (D14900000000000000000025); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D14900000000000000000023 = {isa = XCConfigurationList; buildConfigurations = (D14900000000000000000026); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D14900000000000000000024 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TARGETED_DEVICE_FAMILY = 1;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+		};
+		D14900000000000000000025 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.tabiki.samples;
+				INFOPLIST_FILE = Samples.plist;
+			};
+		};
+		D14900000000000000000026 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.tabiki.pickerTests;
+				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				TEST_TARGET_NAME = Samples;
+			};
+		};
+	};
+	rootObject = D14900000000000000000001;
+}

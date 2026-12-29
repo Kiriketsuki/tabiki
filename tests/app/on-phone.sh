@@ -59,6 +59,7 @@ run_part() {
   case "$part" in
     walk)
       run_test tests/app/android.ts &&
+        run_test tests/app/android-choose.ts &&
         run_test tests/app/android-start.ts "$apk" &&
         run_test tests/app/android-delete.ts &&
         run_test tests/app/android-restore.ts &&
@@ -77,7 +78,10 @@ run_part() {
         run_test tests/app/android-both.ts &&
         run_test tests/app/android-frozen.ts
       ;;
-    flight) run_test tests/app/android-flight.ts ;;
+    flight)
+      run_test tests/app/android-flight.ts &&
+        run_test tests/app/android-map-stop.ts
+      ;;
     links) run_test tests/app/android-links.ts ;;
     *)
       echo "No part has the name $part."
