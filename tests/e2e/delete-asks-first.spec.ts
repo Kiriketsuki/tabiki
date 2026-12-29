@@ -73,6 +73,56 @@ test('"Delete booking" asks first and names the files', async ({ page }) => {
   expect(await count(page, 'bookings')).toBe(0)
 })
 
+/** Let the real file row take its place only after the question opens. */
+async function askBeforeFiles(page: Page) {
+  const hold = await page.addStyleTag({
+    content: '[data-file-row] { display: none !important }',
+  })
+  const row = page.locator('[data-file-row]')
+  await expect(row).toBeAttached()
+  await page.getByRole('button', { name: 'Delete booking' }).tap()
+  const question = group(page, 'Delete this booking?')
+  await expect(question).toBeInViewport({ ratio: 1 })
+  await expect(row).toBeHidden()
+  const showFiles = async () => {
+    await hold.evaluate((style) => {
+      style.parentNode?.removeChild(style)
+    })
+    await expect(row).toBeVisible()
+  }
+  return { question, showFiles }
+}
+
+test('the whole question stays in sight when the file arrives', async ({
+  page,
+  browserName,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { question, showFiles } = await askBeforeFiles(page)
+  await showFiles()
+  try {
+    await expect(question).toBeInViewport({ ratio: 1 })
+  } finally {
+    await page.screenshot({ path: `pictures/late-file-${browserName}.png` })
+  }
+  await expect(
+    question.getByRole('button', { name: 'Keep booking' }),
+  ).toBeFocused()
+})
+
+test('a person can scroll away from the question before the file arrives', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 480 })
+  const { question, showFiles } = await askBeforeFiles(page)
+  const back = page.getByRole('link', { name: 'Back to bookings' })
+  await page.getByRole('main').evaluate((main) => main.scrollTo(0, 0))
+  await expect(back).toBeInViewport({ ratio: 1 })
+  await showFiles()
+  await expect(question).not.toBeInViewport()
+  await expect(back).toBeInViewport({ ratio: 1 })
+})
+
 // The page can scroll under the finger, so each place of the button counts.
 for (const part of [0.2, 0.5, 0.8])
   test(`two quick taps at ${part} of "Delete booking" delete nothing`, async ({
