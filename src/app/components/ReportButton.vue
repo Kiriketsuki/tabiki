@@ -57,7 +57,9 @@ async function giveFile() {
 </script>
 
 <template>
-  <PaperButton :disabled="disabled" @click="open">Make a report</PaperButton>
+  <PaperButton :disabled="disabled" aria-haspopup="dialog" @click="open"
+    >Make a report</PaperButton
+  >
   <Teleport to="body">
     <PaperWindow
       v-if="draft"
@@ -83,11 +85,13 @@ async function giveFile() {
           codes.</small
         >
       </div>
+      <!-- Let a person scroll through the file with the keys before saving it. -->
       <p v-if="!draft.text" role="status">Tabiki is making the report…</p>
       <div
         v-else
         role="region"
         aria-label="Report file"
+        tabindex="0"
         class="whitespace-pre-wrap"
       >
         {{ preview }}
