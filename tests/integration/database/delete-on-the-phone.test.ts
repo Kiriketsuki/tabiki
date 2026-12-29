@@ -42,11 +42,13 @@ describe('Delete all trips in the phone app', () => {
       const remove = vi.fn().mockResolvedValue(true)
       const removeItem = vi.fn()
       vi.stubGlobal('caches', {
-        keys: vi.fn().mockResolvedValue([
-          map,
-          'tabiki-map-portugal%2Fsample:unrelated',
-          'other',
-        ]),
+        keys: vi
+          .fn()
+          .mockResolvedValue([
+            map,
+            'tabiki-map-portugal%2Fsample:unrelated',
+            'other',
+          ]),
         delete: remove,
       })
       vi.stubGlobal('localStorage', { removeItem })
