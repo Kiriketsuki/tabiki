@@ -23,6 +23,16 @@ describe('The lines of the walk on the virtual iPhone', () => {
     expect(missingLine('cleanup', log(SAID.report))).toBe(SAID.cleanup)
   })
 
+  it('require a restore and a separate start with the same files', () => {
+    const before = log(SAID.restored)
+    const after = log(SAID.kept)
+    expect(missingLine('restore', before)).toBeUndefined()
+    expect(missingLine('restored', after)).toBeUndefined()
+    expect(missingLine('restore', after)).toBe(SAID.restored)
+    expect(missingLine('restored', before)).toBe(SAID.kept)
+    expect(missingLine('restored', after + log('FAULT'))).toBeDefined()
+  })
+
   it('fail when a later start brings the trip again', () => {
     expect(missingLine('open', SETUP)).toBe(SAID.map)
     expect(missingLine('offline', SETUP)).toBe(SAID.licences)

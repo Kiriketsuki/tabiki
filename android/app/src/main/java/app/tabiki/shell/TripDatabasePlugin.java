@@ -12,6 +12,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.util.concurrent.Callable;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -24,17 +25,23 @@ public class TripDatabasePlugin extends Plugin {
 
     private static final String FILE = "tabiki.db";
 
+    // Only the worker that holds DATABASE can touch the connection or its file.
+    private static final ScreenLock DATABASE = new ScreenLock();
+    private static SQLiteConnection connection;
     private final WorkLine line = new WorkLine();
-    private SQLiteConnection connection;
+    private ScreenLock.Screen screen;
 
-    private interface Work {
-        JSObject run() throws Exception;
+    @Override
+    public void load() {
+        screen = DATABASE.open();
+        // The previous screen may still be alive. Never lend its transaction to this one.
+        line.execute(() -> screen.ifCurrent(TripDatabasePlugin::closeConnection));
     }
 
-    private void inLine(PluginCall call, Work work) {
+    private void inLine(PluginCall call, Callable<JSObject> work) {
         line.execute(() -> {
             try {
-                call.resolve(work.run());
+                call.resolve(screen.use(work));
             } catch (Exception | LinkageError error) {
                 String message = error.getMessage();
                 call.reject(message != null ? message : error.toString());
@@ -47,7 +54,7 @@ public class TripDatabasePlugin extends Plugin {
     }
 
     /** SQLite takes back a half transaction when its connection closes. */
-    private void closeConnection() {
+    private static void closeConnection() {
         SQLiteConnection old = connection;
         connection = null;
         if (old != null) old.close();
@@ -134,9 +141,9 @@ public class TripDatabasePlugin extends Plugin {
         }
     }
 
-    /** The app closes for good, so nobody can finish the work in the line. */
+    /** A newer screen closes the old connection itself, before its first call. */
     @Override
     protected void handleOnDestroy() {
-        line.finish(this::closeConnection);
+        line.finish(() -> screen.ifCurrent(TripDatabasePlugin::closeConnection));
     }
 }

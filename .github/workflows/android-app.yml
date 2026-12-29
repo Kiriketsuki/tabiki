@@ -15,6 +15,10 @@ on:
         type: choice
         options: [all, walk, database, backup, both, flight, links]
         default: all
+      update:
+        description: With walk, check only the update from build 7
+        type: boolean
+        default: false
   # Only a run on main fills a store of downloads that each branch can read.
   push:
     branches: [main]
@@ -34,11 +38,13 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
+      - tests/app/ScreenLockTest.java
       - tests/app/WorkLineTest.java
       - tests/app/android-signal-watch.js
       - tests/app/database/**
       - tests/app/picker/**
       - tests/app/links/**
+      - tests/app/update/**
       - src/app/phone-links.ts
       - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/on-phone.sh
@@ -59,6 +65,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Check the choice of the test
+        if: inputs.update && inputs.part != 'walk'
+        run: |
+          echo '::error::Choose walk for the update check.'
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The version comes from the tags.
@@ -105,10 +117,13 @@ jobs:
           java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportCopyTest
           java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportLineTest
 
-      - name: Check a call that comes after its screen is gone
+      - name: Check calls when a screen closes or another one opens
         run: |
-          javac -d "$RUNNER_TEMP" android/app/src/main/java/app/tabiki/shell/WorkLine.java tests/app/WorkLineTest.java
+          sources=android/app/src/main/java/app/tabiki/shell
+          javac -d "$RUNNER_TEMP" "$sources/WorkLine.java" "$sources/ScreenLock.java" \
+            tests/app/WorkLineTest.java tests/app/ScreenLockTest.java
           java -cp "$RUNNER_TEMP" app.tabiki.shell.WorkLineTest
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.ScreenLockTest
 
       - name: Build the app
         working-directory: android
@@ -132,6 +147,39 @@ jobs:
           name: tabiki-test-app
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+      # Gradle signs both debug builds on this machine with the same temporary key.
+      - name: Build the older app from the source of test build 7
+        if: inputs.update
+        env:
+          APP_BUILD: 7
+          VITE_FIREBASE_PROJECT_ID: demo-tabiki
+          VITE_FIREBASE_API_KEY: made-up
+        run: |
+          set -o pipefail
+          from=5ac22bd9f71d191348590b756bda1309bb015c4d
+          folder="$RUNNER_TEMP/before"
+          mkdir "$folder"
+          git archive "$from" | tar -x -C "$folder"
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$from")
+          export APP_VERSION="${tag#v}"
+          VITE_APP_VERSION=$(git log -1 --abbrev=7 --date='format:%d %B %Y' --format='%cd, %h' "$from" -- src public index.html vite.config.ts package-lock.json)
+          export VITE_APP_VERSION
+          cd "$folder"
+          npm ci
+          npx vite build
+          npx cap sync android
+          cd android
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew assembleDebug --no-daemon
+
+      - name: Keep the older app for the update
+        if: inputs.update
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: before-update
+          path: ${{ runner.temp }}/before/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Build a second copy with the store name
         id: store
@@ -205,13 +253,20 @@ jobs:
           name: store-debug
           path: store-app
 
+      - name: Get the older app
+        if: inputs.update
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: before-update
+          path: older-app
+
       # The next step decides, because the phone itself can also end.
       - name: Run the part
         continue-on-error: true
         timeout-minutes: 45
         uses: ./.github/actions/android-phone
         with:
-          part: ${{ matrix.part }}
+          part: ${{ inputs.update && 'update' || matrix.part }}
           app: test-app/app-debug.apk
 
       - name: Look how the part ended
@@ -224,7 +279,7 @@ jobs:
         timeout-minutes: 45
         uses: ./.github/actions/android-phone
         with:
-          part: ${{ matrix.part }}
+          part: ${{ inputs.update && 'update' || matrix.part }}
           app: test-app/app-debug.apk
 
       - name: Look how the second try ended

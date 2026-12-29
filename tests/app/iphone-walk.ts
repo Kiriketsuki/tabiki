@@ -35,7 +35,7 @@ import {
   untilAppRuns,
 } from './iphone-phone'
 import { LARGEST } from './map-streets'
-import { backupBeforeATrip } from './walk/backup'
+import { backupBeforeATrip, twoTrips } from './walk/backup'
 import { missingLine, type Phase } from './walk/lines'
 
 const OUT = 'app-check'
@@ -270,6 +270,16 @@ try {
 } finally {
   if (existsSync(reports)) chmodSync(reports, 0o700)
 }
+simctl('uninstall', PHONE, APP)
+
+// Keep the two trips separate from the map walk and its other ticket.
+writeFileSync(page, offline)
+const { edited, original } = await twoTrips()
+writeFileSync(join(copy, 'public', 'walk-backup.zip'), original)
+writeFileSync(join(copy, 'public', 'walk-edited.zip'), edited)
+simctl('install', PHONE, copy)
+await walk('19-restore-choices', 'restore')
+await walk('20-after-restore', 'restored')
 simctl('uninstall', PHONE, APP)
 
 // Start empty. Keep the page offline but remove the walk script. XCTest does the taps.

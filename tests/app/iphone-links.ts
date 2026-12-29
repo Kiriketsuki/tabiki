@@ -1,6 +1,7 @@
 /** The unsigned simulator copy receives the system URL event without an Apple account. */
 import { execFileSync } from 'node:child_process'
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -12,7 +13,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { setTimeout as wait } from 'node:timers/promises'
+import {
+  checkSwitcher,
+  hasCover,
+  PictureFailure,
+  takeCover,
+} from './iphone-link-pictures'
 import { APP, PHONE, processOfApp, simctl, startPhone } from './iphone-phone'
 import { Audit } from './links/audit'
 import { installChat, onPhone } from './links/iphone-chat'
@@ -119,28 +125,15 @@ function checkDatabase() {
   console.log('One trip with seven days. The complete fragment arrived.')
 }
 
-let switcherFiles = 0
+let visits = 0
 async function recents() {
   phase = 'app switcher'
-  await onPhone('launch', PHONE, 'com.apple.Preferences')
-  await wait(2000)
-  let count = 0
-  for (const name of ['SplashBoard', 'Saved Application State']) {
-    const root = join(home, 'Library', name)
-    if (!existsSync(root)) continue
-    for (const file of readdirSync(root, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!file.isFile()) continue
-      audit.inspect(
-        'app switcher',
-        readFileSync(join(file.parentPath, file.name)),
-      )
-      count++
-    }
-  }
-  switcherFiles += count
+  const count = await checkSwitcher(
+    join(home, 'Library'),
+    () => onPhone('launch', PHONE, 'com.apple.Preferences'),
+    audit,
+  )
+  visits++
   console.log('Checked ' + count + ' app switcher files.')
 }
 
@@ -162,18 +155,39 @@ try {
     },
     async picture(name) {
       phase = name
-      await onPhone('io', PHONE, 'screenshot', 'app-check/' + name + '.png')
+      const path = 'app-check/' + name + '.png'
+      if (name === 'links-cover') {
+        let frame = 0
+        await takeCover(async () => {
+          const png = join(root, 'cover-' + ++frame + '.png')
+          const bmp = png + '.bmp'
+          await onPhone('io', PHONE, 'screenshot', png)
+          copyFileSync(png, path)
+          execFileSync(
+            'sips',
+            ['-Z', '240', '-s', 'format', 'bmp', png, '--out', bmp],
+            {
+              stdio: 'pipe',
+              timeout: 10_000,
+            },
+          )
+          return hasCover(readFileSync(bmp))
+        })
+        console.log('Pictures needed for the link cover:', frame)
+      } else await onPhone('io', PHONE, 'screenshot', path)
       writeFileSync(join(web, 'seen-' + name + '.txt'), name)
     },
     recents,
   })
+  // The walk leaves the app at Settings, the stopped link and the paste screen.
+  phase = 'checking all three app switcher visits'
+  if (visits !== 3) throw new Error()
   phase = 'one saved copy'
   checkDatabase()
   phase = 'crash report'
   await crashReport(home, audit)
-  phase = 'app switcher'
-  if (!switcherFiles) throw new Error()
-} catch {
+} catch (error) {
+  if (error instanceof PictureFailure) phase = error.step
   console.error('The iPhone link test failed at ' + phase)
   console.error(
     'The chat got an answer from iOS:',
@@ -186,7 +200,8 @@ try {
     'The page opened its database:',
     existsSync(join(support, 'database/tabiki.db')),
   )
-  throw new Error('The iPhone link test failed at ' + phase)
+  // Keep the failed exit status without a stack or the underlying system error.
+  process.exitCode = 1
 } finally {
   try {
     const saved = new TapLog()
@@ -212,12 +227,22 @@ try {
     console.log(saved.summary(chat.count()))
     console.log('Loss notice in the saved log:', saved.lost)
     console.log('ReportCrash lines:', saved.reports)
+  } catch {
+    console.error('The test could not read the saved iPhone log.')
+    process.exitCode = 1
   } finally {
     try {
       chat.remove()
-      await onPhone('uninstall', PHONE, APP)
-    } finally {
-      audit.finish()
+    } catch {
+      console.error('The test could not remove the chat.')
+      process.exitCode = 1
     }
+    try {
+      await onPhone('uninstall', PHONE, APP)
+    } catch {
+      console.error('The test could not remove Tabiki.')
+      process.exitCode = 1
+    }
+    audit.finish()
   }
 }

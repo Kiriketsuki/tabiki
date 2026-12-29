@@ -17,7 +17,10 @@ try {
   await tab.goto(pathToFileURL('out/history/index.html').href)
   for (const width of [390, 1440]) {
     await tab.setViewportSize({ width, height: 900 })
-    equal(await tab.getByRole('table').count(), 4)
+    const other = tab.getByRole('link', { name: 'Other measures' })
+    equal(await tab.getByRole('table').count(), (await other.count()) ? 4 : 3)
+    equal(await tab.getByText('offline.bytes').count(), 0)
+    ok(await tab.locator('.verdict').isVisible())
     ok(
       await tab.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

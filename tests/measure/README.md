@@ -7,6 +7,8 @@ The page needs no server or script. Only the links to GitHub need a connection.
 
 The file `runs/<run>-<attempt>.json` holds one summary.
 The page shows the last 30 runs. It keeps the latest attempt of each run.
+When the latest run has a judgment, the page gives the number of alarms and measures to watch first.
+It also counts the measures that need more runs.
 Each browser gets its own table.
 On a phone, slide a table to the side to see earlier runs.
 
@@ -23,7 +25,8 @@ On a phone, slide a table to the side to see earlier runs.
 - The retry rate counts the tests that needed a second try, once per test.
   It covers all tests in this run of **Measure Tabiki**.
 - The offline size counts bytes in the normal app cache after installation.
-  Each browser shows its own size. The table for other measures shows the largest copy.
+  Each browser shows its own size. The judge checks the largest copy as `offline.bytes`.
+  The page shows a separate table only if the runs have other measures.
 
 ## Add one measure
 

@@ -7,7 +7,7 @@ import {
 } from 'node:assert/strict'
 import { test } from 'node:test'
 import { distribution, summarize, readExtra, steps } from './numbers.ts'
-import { page } from './history.ts'
+import { page, withJudgment } from './history.ts'
 
 void test('use the median and nearest rank p95 without losing the sample count', () => {
   deepEqual(distribution([8, 3, 1, 7]), { p50: 5, p95: 8, n: 4 })
@@ -80,12 +80,56 @@ void test('one page shows the newest thirty runs in order, with all browsers and
   match(html, /<!doctype html>/i)
   doesNotMatch(html, /<(?:script|link|img|iframe)\b|url\(/i)
   match(html, /<table/)
-  equal((html.match(/<tbody>/g) ?? []).length, 4)
+  equal((html.match(/<tbody>/g) ?? []).length, 3)
+  doesNotMatch(html, /offline\.bytes|href="#Other"|to watch/)
   equal((html.match(/<td>332 bytes<\/td>/g) ?? []).length, 60)
+  equal((html.match(/<td>333 bytes<\/td>/g) ?? []).length, 30)
   throws(() => page([{ ...history[0], sha: '<script>' }]))
-  for (const name of ['Chromium', 'Firefox', 'WebKit', 'offline.bytes'])
+  for (const name of ['Chromium', 'Firefox', 'WebKit'])
     match(html, new RegExp(name))
   match(html, /runs\/1003/)
   doesNotMatch(html, /runs\/1002/)
   equal(html.indexOf('runs/1032') < html.indexOf('runs/1031'), true)
+})
+
+void test('show the current judgment first and give each extra measure a readable name', () => {
+  const data = { ...summarize([sample]), offlineBytes: 400 }
+  const run = {
+    run: 30,
+    attempt: 1,
+    sha: 'b'.repeat(40),
+    at: '2026-12-28T12:00:00Z',
+    browsers: { chromium: data, firefox: data, webkit: data },
+    extra: [
+      { name: 'offline.bytes', value: 400, unit: 'bytes', limit: null },
+      { name: 'packages.known', value: 0, unit: 'faults', limit: 0 },
+      { name: 'archive.file-size', value: 200, unit: 'bytes', limit: null },
+    ],
+  }
+  const result = {
+    run: 30,
+    at: run.at,
+    alarms: [],
+    watch: [{}, {}],
+    missing: ['save'],
+  }
+  const latest = withJudgment(run, result)
+  const html = page([latest])
+  equal((html.match(/<tbody>/g) ?? []).length, 4)
+  match(html, /Known package faults/)
+  match(html, /Archive file size/)
+  doesNotMatch(html, /offline\.bytes|packages\.known/)
+  match(html, /No alarm, 2 to watch/)
+  match(html, /1 needs more runs/)
+  equal(html.indexOf('No alarm') < html.indexOf('<nav'), true)
+  match(
+    page([withJudgment(run, { ...result, alarms: [{}], missing: [] })]),
+    /1 alarm, 2 to watch/,
+  )
+  doesNotMatch(page([latest, { ...run, run: 31 }]), /to watch/)
+  throws(() => withJudgment(run, { ...result, run: 31 }))
+  throws(() => withJudgment(run, { ...result, at: '2026-12-28T12:01:00Z' }))
+  throws(() =>
+    page([{ ...latest, judgment: { ...latest.judgment, alarms: -1 } }]),
+  )
 })
