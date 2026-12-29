@@ -36,8 +36,10 @@ export function useStuckHeading(
       const measure = () => {
         const linePx = top.offsetHeight
         const allPx = linePx + name.offsetHeight
+        // A two-line name can fit the list on its own, but not below the date.
         const scrollDate =
-          !!page?.clientHeight && linePx > page.clientHeight / 2
+          !!page?.clientHeight &&
+          (linePx > page.clientHeight / 2 || allPx > page.clientHeight)
         const isLong = scrollDate || allPx > window.innerHeight * LARGEST_SHARE
         const stuckPx = scrollDate ? 0 : isLong ? linePx : allPx
         heading.value = { linePx, scrollDate, isLong, stuckPx }
