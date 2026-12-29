@@ -30,6 +30,7 @@ function backToSettings() {
 
 onMounted(async () => {
   top.value?.scrollIntoView?.()
+  top.value?.querySelector('button')?.focus({ preventScroll: true })
   try {
     parts.value = await phoneLicences()
   } catch {

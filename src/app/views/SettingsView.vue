@@ -14,6 +14,8 @@ import {
   ref,
   shallowRef,
   onBeforeUnmount,
+  useTemplateRef,
+  watch,
 } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
@@ -50,7 +52,20 @@ import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
-defineProps<{ licences?: boolean }>()
+const props = defineProps<{ licences?: boolean }>()
+
+// The link leaves the page while the licences are open. Both ways back use it.
+const licenceLink =
+  useTemplateRef<InstanceType<typeof RouterLink>>('licenceLink')
+watch(
+  () => props.licences,
+  (open, wasOpen) => {
+    if (!wasOpen || open) return
+    const link = licenceLink.value?.$el as HTMLAnchorElement | undefined
+    link?.focus()
+  },
+  { flush: 'post' },
+)
 
 // Only the phone app needs these, so the web app does not load them.
 const LicencesView = defineAsyncComponent(() => import('./LicencesView.vue'))
@@ -384,7 +399,11 @@ const currency = computed({
       >
       <template v-if="isPhoneApp() && !working">
         <br />
-        <RouterLink class="settings__privacy" to="/settings?show=licences">
+        <RouterLink
+          ref="licenceLink"
+          class="settings__privacy"
+          to="/settings?show=licences"
+        >
           Open source licences
         </RouterLink>
       </template>
