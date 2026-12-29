@@ -477,9 +477,12 @@ async function toggleItemLink(item: PersistedItem): Promise<void> {
   padding-block-end: var(--paper-section);
 }
 
-/* A person can leave from each part of a long form, so the question stays in sight. */
-.booking-page__question {
+/* Keep the answers in sight while the person chooses. Let the question scroll
+   away when the next link or field has focus, so it cannot cover that link. */
+.booking-page__question:focus-within {
   position: sticky;
+}
+.booking-page__question {
   inset-block-start: 0;
   z-index: 1;
   background: var(--paper-bg);

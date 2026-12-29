@@ -6,6 +6,7 @@ import FieldIcon from '../FieldIcon.vue'
 const props = defineProps<{ open: boolean; title: string }>()
 const emit = defineEmits<{ close: [] }>()
 const leaf = ref<HTMLDialogElement>()
+const head = ref<HTMLElement>()
 const body = ref<HTMLElement>()
 const heading = useId()
 let opener: HTMLElement | null = null
@@ -14,7 +15,7 @@ let resize: ResizeObserver | undefined
 function revealField() {
   const active = document.activeElement
   if (active && body.value?.contains(active))
-    active.scrollIntoView({ block: 'nearest' })
+    active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 }
 
 function fit() {
@@ -51,6 +52,8 @@ watch(
     if (body.value && typeof ResizeObserver !== 'undefined') {
       resize = new ResizeObserver(revealField)
       resize.observe(body.value)
+      // A longer title can move the field without changing the size of the form.
+      if (head.value) resize.observe(head.value)
     }
     window.visualViewport?.addEventListener('resize', fit)
     window.visualViewport?.addEventListener('scroll', fit)
@@ -81,7 +84,7 @@ async function closedByForce(): Promise<void> {
     @cancel.prevent="emit('close')"
     @close="closedByForce"
   >
-    <header>
+    <header ref="head">
       <h2 :id="heading">{{ title }}</h2>
       <PaperButton
         kind="quiet"

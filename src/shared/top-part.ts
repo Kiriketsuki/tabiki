@@ -17,6 +17,16 @@ export const openParts = (): readonly Element[] =>
     (part) => getComputedStyle(part).visibility !== 'hidden',
   )
 
+/** A warning or a form above the map owns Escape and taps on its backdrop. */
+export function hasWindowAbove(root: HTMLElement | null): boolean {
+  return openParts().some(
+    (part) =>
+      (part instanceof HTMLDialogElement ||
+        part.getAttribute('aria-modal') === 'true') &&
+      !part.contains(root),
+  )
+}
+
 function closeWithEscape(): void {
   const target = document.activeElement ?? document.body
   target.dispatchEvent(

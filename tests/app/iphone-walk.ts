@@ -33,17 +33,15 @@ import {
   switchOn,
   untilAppRuns,
 } from './iphone-phone'
-import { LARGEST } from './map-streets'
 import { backupBeforeATrip, twoTrips } from './walk/backup'
-import { missingLine, type Phase } from './walk/lines'
+import { checkDayPicture } from './walk/day-picture'
+import { missingLine, type Phase, SAID } from './walk/lines'
 
 const OUT = 'app-check'
 const LIMIT = 900_000
 const END_MS = 2000
 /** The map loads its pieces first, and the names come last. */
 const MAP_MS = 20_000
-/** A paper without a map has few colours. The streets of one day have hundreds. */
-const COLOURS = 250
 /** Where the small map of a day stands, as parts of the screen. */
 const DAY_MAP = { left: 0.06, right: 0.36, top: 0.4, bottom: 0.7 }
 const LINE = /WALK (OPEN|LICENCES|MAP|DAY|STEP|END|FAULT) (.*)/g
@@ -134,13 +132,41 @@ async function checkFileInPicker() {
     throw new Error('Files needs the whole trip with the original ticket.')
 }
 
+/** Plant a camera file after launch, so the start cannot remove it for the delete. */
+function checkFolders(before: boolean) {
+  const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+  const photos = join(data, 'tmp', 'WKWebFileUpload-Q4s59Kpw')
+  const support = readdirSync(join(data, 'Library', 'Application Support'))
+  if (before) {
+    if (!support.includes('tickets'))
+      throw new Error('Missing tickets before the delete.')
+    mkdirSync(photos)
+    writeFileSync(join(photos, 'image.jpg'), 'camera')
+    writeFileSync(join(photos, 'keep.jpg'), 'another picture')
+    return
+  }
+  if (support.includes('tickets') || support.includes('tickets-waiting'))
+    throw new Error('A ticket folder stayed after the delete.')
+  if (
+    readdirSync(photos).join() !== 'keep.jpg' ||
+    readFileSync(join(photos, 'keep.jpg'), 'utf8') !== 'another picture'
+  )
+    throw new Error('Delete all trips must remove only the camera file.')
+  console.log(
+    'OK  The tickets and the temporary photo are gone. The other picture stays.',
+  )
+}
+
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string, phase: Phase): Promise<void> {
+  if (phase === 'delete-all')
+    rmSync(fileForThePage('seen-files'), { force: true })
   for (const part of ['licences', 'map', 'day'])
     rmSync(fileForThePage(`seen-${part}`), { force: true })
   writeFileSync(fileForThePage('walk-phase'), phase)
   const app = launch()
   let log = ''
+  const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   await untilAppRuns()
   const end = Date.now() + LIMIT
@@ -151,6 +177,14 @@ async function walk(name: string, phase: Phase): Promise<void> {
     const path = join(OUT, `${name}-${part}.png`)
     simctl('io', PHONE, 'screenshot', path)
     return path
+  }
+  if (phase === 'delete-all') {
+    await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
+    if (log.includes('WALK ' + SAID.question)) {
+      checkFolders(true)
+      picture('question')
+      writeFileSync(fileForThePage('seen-files'), 'files')
+    }
   }
   if (phase === 'offline') {
     await until(/WALK (LICENCES|MAP|END|FAULT)/)
@@ -166,14 +200,19 @@ async function walk(name: string, phase: Phase): Promise<void> {
     writeFileSync(fileForThePage('seen-map'), 'map')
     await until(/WALK (DAY|FAULT)/)
     await wait(MAP_MS)
-    const day = picture('day')
-    writeFileSync(fileForThePage('seen-day'), 'day')
-    const { colours, largest } = coloursOfTheDay(day)
-    console.log(
-      `${name}: the map of the day has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+    await checkDayPicture(
+      name,
+      (part) => {
+        const result = coloursOfTheDay(picture(part))
+        const { colours, largest } = result
+        console.log(
+          `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+        )
+        return result
+      },
+      keepLog,
     )
-    if (colours < COLOURS || largest > LARGEST)
-      throw new Error(`The map is empty: ${name}`)
+    writeFileSync(fileForThePage('seen-day'), 'day')
   }
   await until(/WALK (END|FAULT)/)
   if (phase === 'report' && !log.includes('WALK FAULT')) {
@@ -197,14 +236,17 @@ async function walk(name: string, phase: Phase): Promise<void> {
     existsSync(exportFolder())
   )
     throw new Error('The private copy stayed on the phone.')
+  // Let WebKit write the sample maps and sign-in before the first stop.
+  if (phase === 'two-trips') await wait(10_000)
   picture('end')
-  writeFileSync(join(OUT, `${name}.log`), log)
+  keepLog()
   app.kill()
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]
   for (const [, kind, text] of lines) console.log(`${name}: ${kind} ${text}`)
   const missing = missingLine(phase, log)
   if (missing) throw new Error(`"${name}" did not say: ${missing}`)
+  if (phase === 'delete-all') checkFolders(false)
   console.log(`OK  ${name}`)
 }
 
@@ -279,4 +321,11 @@ writeFileSync(join(copy, 'public', 'walk-edited.zip'), edited)
 simctl('install', PHONE, copy)
 await walk('19-restore-choices', 'restore')
 await walk('20-after-restore', 'restored')
+simctl('uninstall', PHONE, APP)
+
+simctl('install', PHONE, copy)
+await walk('21-both-trips', 'two-trips')
+await walk('22-delete-one-trip', 'delete-one')
+await walk('23-delete-all-trips', 'delete-all')
+await walk('24-no-trips-after-a-restart', 'empty')
 simctl('uninstall', PHONE, APP)

@@ -38,8 +38,29 @@ async function paintBars(theme: ResolvedTheme): Promise<void> {
   await pageColor.set({ color: toHex(page.getPropertyValue('--paper-bg')) })
 }
 
+/** Android scales the page itself. WebKit gives the size to the system font only. */
+function followTextSize(): void {
+  if (Capacitor.getPlatform() !== 'ios') return
+  if (!globalThis.CSS?.supports?.('font', '-apple-system-body')) return
+  const measure = document.createElement('span')
+  measure.setAttribute('aria-hidden', 'true')
+  measure.className = 'paper-system-size'
+  document.body.append(measure)
+
+  // The usual body of the iPhone and the body on paper both measure 17.
+  const fit = () => {
+    const size = measure.getBoundingClientRect().width
+    document.documentElement.style.fontSize =
+      size > 17 ? `${(size / 17) * 100}%` : ''
+  }
+  fit()
+  if (typeof ResizeObserver === 'undefined') measure.remove()
+  else new ResizeObserver(fit).observe(measure)
+}
+
 /** The clock and the signs of the phone stay readable on day and on night paper. */
 export function keepBarsReadable(): void {
+  followTextSize()
   const theme = useThemeStore()
   watch(
     () => theme.resolvedTheme,

@@ -42,6 +42,7 @@ onUnmounted(() => {
   <div class="paste-tab">
     <textarea
       :value="content"
+      aria-label="Text of a trip file (.trkip)"
       placeholder="Paste the text of a trip file (.trkip) here"
       @input="onInput"
     />

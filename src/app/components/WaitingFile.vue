@@ -36,7 +36,11 @@ const file = computed(() =>
       <PaperButton @click="reportFailedFile(false)">OK</PaperButton>
     </template>
   </PaperMessage>
-  <PaperMessage v-if="lostFiles.length" class="waiting-file" kind="alert">
+  <PaperMessage
+    v-if="lostFiles.length"
+    class="waiting-file paper-message--short-action"
+    kind="alert"
+  >
     <span class="waiting-file__words" tabindex="0">
       Tabiki closed while <bdi>{{ lostNames }}</bdi> waited for a booking. Look
       at your bookings first. If a file is not there, open it with Tabiki again.
@@ -46,7 +50,7 @@ const file = computed(() =>
     </template>
   </PaperMessage>
   <PaperMessage v-if="file" class="waiting-file">
-    <span class="waiting-file__words">
+    <span class="waiting-file__words" tabindex="0">
       <bdi>{{ file.name }}</bdi> waits for its booking. Tabiki did not save it
       yet.
     </span>

@@ -158,6 +158,8 @@ function isHighlightedDay(dayNumber: number): boolean {
 
 .day-list__all {
   margin-inline-start: auto;
+  /* Leave the line of the focus above the bar. */
+  scroll-margin-block-end: var(--paper-unit);
 }
 
 @keyframes day-list-entry-reveal {

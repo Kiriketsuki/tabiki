@@ -62,6 +62,19 @@ describe('PlanHourColumn', () => {
     expect(items[0].text()).toContain('Morning Run')
   })
 
+  it('gives the keyboard and reader the same time order as the graph', () => {
+    const day = makeDay([
+      makeItem({ id: 'noon', name: 'Lunch', time_start: '12:00' }),
+      makeItem({ id: 'early', name: 'Market', time_start: '09:00' }),
+    ])
+    const wrapper = mount(PlanHourColumn, { props: { day } })
+    expect(
+      wrapper
+        .findAll('.plan-hour-column__item-name')
+        .map((part) => part.text()),
+    ).toEqual(['Market', 'Lunch'])
+  })
+
   it('items without time_start appear in the unscheduled bucket', () => {
     const unscheduled = makeItem({ id: 'unsched-1', name: 'Free Exploration' })
 

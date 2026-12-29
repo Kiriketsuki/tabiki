@@ -371,6 +371,7 @@
 
 .today-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--paper-gap);
   width: 100%;
@@ -387,7 +388,8 @@
 }
 
 .today-row__name {
-  flex: 1;
+  /* Move the name to the next line before the time and the tag squeeze it out. */
+  flex: 1 1 min(100%, calc(var(--paper-words) / 2));
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -442,10 +444,7 @@
 }
 
 .today-sheet .today-actions {
-  position: sticky;
-  bottom: 0;
   padding-block: var(--paper-margin);
-  background: var(--paper-bg);
 }
 
 .today-sheet .paper-field {
@@ -473,11 +472,16 @@
 
 /* The frame keeps its height, so nothing below it moves when the map arrives. */
 .today-map .today-map__link {
-  display: block;
-  block-size: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y pinch-zoom;
   color: inherit;
   text-decoration: none;
   -webkit-touch-callout: none;
+}
+
+.today-map .today-map__link:focus-visible {
+  outline-offset: calc(-1 * var(--paper-unit));
 }
 
 .today-map__box {

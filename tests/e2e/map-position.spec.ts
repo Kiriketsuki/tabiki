@@ -51,13 +51,14 @@ async function importSample(page: Page): Promise<void> {
   await page.waitForURL(`**${TRIP_PATH}`)
 }
 
-async function expectPortugal(page: Page): Promise<void> {
+async function expectPortugal(page: Page): Promise<number> {
   const camera = await restingCamera(page)
   expect(camera.lng).toBeGreaterThan(PORTUGAL.west)
   expect(camera.lng).toBeLessThan(PORTUGAL.east)
   expect(camera.lat).toBeGreaterThan(PORTUGAL.south)
   expect(camera.lat).toBeLessThan(PORTUGAL.north)
   expect(camera.zoom).toBeGreaterThan(4)
+  return camera.zoom
 }
 
 /** The margin of the map is above the trip sheet, so stops above it are above both. */
@@ -143,12 +144,35 @@ for (const { name, viewport } of SCREENS) {
     })
 
     test('a resize and a new sheet height save nothing', async ({ page }) => {
+      // The first notice can arrive between the camera check and ArrowDown.
+      // Give the notice its own turn so we can check both changes of height.
+      await page.addInitScript(() => {
+        const ready = new Promise<void>((resolve) => {
+          window.addEventListener('copy-ready', () => resolve(), { once: true })
+        })
+        Object.defineProperty(navigator.serviceWorker, 'ready', {
+          value: ready,
+        })
+      })
       await importSample(page)
-      await expectPortugal(page)
+      const beforeNotice = await expectPortugal(page)
+      await page.evaluate(() => window.dispatchEvent(new Event('copy-ready')))
+      await expect(
+        page.getByText('Tabiki now works without a signal.'),
+      ).toBeVisible()
+      const afterNotice = await expectPortugal(page)
+      expect(afterNotice).toBeLessThan(beforeNotice)
+      await expectStopsInView(page)
 
-      await page
-        .getByRole('slider', { name: 'Drag to change the height' })
-        .press('ArrowDown')
+      const handle = page.getByRole('slider', {
+        name: 'Drag to change the height',
+      })
+      const level = async () =>
+        Number(await handle.getAttribute('aria-valuenow'))
+      const previous = await level()
+      await handle.press('ArrowDown')
+      await expect.poll(level).toBeLessThan(previous)
+      expect((await restingCamera(page)).zoom).toBeCloseTo(afterNotice, 4)
       await page.setViewportSize({
         width: viewport.width,
         height: viewport.height - 60,

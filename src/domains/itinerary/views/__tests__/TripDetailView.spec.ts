@@ -479,7 +479,9 @@ describe('TripDetailView', () => {
       const modal = wrapper.find('[data-testid="new-trip-modal"]')
       expect(modal.attributes('data-open')).toBe('false')
 
-      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
+      await wrapper
+        .get('.trip-detail__banner button.trip-detail__banner--tappable')
+        .trigger('click')
       await wrapper.vm.$nextTick()
 
       expect(modal.attributes('data-open')).toBe('true')
@@ -494,7 +496,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
+      await wrapper
+        .get('.trip-detail__banner button.trip-detail__banner--tappable')
+        .trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')
@@ -551,29 +555,16 @@ describe('TripDetailView', () => {
       expect(modal.attributes('data-error')).toContain('Open the form again.')
     })
 
-    it.each([
-      ['Enter', 'keydown.enter'],
-      [' ', 'keydown.space'],
-    ])(
-      'opens the edit modal when the banner receives %s key activation',
-      async (key) => {
-        mockContext.isLoaded = true
-        mockContext.trip = loadedTrip
-
-        const wrapper = mountView('japan-2026')
-        await Promise.resolve()
-
-        const modal = wrapper.find('[data-testid="new-trip-modal"]')
-        expect(modal.attributes('data-open')).toBe('false')
-
-        await wrapper
-          .get('.trip-detail__banner [role="button"]')
-          .trigger('keydown', { key })
-        await wrapper.vm.$nextTick()
-
-        expect(modal.attributes('data-open')).toBe('true')
-      },
-    )
+    it('keeps the trip heading and its edit button separate', async () => {
+      mockContext.isLoaded = true
+      mockContext.trip = loadedTrip
+      const wrapper = mountView('japan-2026')
+      await Promise.resolve()
+      const heading = wrapper.get('.trip-detail__banner h1')
+      const edit = wrapper.get('button.trip-detail__banner--tappable')
+      expect(edit.attributes('aria-label')).toBe('Edit ' + heading.text())
+      expect(edit.find('h1').exists()).toBe(false)
+    })
 
     it('surfaces a user-visible error and keeps the modal open when patchTrip rejects', async () => {
       mockContext.isLoaded = true
@@ -584,7 +575,9 @@ describe('TripDetailView', () => {
       const wrapper = mountView('japan-2026')
       await Promise.resolve()
 
-      await wrapper.get('.trip-detail__banner [role="button"]').trigger('click')
+      await wrapper
+        .get('.trip-detail__banner button.trip-detail__banner--tappable')
+        .trigger('click')
       await wrapper.vm.$nextTick()
       await wrapper
         .find('[data-testid="new-trip-modal-submit"]')

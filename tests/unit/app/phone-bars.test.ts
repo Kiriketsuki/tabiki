@@ -44,7 +44,9 @@ async function start(platform: string) {
 describe('The bars of the phone', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     vi.clearAllMocks()
+    document.documentElement.style.removeProperty('font-size')
   })
 
   it('follow the day and the night edition of the app', async () => {
@@ -64,5 +66,49 @@ describe('The bars of the phone', () => {
     await vi.waitFor(() => expect(calls.style).toHaveBeenCalled())
     await nextTick()
     expect(calls.color).not.toHaveBeenCalled()
+  })
+
+  it('reads the first size even when the phone cannot report a change', async () => {
+    vi.stubGlobal('CSS', { supports: () => true })
+    vi.stubGlobal('ResizeObserver', undefined)
+    vi.spyOn(
+      HTMLSpanElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue(new DOMRect(0, 0, 34, 0))
+    await start('ios')
+    expect(document.documentElement.style.fontSize).toBe('200%')
+    expect(document.querySelector('.paper-system-size')).toBeNull()
+    await vi.waitFor(() => expect(calls.style).toHaveBeenCalled())
+  })
+
+  it('follows a change of text size on the iPhone only', async () => {
+    let size = 34
+    let resize = () => {}
+    let ruler: Element | undefined
+    vi.stubGlobal('CSS', { supports: () => true })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback
+        }
+        observe(element: Element) {
+          ruler = element
+        }
+      },
+    )
+    vi.spyOn(
+      HTMLSpanElement.prototype,
+      'getBoundingClientRect',
+    ).mockImplementation(() => new DOMRect(0, 0, size, 0))
+    const style = document.documentElement.style
+    await start('android')
+    expect(style.fontSize).toBe('')
+    await start('ios')
+    expect(style.fontSize).toBe('200%')
+    size = 17
+    resize()
+    expect(style.fontSize).toBe('')
+    ruler?.remove()
   })
 })

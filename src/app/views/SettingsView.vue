@@ -14,6 +14,9 @@ import {
   ref,
   shallowRef,
   onBeforeUnmount,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
 } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
@@ -52,7 +55,19 @@ import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
-defineProps<{ licences?: boolean }>()
+const props = defineProps<{ licences?: boolean }>()
+
+// The link leaves the page while the licences are open. Both ways back use it.
+const licenceLink = useTemplateRef<ComponentPublicInstance>('licenceLink')
+watch(
+  () => props.licences,
+  (open, wasOpen) => {
+    if (!wasOpen || open) return
+    const link = licenceLink.value?.$el as HTMLAnchorElement | undefined
+    link?.focus()
+  },
+  { flush: 'post' },
+)
 
 // Only the phone app needs these, so the web app does not load them.
 const LicencesView = defineAsyncComponent(() => import('./LicencesView.vue'))
@@ -197,6 +212,10 @@ const colours = computed({
   get: () => theme.currentTheme as string,
   set: (choice) => theme.setTheme(choice as ThemeChoice),
 })
+const plainLetters = computed({
+  get: () => theme.plainLetters,
+  set: (on: boolean) => theme.setPlainLetters(on),
+})
 const tips = computed({
   get: () => (prefs.guidedPlanningEnabled ? 'on' : 'off'),
   set: (choice) => prefs.setGuidedPlanningEnabled(choice === 'on'),
@@ -209,7 +228,7 @@ const currency = computed({
 
 <template>
   <LicencesView v-if="licences" />
-  <PaperSheet v-else class="settings" split>
+  <PaperSheet v-else class="settings" split follow-focus>
     <RestoreDialog
       v-if="pending"
       :question="pending.question"
@@ -234,7 +253,7 @@ const currency = computed({
         }}
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
-      <div class="settings__backup">
+      <div class="settings__backup paper-signs">
         <PaperButton kind="primary" :disabled="!db || working" @click="backUp">
           <FieldIcon name="download" />
           {{ busy === 'save' ? 'Saving…' : 'Back up everything' }}
@@ -326,6 +345,10 @@ const currency = computed({
         aria-label="Colours"
         :items="themeOptions"
       />
+      <label class="paper-check">
+        <input v-model="plainLetters" type="checkbox" role="switch" />
+        Plain letters for names
+      </label>
     </section>
 
     <section class="settings__section paper-fold">
@@ -385,7 +408,12 @@ const currency = computed({
       >
       <template v-if="isPhoneApp() && !working">
         <br />
-        <RouterLink class="settings__privacy" to="/settings?show=licences">
+        <RouterLink
+          ref="licenceLink"
+          data-follow-focus
+          class="settings__privacy"
+          to="/settings?show=licences"
+        >
           Open source licences
         </RouterLink>
       </template>

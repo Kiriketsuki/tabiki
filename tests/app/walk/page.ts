@@ -7,6 +7,14 @@
 import { checkReportCleanup } from '../database/report-cleanup'
 import { checkExportCleanup } from './export'
 import { nameOf, openTrip, tap, text, until } from './controls'
+import {
+  afterDelete,
+  askToDeleteAll,
+  checkBoth,
+  confirmDelete,
+  prepareTrips,
+  removeFirstTrip,
+} from './delete'
 import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
 import { checkAfterRestart, chooseBackup, restoreEdit } from './restore'
 
@@ -126,6 +134,32 @@ async function walk(): Promise<void> {
   if (phase === 'restored') {
     await checkAfterRestart()
     return say(SAID.kept)
+  }
+  if (phase === 'two-trips') {
+    await restoreBackup()
+    await prepareTrips()
+    return say(SAID.both)
+  }
+  if (phase === 'delete-one') {
+    await checkBoth()
+    say(SAID.cold)
+    await removeFirstTrip()
+    return say(SAID.other)
+  }
+  if (phase === 'delete-all') {
+    // Settings reloads the page after the delete. This note survives that reload.
+    if (localStorage.getItem('tabiki:trips-deleted-at')) {
+      await afterDelete()
+      return say(SAID.gone)
+    }
+    await askToDeleteAll()
+    say(SAID.question)
+    await untilSeen('files')
+    return confirmDelete()
+  }
+  if (phase === 'empty') {
+    await afterDelete()
+    return say(SAID.empty)
   }
   const stage = localStorage.getItem(STAGE)
   if (stage !== (phase === 'setup' ? null : 'ready'))

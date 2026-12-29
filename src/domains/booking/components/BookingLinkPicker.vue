@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 
@@ -28,6 +28,7 @@ const orderedItems = computed(() =>
 
 /** A trip can have 40 stops, and most of them have nothing to do with this booking. */
 const isOpen = ref(false)
+const list = useTemplateRef('list')
 /** A stop that a person takes off stays in sight, so a second tap brings it back. */
 const inSight = ref<ReadonlySet<string>>(new Set(props.modelValue))
 const shownItems = computed(() =>
@@ -36,9 +37,14 @@ const shownItems = computed(() =>
     : orderedItems.value.filter(({ id }) => inSight.value.has(id)),
 )
 
-function toggleList(): void {
+async function toggleList(event: MouseEvent): Promise<void> {
   isOpen.value = !isOpen.value
   if (!isOpen.value) inSight.value = new Set(props.modelValue)
+  // The new rows come before this button. Tab would skip the whole list.
+  if (isOpen.value && event.detail === 0) {
+    await nextTick()
+    list.value?.querySelector<HTMLInputElement>('input')?.focus()
+  }
 }
 
 function toggle(itemId: string): void {
@@ -53,7 +59,7 @@ function toggle(itemId: string): void {
 </script>
 
 <template>
-  <div class="link-list">
+  <div ref="list" class="link-list">
     <div v-for="item in shownItems" :key="item.id" class="link-row">
       <div>
         <p>{{ item.name }}</p>

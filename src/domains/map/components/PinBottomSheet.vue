@@ -3,9 +3,9 @@ import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import './map-tools.css'
 import { dayWords, timeWords } from '@/shared/date-words'
-import { computed, nextTick, onScopeDispose, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useTripReadOnly } from '@/domains/trip/composables/use-trip-read-only'
-import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
+import { useMapCard } from '@/domains/map/composables/use-dismissible-overlay'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PinView } from '@/domains/map/stores/use-pin-store'
@@ -41,40 +41,11 @@ const emit = defineEmits<{
 const readOnly = useTripReadOnly()
 const titleId = useId()
 const sheetRef = ref<HTMLElement | null>(null)
-const previouslyFocused = ref<HTMLElement | null>(null)
-
-useDismissibleOverlay({
-  isOpen: computed(() => props.visible),
-  onClose: () => emit('close'),
-  rootRef: sheetRef,
-  dismissOn: ['esc'],
-})
-
-watch(
-  () => props.visible,
-  async (isVisible) => {
-    if (typeof document === 'undefined') return
-    if (isVisible) {
-      previouslyFocused.value =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null
-      await nextTick()
-      sheetRef.value?.focus()
-    } else {
-      previouslyFocused.value?.focus?.()
-      previouslyFocused.value = null
-    }
-  },
+useMapCard(
+  sheetRef,
+  computed(() => props.visible),
+  () => emit('close'),
 )
-
-onScopeDispose(() => {
-  const target = previouslyFocused.value
-  if (target && target.isConnected) {
-    target.focus()
-  }
-  previouslyFocused.value = null
-})
 
 const dayLabel = computed(() => {
   if (!props.day) return 'Without a day'
@@ -146,10 +117,8 @@ const showPromotionActions = computed(
 )
 
 function dayActionLabel(day: PersistedDay): string {
-  const name = [`Add to day ${day.day_number}`, day.title]
-  return [name.filter(Boolean).join(' · '), dayWords(day.date)]
-    .filter(Boolean)
-    .join(', ')
+  const name = [`Add to day ${day.day_number}`, dayWords(day.date)]
+  return [name.filter(Boolean).join(' '), day.title].filter(Boolean).join(', ')
 }
 </script>
 
@@ -168,7 +137,7 @@ function dayActionLabel(day: PersistedDay): string {
       <header>
         <div>
           <small>{{ sheetEyebrow }}</small>
-          <h3 :id="titleId">{{ sheetTitle }}</h3>
+          <h2 :id="titleId">{{ sheetTitle }}</h2>
           <small>{{ isPoi ? 'Result of your search' : dayLabel }}</small>
         </div>
         <PaperButton

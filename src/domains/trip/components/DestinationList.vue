@@ -156,7 +156,7 @@ defineExpose({ check })
         </div>
       </li>
     </ul>
-    <PaperButton class="destination-list__add" @click="add">
+    <PaperButton class="destination-list__add paper-signs" @click="add">
       <FieldIcon name="add" /> Add a destination
     </PaperButton>
   </section>

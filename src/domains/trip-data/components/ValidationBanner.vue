@@ -57,7 +57,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
     <component
       :is="allIssues.length > 0 ? 'button' : 'div'"
       :type="allIssues.length > 0 ? 'button' : undefined"
-      class="answer__summary"
+      class="paper-summary"
       :aria-expanded="allIssues.length > 0 ? expanded : undefined"
       @click="toggle"
     >
@@ -91,33 +91,13 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 
 <style scoped>
 .answer {
+  container-type: inline-size;
   display: grid;
   gap: var(--paper-gap);
 }
 
-.answer__summary {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  inline-size: 100%;
-  min-block-size: var(--paper-hit);
-  color: var(--paper-pen);
-  text-align: start;
-}
-
-.answer[data-state='success'] .answer__summary {
+.answer[data-state='success'] .paper-summary {
   color: var(--paper-stamp);
-}
-
-.answer__summary strong {
-  flex: 1;
-  font: var(--paper-title);
-}
-
-.answer__summary small {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--paper-unit);
 }
 
 .answer svg {

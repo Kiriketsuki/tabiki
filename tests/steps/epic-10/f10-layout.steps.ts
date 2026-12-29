@@ -111,7 +111,9 @@ When(
   'the user taps the {string} pin',
   async function (this: TrKipWorld, label: string) {
     await this.page
-      .getByRole('button', { name: new RegExp(`^${label}.* on the map$`) })
+      .getByRole('button', {
+        name: new RegExp(`^\\d+\\. ${label}.* on the map$`),
+      })
       .click()
   },
 )

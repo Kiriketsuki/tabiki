@@ -167,6 +167,9 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
 
   await page.goto('/settings')
   await expect(page.getByLabel('Choose a backup')).toBeEnabled()
+  const letters = page.getByRole('switch', { name: 'Plain letters for names' })
+  await letters.press('Space')
+  await expect(letters).toBeChecked()
   // The next start can write new times. No time or fault from this start may stay.
   await page.evaluate(() => {
     const before = 86400001
@@ -214,6 +217,7 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
   ])
 
   await expect(page.getByLabel('Choose a backup')).toBeEnabled()
+  await expect(letters).toBeChecked()
   await expect(other.getByText('Arrive in Lisbon')).toHaveCount(0, {
     timeout: 20_000,
   })

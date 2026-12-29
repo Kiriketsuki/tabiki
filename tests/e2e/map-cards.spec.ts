@@ -179,6 +179,12 @@ test('a tap on a stop opens its place card, not the route under it', async ({
   await expectAboveSheet(page, placeCard(page))
   await expect(placeCard(page)).toContainText('Lunch at Ichiran')
   await expect(routeCard(page)).toHaveCount(0)
+
+  // The first use of the keyboard after a click must show the line too.
+  await page.keyboard.press('Shift+Tab')
+  const close = placeCard(page).getByRole('button', { name: 'Close' })
+  await expect(close).toBeFocused()
+  await expect(close).toHaveCSS('outline-style', 'solid')
 })
 
 test('the sheet keeps the height that a person chooses over a card', async ({

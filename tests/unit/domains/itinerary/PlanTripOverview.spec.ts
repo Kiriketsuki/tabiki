@@ -54,13 +54,13 @@ const makeDays = () => [
 /* ── tests ── */
 
 describe('PlanTripOverview', () => {
-  it('renders one article per day', () => {
+  it('gives each day its own button', () => {
     const wrapper = mount(PlanTripOverview, {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles).toHaveLength(2)
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons).toHaveLength(2)
   })
 
   it('displays each day label and date', () => {
@@ -68,13 +68,13 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles[0].find('.plan-trip-overview__label').text()).toBe('Day 1')
-    expect(articles[0].find('.plan-trip-overview__date').text()).toBe(
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons[0].find('.plan-trip-overview__label').text()).toBe('Day 1')
+    expect(buttons[0].find('.plan-trip-overview__date').text()).toBe(
       'Wed 1 Jul',
     )
-    expect(articles[1].find('.plan-trip-overview__label').text()).toBe('Day 2')
-    expect(articles[1].find('.plan-trip-overview__date').text()).toBe(
+    expect(buttons[1].find('.plan-trip-overview__label').text()).toBe('Day 2')
+    expect(buttons[1].find('.plan-trip-overview__date').text()).toBe(
       'Thu 2 Jul',
     )
   })
@@ -94,11 +94,9 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays(), todayId: 'day-2' },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    expect(articles[0].classes()).not.toContain(
-      'plan-trip-overview__day--today',
-    )
-    expect(articles[1].classes()).toContain('plan-trip-overview__day--today')
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    expect(buttons[0].classes()).not.toContain('plan-trip-overview__day--today')
+    expect(buttons[1].classes()).toContain('plan-trip-overview__day--today')
   })
 
   it('emits selectDay with day ID when a day card is clicked', async () => {
@@ -106,29 +104,9 @@ describe('PlanTripOverview', () => {
       props: { days: makeDays() },
     })
 
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[1].trigger('click')
+    const buttons = wrapper.findAll('button.plan-trip-overview__day')
+    await buttons[1].trigger('click')
     expect(wrapper.emitted('selectDay')).toEqual([['day-2']])
-  })
-
-  it('emits selectDay when Enter is pressed on a day card (keyboard a11y)', async () => {
-    const wrapper = mount(PlanTripOverview, {
-      props: { days: makeDays() },
-    })
-
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[0].trigger('keydown.enter')
-    expect(wrapper.emitted('selectDay')).toEqual([['day-1']])
-  })
-
-  it('emits selectDay when Space is pressed on a day card (WCAG 2.1.1)', async () => {
-    const wrapper = mount(PlanTripOverview, {
-      props: { days: makeDays() },
-    })
-
-    const articles = wrapper.findAll('article.plan-trip-overview__day')
-    await articles[0].trigger('keydown.space')
-    expect(wrapper.emitted('selectDay')).toEqual([['day-1']])
   })
 
   it('renders DayInkStrip for each day (strip container exists)', () => {
@@ -138,7 +116,6 @@ describe('PlanTripOverview', () => {
 
     const strips = wrapper.findAll('.plan-trip-overview__strip')
     expect(strips).toHaveLength(2)
-    // Each strip should contain the DayInkStrip SVG
     for (const strip of strips) {
       expect(strip.find('[role="img"]').exists()).toBe(true)
     }
@@ -158,7 +135,12 @@ describe('PlanTripOverview', () => {
     ]
     const wrapper = mount(PlanTripOverview, { props: { days } })
     const [first, second] = wrapper.findAll('[role="img"]')
-    expect(first.attributes('aria-label')).toBe('Times of Day 1')
+    expect(first.attributes('aria-label')).toBe(
+      '12:00 to 15:00, 21:00 to 01:00 the next day',
+    )
+    expect(
+      wrapper.get('[data-overview-day]').attributes('aria-describedby'),
+    ).toBe(first.attributes('id'))
 
     const marks = first
       .findAll('.day-hours__stop')
@@ -175,5 +157,22 @@ describe('PlanTripOverview', () => {
       strip.findAll('.day-hours__hour').map((hour) => hour.text())
     expect(hours(first)).toEqual(['06', '09', '12', '15', '18', '21'])
     expect(hours(second)).toEqual(hours(first))
+  })
+
+  it('gives a duration and never invents an end for an open stop', () => {
+    const days = [
+      {
+        ...makeDays()[0],
+        items: [
+          makeItem({ id: 'train', time_start: '08:30', duration: 50 }),
+          makeItem({ id: 'walk', time_start: '10:00' }),
+        ],
+      },
+      { ...makeDays()[1], items: [] },
+    ]
+    const wrapper = mount(PlanTripOverview, { props: { days } })
+    const [first, second] = wrapper.findAll('[role="img"]')
+    expect(first.attributes('aria-label')).toBe('08:30 for 50 min, 10:00')
+    expect(second.attributes('aria-label')).toBe('No start times')
   })
 })

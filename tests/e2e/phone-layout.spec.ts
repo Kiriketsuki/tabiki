@@ -287,11 +287,16 @@ for (const viewport of PHONES) {
       seededPage,
     }) => {
       await seededPage.goto('/trips/japan-2026')
+      const mapMargin = seededPage.locator('.map-margin')
+      const tripSheet = seededPage.getByRole('region', {
+        name: 'Plan and bookings',
+      })
+      // Give the trip its usual time to open before measuring the layout.
+      await expect(mapMargin).toBeVisible()
+      await expect(tripSheet).toBeVisible()
       await expect(async () => {
-        const margin = await seededPage.locator('.map-margin').boundingBox()
-        const sheet = await seededPage
-          .getByRole('region', { name: 'Plan and bookings' })
-          .boundingBox()
+        const margin = await mapMargin.boundingBox()
+        const sheet = await tripSheet.boundingBox()
         if (!margin || !sheet) throw new Error('A part has no dimensions')
         expect(margin.y + margin.height).toBeLessThanOrEqual(sheet.y + 1)
       }).toPass({ timeout: 5000 })
@@ -409,7 +414,9 @@ for (const viewport of PHONES) {
           new Event('beforeinstallprompt', { cancelable: true }),
         ),
       )
-      const offline = emptyPage.getByRole('status')
+      const offline = emptyPage
+        .locator('[aria-live="polite"]')
+        .filter({ hasText: 'No signal. Tabiki saves everything' })
       const install = emptyPage.locator('.install-prompt')
       await expect(offline).toBeVisible()
       await expect(install).toBeVisible()

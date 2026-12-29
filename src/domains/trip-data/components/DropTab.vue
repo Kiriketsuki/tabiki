@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { PaperButton } from '@/shared/ui/paper'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { ref } from 'vue'
-import { readDrop } from '../adapters/read-drop'
+import { readDrop, readFolder } from '../adapters/read-drop'
 import { tripReadError } from '../adapters/read-trip-files'
 import ImportErrors from './ImportErrors.vue'
 import type { ImportFileError } from '../types/import-types'
@@ -10,6 +11,7 @@ const emit = defineEmits<{
   data: [result: Map<string, string> | null]
 }>()
 
+const picker = ref<HTMLInputElement>()
 const isDragOver = ref(false)
 const droppedFileCount = ref<number | null>(null)
 const warningMessage = ref<string | null>(null)
@@ -25,9 +27,22 @@ function onDragLeave() {
   isDragOver.value = false
 }
 
-async function onDrop(event: DragEvent) {
+function onDrop(event: DragEvent) {
   event.preventDefault()
   isDragOver.value = false
+  const items = event.dataTransfer?.items
+  if (items) void showFiles(readDrop(items))
+}
+
+function chooseFolder(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  if (!files.length) return
+  input.value = ''
+  void showFiles(readFolder(files))
+}
+
+async function showFiles(result: Promise<Map<string, string>>) {
   warningMessage.value = null
   const current = ++selection
   // A previous selection cannot go on to the preview during this read.
@@ -35,10 +50,8 @@ async function onDrop(event: DragEvent) {
   droppedFileCount.value = null
   readError.value = null
 
-  const items = event.dataTransfer?.items
-  if (!items) return
   try {
-    const files = await readDrop(items)
+    const files = await result
     if (selection !== current) return
     if (!files.size) {
       warningMessage.value = 'This folder holds no trip file (.trkip).'
@@ -63,23 +76,36 @@ async function onDrop(event: DragEvent) {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <FieldIcon name="folder" />
+    <input
+      ref="picker"
+      type="file"
+      webkitdirectory
+      multiple
+      hidden
+      @change="chooseFolder"
+    />
+    <PaperButton @click="picker?.click()">
+      <FieldIcon name="folder" />
+      Choose a folder
+    </PaperButton>
     <p>Drop a folder here</p>
     <small>Tabiki takes the trip files (.trkip) from it</small>
 
-    <p v-if="droppedFileCount !== null" class="drop-tab__found">
-      <FieldIcon name="check" />
-      {{ droppedFileCount }}
-      {{ droppedFileCount === 1 ? 'file' : 'files' }} found
-    </p>
-    <p v-if="warningMessage" class="drop-tab__warning">
-      {{ warningMessage }}
-    </p>
+    <div role="status" aria-atomic="true">
+      <p v-if="droppedFileCount !== null" class="drop-tab__found">
+        <FieldIcon name="check" />
+        {{ droppedFileCount }}
+        {{ droppedFileCount === 1 ? 'file' : 'files' }} found
+      </p>
+      <p v-if="warningMessage" class="drop-tab__warning">
+        {{ warningMessage }}
+      </p>
+    </div>
 
     <ImportErrors
       v-if="readError"
       :errors="[readError]"
-      advice="Correct the folder. Then drop the folder again."
+      advice="Correct the folder. Then choose or drop the folder again."
     />
   </div>
 </template>

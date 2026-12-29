@@ -42,7 +42,7 @@ onBeforeUnmount(() => space.value?.replaceChildren())
    line of their own. */
 .map-credits {
   display: grid;
-  flex: 1 1 calc(3.75 * var(--paper-hit));
+  flex: 1 1 var(--paper-credit);
   align-items: center;
   /* The margin keeps its height also while a map has no credits. */
   min-height: var(--paper-hit);

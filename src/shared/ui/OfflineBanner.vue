@@ -8,6 +8,7 @@ const showBackOnline = ref(false)
 let backOnlineTimer: ReturnType<typeof setTimeout> | null = null
 
 function onOnline() {
+  if (!isOffline.value) return
   isOffline.value = false
   showBackOnline.value = true
   backOnlineTimer = setTimeout(() => {
@@ -37,17 +38,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PaperMessage
-    v-if="isOffline || showBackOnline"
-    class="offline-banner"
-    aria-live="polite"
-  >
-    <template v-if="isOffline">
-      <FieldIcon name="offline" /> No signal. Tabiki saves everything on this
-      device.
-    </template>
-    <template v-else> <FieldIcon name="check" /> The signal is back. </template>
-  </PaperMessage>
+  <div aria-live="polite" aria-atomic="true">
+    <PaperMessage
+      v-if="isOffline || showBackOnline"
+      class="offline-banner"
+      kind="empty"
+    >
+      <template v-if="isOffline">
+        <FieldIcon name="offline" /> No signal. Tabiki saves everything on this
+        device.
+      </template>
+      <template v-else>
+        <FieldIcon name="check" /> The signal is back.
+      </template>
+    </PaperMessage>
+  </div>
 </template>
 
 <style scoped>

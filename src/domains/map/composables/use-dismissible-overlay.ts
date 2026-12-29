@@ -1,4 +1,12 @@
-import { watch, toValue, onScopeDispose, type Ref, type ComputedRef } from 'vue'
+import {
+  watch,
+  toValue,
+  onScopeDispose,
+  nextTick,
+  type Ref,
+  type ComputedRef,
+} from 'vue'
+import { hasWindowAbove } from '@/shared/top-part'
 
 export interface UseDismissibleOverlayOptions {
   readonly isOpen: Ref<boolean> | ComputedRef<boolean>
@@ -9,6 +17,70 @@ export interface UseDismissibleOverlayOptions {
 
 export interface UseDismissibleOverlayReturn {
   readonly close: () => void
+}
+
+/** A map card has no backdrop. A person can still tap another pin. */
+export function useMapCard(
+  rootRef: Ref<HTMLElement | null>,
+  isOpen: ComputedRef<boolean>,
+  onClose: () => void,
+): void {
+  useDismissibleOverlay({ rootRef, isOpen, onClose, dismissOn: ['esc'] })
+  watch(
+    isOpen,
+    async (open, _previous, onCloseCard) => {
+      if (!open || typeof document === 'undefined') return
+      const opener = document.activeElement
+      onCloseCard(() => {
+        rootRef.value?.removeEventListener('keydown', stayInCard)
+        // A tap on another tab can also close a card.
+        const active = document.activeElement
+        if (
+          active &&
+          active !== document.body &&
+          !rootRef.value?.contains(active)
+        )
+          return
+        if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+      })
+      await nextTick()
+      if (!isOpen.value) return
+      rootRef.value?.addEventListener('keydown', stayInCard)
+      rootRef.value?.focus({ preventScroll: true })
+    },
+    { immediate: true },
+  )
+}
+
+/** Tab reaches the search fields as well as the buttons of a map card. */
+export function stayInCard(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey)
+    return
+  const card = event.currentTarget as HTMLElement
+  const buttons = [
+    ...card.querySelectorAll<HTMLElement>(
+      'button:enabled, a[href], input:enabled, select:enabled, textarea:enabled, summary, [tabindex="0"]',
+    ),
+  ].filter((button) => button.tabIndex >= 0 && button.getClientRects().length)
+  const first = buttons[0]
+  const last = buttons.at(-1)
+  const active = document.activeElement
+  if (!first || active === card || active === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const next = (event.shiftKey ? last : first) ?? card
+    next.focus()
+    // WebKit can still use the last click for the first Tab in the card.
+    if (next.matches(':focus:not(:focus-visible, [data-tab-focus])')) {
+      next.setAttribute('data-tab-focus', '')
+      next.addEventListener(
+        'blur',
+        () => next.removeAttribute('data-tab-focus'),
+        {
+          once: true,
+        },
+      )
+    }
+  }
 }
 
 const DEFAULT_DISMISS_ON: readonly ('esc' | 'clickOutside')[] = [
@@ -48,9 +120,10 @@ export function useDismissibleOverlay(
 
     if (dismissOn.includes('esc')) {
       const onKeydown = (e: KeyboardEvent): void => {
-        if (e.key !== 'Escape') return
+        if (e.key !== 'Escape' || e.defaultPrevented) return
         // Only the topmost overlay responds to Escape.
         if (openOverlayRoots[openOverlayRoots.length - 1] !== rootRef) return
+        if (hasWindowAbove(rootRef.value)) return
         onClose()
       }
       document.addEventListener('keydown', onKeydown)
@@ -65,6 +138,7 @@ export function useDismissibleOverlay(
         // Ignore clicks that land inside any other open overlay — those
         // belong to that overlay's own scope, not "outside" ours.
         if (clickIsInsideAnyOpenOverlay(e.target)) return
+        if (hasWindowAbove(root)) return
         onClose()
       }
       document.addEventListener('pointerdown', onPointerdown)

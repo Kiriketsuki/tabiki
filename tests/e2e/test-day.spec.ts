@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   importSample,
   openStoredDatabase,
@@ -91,33 +91,43 @@ test('the band covers neither the trip name nor the notice of no signal', async 
 }) => {
   await openSettings(page)
   await startTest(page, '2027-05-14', '13:05')
-  const top = async (text: string) => {
-    const target = page.getByText(text).first()
+  const top = async (target: Locator, tapTarget = target) => {
     await expect(target).toBeInViewport({ ratio: 1 })
-    // Nothing lies on it, because a finger in its middle hits it.
     await expect
-      .poll(() =>
-        target.evaluate((element) => {
-          const { x, y, width, height } = element.getBoundingClientRect()
+      .poll(async () => {
+        const box = await target.boundingBox()
+        if (!box) return false
+        return tapTarget.evaluate((element, { x, y, width, height }) => {
           const hit = document.elementFromPoint(x + width / 2, y + height / 2)
-          return element === hit || element.contains(hit)
-        }),
-      )
+          return element.contains(hit)
+        }, box)
+      })
       .toBe(true)
-    return (await target.boundingBox())?.y ?? 0
+    return (await target.boundingBox())!.y
   }
   const bandEnd = async () => {
-    const box = await band(page).boundingBox()
-    return (box?.y ?? 0) + (box?.height ?? 0)
+    const box = (await band(page).boundingBox())!
+    return box.y + box.height
   }
 
   await page.getByRole('link', { name: 'Plan' }).tap()
-  expect(await top('Portugal Sample')).toBeGreaterThanOrEqual(await bandEnd())
+  // The name is a heading. A separate button takes the tap on its text.
+  const name = page.getByText('Portugal Sample', { exact: true })
+  const edit = page.getByRole('button', {
+    name: 'Edit Portugal Sample',
+    exact: true,
+  })
+  expect(await top(name, edit)).toBeGreaterThanOrEqual(await bandEnd())
+  expect(await top(edit)).toBeGreaterThanOrEqual(await bandEnd())
   await todayTab(page).tap()
   await context.setOffline(true)
-  const notice = await top('No signal. Tabiki saves everything')
+  const notice = await top(
+    page.getByText('No signal. Tabiki saves everything').first(),
+  )
   expect(notice).toBeGreaterThanOrEqual(await bandEnd())
-  expect(await top('Day 5 of 7')).toBeGreaterThan(notice)
+  expect(await top(page.getByText('Day 5 of 7').first())).toBeGreaterThan(
+    notice,
+  )
 })
 
 test('the band is on every screen, also after a restart', async ({ page }) => {

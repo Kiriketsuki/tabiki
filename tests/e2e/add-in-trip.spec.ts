@@ -96,7 +96,7 @@ test('the menu stays as it was for a friend and outside a trip', async ({
     await page.goto(path)
     if (path.includes(SHARED_ID))
       await expect(page.getByRole('tab', { name: 'plan' })).toBeVisible()
-    await button(page, 'New trip or import').tap()
+    await button(page, 'Add. New trip or import').tap()
     await expect(choices(page)).toHaveText(['New trip', 'Import'])
   }
 })

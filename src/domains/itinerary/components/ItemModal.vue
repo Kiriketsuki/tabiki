@@ -344,7 +344,7 @@ watch(showDeleteConfirm, (asked) => {
                 {{ crudError }}
               </PaperMessage>
 
-              <footer v-if="!readOnly">
+              <footer v-if="!readOnly" class="paper-signs">
                 <template v-if="!showDeleteConfirm">
                   <PaperButton
                     kind="quiet"

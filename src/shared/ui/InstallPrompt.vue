@@ -46,17 +46,19 @@ function dismiss() {
     <span>
       Put Tabiki on your home screen. Then it also opens without a signal.
     </span>
-    <PaperButton @click="install">Install</PaperButton>
-    <PaperButton kind="quiet" aria-label="Not now" @click="dismiss">
-      <FieldIcon name="close" />
-    </PaperButton>
+    <div class="paper-notice-actions">
+      <PaperButton @click="install">Install</PaperButton>
+      <PaperButton kind="quiet" aria-label="Not now" @click="dismiss">
+        <FieldIcon name="close" />
+      </PaperButton>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .install-prompt {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   gap: var(--paper-gap);
   align-items: center;
   padding: var(--paper-gap) var(--paper-margin);
@@ -64,7 +66,11 @@ function dismiss() {
 }
 
 .install-prompt > span {
-  flex: 1;
+  flex: 1 1 var(--paper-words);
   min-inline-size: 0;
+}
+
+.install-prompt .paper-notice-actions {
+  justify-content: end;
 }
 </style>
