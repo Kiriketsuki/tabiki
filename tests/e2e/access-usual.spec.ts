@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { booking, fillPhone, flight, phone, restore, trip } from '@test/helpers/filled-trip'
+import { twoCodes } from '@test/helpers/import-values'
 import { previewSample, stubNetwork, importSample } from '@test/helpers/real-database'
 import { PLACE_SERVER } from '@test/helpers/place-server'
 import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
@@ -73,6 +74,9 @@ async function photograph(page: Page, label: string, root:string, width:number) 
         return [x,y,width,height,el.scrollLeft,el.scrollTop].map(n=>Math.round(n*10)/10)
       }
       const order=[...document.querySelectorAll('header,footer,section,nav,button,input,textarea,dialog,a,p,ul,li,main,article,fieldset,form,label,h1,h2,h3,small,b,strong,summary,canvas,[role=dialog],.paper-body,.paper-window,.paper-bar,.paper-actions')]
+      for(const el of document.querySelectorAll('div, [role=tabpanel], html, body')){
+        if((el.scrollTop || el.scrollLeft) && !order.includes(el)) order.unshift(el)
+      }
       const visible=order.filter(el=>{
         const b=el.getBoundingClientRect()
         return b.width>0&&b.height>0&&b.bottom>=0&&b.top<innerHeight&&getComputedStyle(el).visibility!=='hidden'
@@ -310,9 +314,13 @@ const groups:Record<string,Group>={
     await choose(p,'Whole trip')
     await check('whole',p.locator('.plan-trip-overview'))
     await choose(p,'By day')
+    await mapReady(p)
     await button(p,'Open all days').focus()
     await settle(p)
     await choose(p,'Open all days')
+    // The first two days can be visible while the map still follows one stop.
+    await button(p,'Close all days').waitFor()
+    await mapReady(p)
     await check('all',p.locator('.open-day__stops button').last())
   },
   'remove':async (p,check)=>{
@@ -622,6 +630,42 @@ for(const name of ['ticket-wait','ticket-choose','ticket-problem','ticket-none',
    await check(name,page.locator('body'))
  }
 }
+for(const name of ['licences','licence','licence-none','licence-failed']){
+ groups['new-proof-'+name]=async(page,check)=>{
+    const open=await appSettings(page,name==='licence-failed')
+    await open.press('Enter')
+    const heading=page.getByRole('heading',{name:'Open source licences'})
+    await expect(heading).toBeVisible()
+    const back=button(page,'Back to Settings')
+
+    if(name==='licence-failed'){
+      await expect(page.getByRole('alert').filter({hasText:'Tabiki could not read the licences.'})).toBeVisible()
+    }else{
+      const field=page.getByRole('searchbox',{name:'Find a part or licence'})
+      await expect(field).toBeVisible()
+      await expect(page.locator('summary')).toHaveCount(2)
+      if(name==='licence-none') {
+        await field.fill('something else')
+        await expect(page.getByRole('status').filter({hasText:'No part matches your search.'})).toBeVisible()
+      }
+      if(name==='licence') {
+        await field.fill('versionedparcelable')
+        await expect(page.locator('summary')).toHaveCount(1)
+        await page.locator('summary').press('Enter')
+        await expect(page.locator('.licences__terms')).toContainText('Full text for native')
+      }
+    }
+
+   await check(name,heading)
+ }
+}
+groups['new-proof-skipped-value']=async(page,check)=>{
+  await stubNetwork(page)
+  await previewSample(page,twoCodes)
+  await expect(button(page,'Import')).toBeEnabled()
+  await choose(page,'1 thing to check')
+  await check('skipped-value',page.getByRole('listitem').filter({hasText:'line 28'}))
+}
 for(const [batch,port] of [['before',4174],['after',4173]] as const){
  for (const width of [390,565] as const) {
   const root=out+'/'+batch
@@ -629,7 +673,6 @@ for(const [batch,port] of [['before',4174],['after',4173]] as const){
   test.describe(batch+' at '+width,()=>{
    test.use({baseURL:'http://127.0.0.1:'+port,viewport:{width,height:width===390?844:800},colorScheme:'light'})
    for(const [name,visit] of Object.entries(groups)){
-    if(!['folder','test','ticket','views','stop','settings'].includes(name)&&!name.startsWith('new-proof-'))continue
     test.describe(name,()=>{
      test.use({hasTouch:name!=='folder'})
      test('read each screen',async({page})=>{
@@ -729,7 +772,7 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
   test.use({baseURL:'http://127.0.0.1:'+port})
   const dir='pictures/headings/'+stage
   mkdirSync(dir,{recursive:true})
-  for(const name of ["settings","import","open-file","ticket-choose","ticket-wait","ticket-missing"]){
+  for(const name of ["settings","import","open-file","ticket-choose","licences","ticket-wait","ticket-missing"]){
    test('Words in '+name,async({page})=>{
     if(name==='settings'||name==='import'||name==='open-file'){
       await fillPhone(page)
@@ -772,6 +815,71 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
           expect.soft(words.letters,slug).toBeGreaterThanOrEqual(size===100?32:64)
         }
       }
+    }
+   })
+  }
+ })
+}
+
+// The same keyboard path in both builds, including while the list fills in.
+for(const [stage,port] of [['before',4174],['after',4173]] as const){
+ test.describe('All days from the keys '+stage,()=>{
+  test.use({baseURL:'http://127.0.0.1:'+port})
+  const dir='pictures/headings/'+stage
+  mkdirSync(dir,{recursive:true})
+  for(const width of [320,390,565]){
+   test('The end of the list at '+width,async({page})=>{
+    await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+    await fillPhone(page)
+    await clock(page,'2027-05-13','13:30')
+    const facts:Record<string,unknown>={}
+    for(const size of [100,200,312]){
+      await page.goto(trip)
+      await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
+      await button(page,'Open all days').waitFor()
+      await settle(page)
+      await page.waitForTimeout(500)
+      const start=button(page,'Open all days')
+      const end=button(page,'Close all days')
+      const record=async(name:string,which:Locator)=>{
+        const key=[name,size,width].join('-')
+        await settle(page)
+        for(const colorScheme of ['light','dark'] as const){
+          await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+          await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+          await settle(page)
+          const result=await which.evaluate(e=>{
+            const box=e.getBoundingClientRect(),panel=e.closest('[role=tabpanel]')!
+            const x=box.left+box.width/2
+            const point=(y:number)=>e.contains(document.elementFromPoint(x,y))
+            return {active:document.activeElement===e,line:e.matches(':focus-visible'),y:box.y,bottom:box.bottom,
+              head:point(box.top+2),middle:point(box.top+box.height/2),foot:point(box.bottom-2),
+              scroll:panel.scrollTop,height:panel.clientHeight}
+          })
+          const id=key+'-'+colorScheme
+          facts[id]=result
+          writeFileSync(dir+'/keys-'+width+'.log',JSON.stringify(facts,null,2))
+          await page.screenshot({path:dir+'/'+id+'.png',animations:'disabled'})
+          if(stage==='after'){
+            expect.soft(result.active,id+' focus').toBe(true)
+            expect.soft(result.line,id+' line').toBe(true)
+            expect.soft(result.middle,id+' reach').toBe(true)
+          }
+        }
+      }
+      await page.getByTestId('add-day').focus()
+      await page.keyboard.press('Tab')
+      await expect(start).toBeFocused()
+      await settle(page)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.open-day')).toHaveCount(7)
+      await settle(page)
+      await page.waitForTimeout(500)
+      await record('all-days-open',end)
+      await page.keyboard.press('Space')
+      await expect(page.locator('.open-day')).toHaveCount(0)
+      await settle(page)
+      await record('all-days-closed',start)
     }
    })
   }
