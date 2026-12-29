@@ -1,10 +1,10 @@
-import { deepStrictEqual, equal, ok } from 'node:assert/strict'
+import { deepStrictEqual, equal, ok, rejects } from 'node:assert/strict'
 import { test } from 'node:test'
 import { drillSteps, faults } from '../../tools/explorer/walk.ts'
 import { notify } from './notify.ts'
 import { ticket, type Issue } from './issues.ts'
 
-void test('the complete drill creates one issue, links it and closes it across two runs', async () => {
+function sampleDrill(parentError?: Error) {
   const replay = {
     engine: 'playwright',
     stage: 'complete',
@@ -67,6 +67,7 @@ void test('the complete drill creates one issue, links it and closes it across t
     }
     if (path === 'issues/559/sub_issues') {
       deepStrictEqual(data, { sub_issue_id: 1007 })
+      if (parentError) return Promise.reject(parentError)
       return result({})
     }
     equal(path, 'issues/7')
@@ -74,6 +75,11 @@ void test('the complete drill creates one issue, links it and closes it across t
     list[0].state = 'closed'
     return result(list[0])
   }
+  return { summary, github, actions, list }
+}
+
+void test('the complete drill creates one issue, links it and closes it across two runs', async () => {
+  const { summary, github, actions, list } = sampleDrill()
   await notify('Explore Tabiki', 28, summary, github, '2026-12-27T00:00:00Z')
   await notify('Explore Tabiki', 29, summary, github, '2026-12-28T00:00:00Z')
   deepStrictEqual(actions, [
@@ -82,6 +88,25 @@ void test('the complete drill creates one issue, links it and closes it across t
     'POST issues/559/sub_issues',
     'PATCH issues/7',
   ])
+  equal(list.length, 1)
+  equal(list[0].state, 'closed')
+})
+
+void test('a failed link names the issue and the parent to check before a retry', async () => {
+  const cause = new Error('GitHub request failed with status 503')
+  const { summary, github, actions, list } = sampleDrill(cause)
+  const report = () =>
+    notify('Explore Tabiki', 28, summary, github, '2026-12-27T00:00:00Z')
+  await rejects(report, {
+    message:
+      'Could not link issue #7 to #559. Before you retry, check that #559 is the parent of #7.',
+    cause,
+  })
+  equal(list[0].state, 'open')
+  // The Owner checks the link by hand. A retry must not create another issue.
+  const before = actions.length
+  await report()
+  deepStrictEqual(actions.slice(before), ['PATCH issues/7'])
   equal(list.length, 1)
   equal(list[0].state, 'closed')
 })

@@ -94,7 +94,14 @@ export async function notify(
       ok(own(made))
       issues.push(made)
       console.log('Opened issue', made.number)
-      await api('issues/559/sub_issues', 'POST', { sub_issue_id: made.id })
+      try {
+        await api('issues/559/sub_issues', 'POST', { sub_issue_id: made.id })
+      } catch (cause) {
+        throw new Error(
+          `Could not link issue #${made.number} to #559. Before you retry, check that #559 is the parent of #${made.number}.`,
+          { cause },
+        )
+      }
     } else {
       const issue = issues.find((i) => i.number === number)
       ok(issue && own(issue) && issue.body?.includes(ticket(finding).marker))

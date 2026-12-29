@@ -52,6 +52,11 @@ The proof includes the seed, the trace and the picture. Download the proof withi
 For a walk, read the steps in the issue or in `walk.md`. The steps use fixed action names.
 Seed zero in a report about a number means the fixed route in **Measure Tabiki**.
 
+If GitHub opens an issue but the link to #559 fails, the run gives the issue number.
+Before you retry, open that issue and check its parent.
+If it has no parent, ask the Owner to link it to #559.
+A retry uses the same issue and skips the link.
+
 ## Reports by hand
 
 A phone sends nothing on its own. The loop uses only test runs.
