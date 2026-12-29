@@ -1,4 +1,3 @@
-import { readSharing } from '@test/helpers/access-groups'
 import { once } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -162,7 +161,6 @@ async function expectNoEdit(page: Page): Promise<void> {
 test('the group opens the link, reads the trip and cannot change it', async ({
   browser,
 }) => {
-  test.setTimeout(420_000)
   const firestore = new Firestore()
   const planner = await browser.newPage()
   await firestore.connect(planner)
@@ -180,7 +178,6 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     // The dialog for a full phone is in the page, but nobody sees it.
     const controls = viewer.locator('button, a, input, nav')
     await expect(controls.filter({ visible: true })).toHaveCount(1)
-    await readSharing(viewer, 'friend-invite')
     await viewer.waitForTimeout(500)
     expect(firestore.asked).toEqual([])
     await open.tap()
@@ -189,7 +186,6 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   await test.step('the address loses the secret', async () => {
     await expect(viewer.getByText('Shared with you')).toBeVisible()
     await expect(viewer.getByText('open it in')).toHaveCount(0)
-    await readSharing(viewer, 'friend-plan')
     expect(viewer.url()).toMatch(/\/trips\/shared-[0-9a-f]{32}$/)
     const secret = link.split('#')[1]
     expect(firestore.asked.join()).not.toContain(secret)
@@ -203,7 +199,6 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await expectNoEdit(viewer)
     await viewer.getByText('Arrive in Lisbon on EX101').first().tap()
     await expect(viewer.getByText('Place:')).toBeVisible()
-    await readSharing(viewer, 'friend-stop')
     await expectNoEdit(viewer)
     await viewer.getByRole('button', { name: 'Close', exact: true }).tap()
   })
@@ -212,13 +207,11 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await expect(viewer.getByRole('tab', { name: 'budget' })).toHaveCount(0)
     await viewer.getByRole('tab', { name: 'bookings' }).tap()
     await expect(viewer.getByText('Flight to Lisbon')).toBeVisible()
-    await readSharing(viewer, 'friend-bookings')
     await expect(viewer.getByText('XXX')).toHaveCount(0)
     await expectNoEdit(viewer)
     await viewer.getByText('Flight to Lisbon').tap()
     await expect(viewer.getByText('Code not shared.')).toBeVisible()
     await expect(viewer.getByText('EX101').first()).toBeVisible()
-    await readSharing(viewer, 'friend-ticket')
     await expectNoEdit(viewer)
     const page = viewer.url()
     await viewer.goto(page.replace(/[^/]+$/, 'new'))
@@ -236,18 +229,15 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     await expect(stop).toBeVisible()
     await expectNoEdit(viewer)
     await expect(viewer.getByText(/Published .* Checked/)).toBeVisible()
-    await readSharing(viewer, 'friend-today')
     await viewer.locator('.today-current, .today-list button').first().tap()
     await expect(viewer.getByRole('dialog')).toBeVisible()
     await expect(viewer.getByRole('switch')).toHaveCount(0)
-    await readSharing(viewer, 'friend-current')
     await expectNoEdit(viewer)
   })
 
   await test.step('the list says that the trip is shared', async () => {
     await viewer.goto(SITE)
     await expect(viewer.getByText('Shared with you')).toBeVisible()
-    await readSharing(viewer, 'friend-list')
   })
 
   await test.step('the viewer removes the trip, and the link brings it back', async () => {
@@ -257,7 +247,6 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     const start = { name: 'Remove this trip from my phone' }
     await viewer.getByRole('button', start).tap()
     await expect(viewer.getByText('The link still works.')).toBeVisible()
-    await readSharing(viewer, 'friend-keep')
     await viewer.getByRole('button', { name: 'Keep trip' }).tap()
     await viewer.getByRole('button', start).tap()
     const second = await viewer.context().newPage()
@@ -280,7 +269,6 @@ test('the group opens the link, reads the trip and cannot change it', async ({
     )
     const gone = { name: 'This trip is not on this phone any more' }
     await expect(second.getByRole('heading', gone)).toBeVisible()
-    await readSharing(second, 'friend-gone')
     await expect(second.getByText('Shared with you')).toHaveCount(0)
     await expect(second.getByText('The planner stopped')).toHaveCount(0)
     await second.close()
@@ -433,7 +421,6 @@ test('a friend inside Telegram reads the trip and finds the way to the browser',
     `${link.replace(/^https/, 'intent')}#Intent;scheme=https;end`,
   )
   await expectNoFault(friend, 'shared trip inside Telegram')
-  await readSharing(friend, 'friend-window')
 
   await friend.getByRole('button', { name: 'Hide this' }).tap()
   await expect(line).toHaveCount(0)

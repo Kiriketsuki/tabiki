@@ -1,4 +1,3 @@
-import { readSharing } from '@test/helpers/access-groups'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { expectNoFault } from '@test/helpers/accessibility'
 import {
@@ -117,21 +116,17 @@ const link = (page: Page) => page.getByLabel('Link to the trip').inputValue()
 test('the planner publishes, gets a link, publishes a change and stops', async ({
   page,
 }) => {
-  test.setTimeout(420_000)
   const server = await openApp(page)
   await expect(page.getByLabel('Email')).toBeVisible()
   await expectNoFault(page, 'share screen, sign-in')
-  await readSharing(page, 'share-join')
   await signIn(page)
   await expect(
     page.getByRole('button', { name: 'Publish the trip' }),
   ).toBeEnabled()
   await expectNoFault(page, 'share screen, before the first publish')
-  await readSharing(page, 'share-choices')
   await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   await expectNoFault(page, 'share screen, published')
-  await readSharing(page, 'share-live')
   const first = await link(page)
   expect(first).toMatch(/^https:\/\/tabiki\.example\/s#[\w-]{43}$/)
 
@@ -147,7 +142,6 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   server.losesNextAnswer = true
   await page.getByRole('switch', { name: 'Costs' }).tap()
   await expect(page.getByText('Not published yet')).toBeVisible()
-  await readSharing(page, 'share-pending')
   await page.getByRole('button', { name: 'Publish changes' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
   expect(server.writes).toBe(2)
@@ -165,10 +159,8 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await row.tap()
 
   await page.getByRole('button', { name: 'Stop sharing…' }).tap()
-  await readSharing(page, 'share-stop')
   await page.getByRole('button', { name: 'Stop the link now' }).tap()
   await expect(page.getByText('You stopped this link.')).toBeVisible()
-  await readSharing(page, 'share-over')
   const [stopped] = server.documents.values()
   expect(stopped.state.stringValue).toBe('stopped')
   expect(stopped.body).toBeUndefined()
@@ -177,7 +169,6 @@ test('the planner publishes, gets a link, publishes a change and stops', async (
   await page.getByRole('button', { name: 'Make a new link' }).tap()
   await expect(page.getByText('Only you can see this trip.')).toBeVisible()
   // The notes are on, and the new link can go to other people. The app asks again.
-  await readSharing(page, 'share-lines')
   await page.getByRole('checkbox', { name: /Share these lines/ }).check()
   await page.getByRole('button', { name: 'Publish the trip' }).tap()
   await expect(page.getByText('The trip has no changes')).toBeVisible()
@@ -211,7 +202,6 @@ test('the question names the people who will see the trip', async ({
   await expect(question).toContainText(
     'If you replace it, everyone with this link will see this trip.',
   )
-  await readSharing(page, 'share-keep')
   await question.getByRole('button', { name: 'Keep the newer version' }).tap()
   expect(server.writes).toBe(1)
 })
