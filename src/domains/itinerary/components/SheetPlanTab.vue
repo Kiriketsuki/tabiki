@@ -165,9 +165,7 @@ async function closeAllDays(): Promise<void> {
   collapseAll()
   await showDay(null)
   // WebKit can scroll past the button when the last stops leave the list.
-  root.value
-    ?.querySelector<HTMLElement>('.day-list__all:focus-visible')
-    ?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  allDays.showButton()
 }
 
 /** The heading of the day stays at the top, so the next stop fits below it. */
