@@ -115,7 +115,7 @@ jobs:
 
       # One check of issue 562 against the parent of the change.
       - name: Get the same app without the repairs for access
-        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && (inputs.files == 'access-usual.spec.ts' || inputs.files == 'access-resize.spec.ts')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: screen-before
@@ -123,10 +123,10 @@ jobs:
           persist-credentials: false
 
       - name: Build the same app without the repairs
-        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && (inputs.files == 'access-usual.spec.ts' || inputs.files == 'access-resize.spec.ts')
         working-directory: screen-before
         run: |
-          cat "$RUNNER_TEMP/562-events" >> src/shared/incoming-file.ts
+          if [ -f "$RUNNER_TEMP/562-events" ]; then cat "$RUNNER_TEMP/562-events" >> src/shared/incoming-file.ts; fi
           npm ci
           npm run build
           echo 'CHECK_USUAL=yes' >> "$GITHUB_ENV"
