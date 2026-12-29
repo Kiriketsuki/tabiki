@@ -1,6 +1,8 @@
 /** Check focus on a plan opened from the test backup, after Settings scrolled. */
 import {mkdirSync,writeFileSync} from 'node:fs'
-import {expect,test} from '@playwright/test'
+import {expect,test,type Page} from '@playwright/test'
+import {stubNetwork} from '@test/helpers/real-database'
+import { instantAt } from '@/shared/clock'
 import {fillPhone,phone,trip} from '@test/helpers/filled-trip'
 const dir='pictures/restore-day'
 mkdirSync(dir,{recursive:true})
@@ -60,4 +62,72 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const){
    })
   }
  })
+}
+const clock = (page: Page, date: string, time: string) =>
+  page.clock.setFixedTime(instantAt(date, time, 'Europe/Lisbon'))
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', {name, exact: typeof name === 'string'}).first()
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    for(const a of document.getAnimations()) if(a instanceof CSSTransition) a.finish()
+    for(const n of document.querySelectorAll('body *'))if(n.firstChild)void getComputedStyle(n).color
+  })
+}
+
+for (const [stage,port] of [['before',4174],['after',4173]] as const) {
+  test.describe('preview a report '+stage,()=>{
+    test.use({baseURL:'http://127.0.0.1:'+port,colorScheme:'light'})
+    for(const width of [320,390,565])test('read before saving at '+width,async({page})=>{
+      if(!process.env.CHECK_USUAL)throw Error('Missing the other build')
+      await stubNetwork(page)
+      await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+      await clock(page,'2027-05-13','13:30')
+      await page.goto('/settings')
+      const open=button(page,'Make a report')
+      await expect(open).toBeEnabled()
+      const popup=await open.getAttribute('aria-haspopup')
+      await open.press('Enter')
+      const dialog=page.getByRole('dialog',{name:'Make a report'})
+      const file=dialog.getByRole('region',{name:'Report file'})
+      await expect(file).toBeVisible()
+      const dir='pictures/report/'+stage
+      mkdirSync(dir,{recursive:true})
+      const facts=[]
+      for(const size of [100,200,312]){
+        await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
+        for(const colorScheme of ['light','dark'] as const){
+          await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+          await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+          await settle(page)
+          await dialog.getByLabel('What happened?').press('Tab')
+          await settle(page)
+          const testFile=()=>file.evaluate(el=>{
+            const r=el.getBoundingClientRect()
+            const shown=(y:number)=>el.contains(document.elementFromPoint(r.x+r.width/2,y))
+            return {active:el===document.activeElement,top:shown(r.top+1),end:shown(r.bottom-1),outline:getComputedStyle(el).outlineStyle}
+          })
+          const first=await testFile()
+          await page.screenshot({path:dir+'/read-'+size+'-'+width+'-'+colorScheme+'.png',caret:'hide',animations:'disabled'})
+          await page.keyboard.press('End')
+          await page.waitForTimeout(600)
+          const end=await testFile()
+          await page.screenshot({path:dir+'/end-'+size+'-'+width+'-'+colorScheme+'.png',caret:'hide',animations:'disabled'})
+          facts.push({popup,size,width,colorScheme,first,end})
+          if(stage==='after'){
+            expect.soft(first.active).toBe(true)
+            expect.soft(first.top,'first line at '+size+' '+width+' '+colorScheme).toBe(true)
+            expect.soft(end.end,'last line at '+size+' '+width+' '+colorScheme).toBe(true)
+            expect.soft(first.outline).toBe('solid')
+          }
+          await page.keyboard.press('Home')
+          await page.waitForTimeout(500)
+        }
+      }
+      writeFileSync(dir+'/read-'+width+'.json',JSON.stringify(facts))
+      await page.keyboard.press('Escape')
+      await expect(open).toBeFocused()
+    })
+  })
 }
