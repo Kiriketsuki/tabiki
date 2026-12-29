@@ -197,6 +197,8 @@ for (const [width, height] of sizes) {
           Math.min(...places) - map.y,
         )
         await page.screenshot({ path: 'pictures/' + label + '.png' })
+        expect(Math.min(...places)).toBeGreaterThanOrEqual(map.y)
+        expect(Math.max(...places) + 16).toBeLessThanOrEqual(margin.y)
       },
     )
   }
@@ -221,6 +223,8 @@ for (const when of [
       ? (JSON.parse(text) as { center: number[] }).center[0]
       : null
     console.log('MOVE562', when, fitted.lng, chosen.lng, saved)
+    expect(Math.abs(chosen.lng - fitted.lng)).toBeGreaterThan(0.1)
+    expect(saved).toBeCloseTo(chosen.lng, 4)
   })
 }
 
