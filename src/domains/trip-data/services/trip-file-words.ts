@@ -18,16 +18,48 @@ const NAMES: Readonly<Record<string, string>> = {
   date: 'date of the day',
   day_number: 'number of the day',
   'destinations.name': 'name of a destination',
+  'destinations.country': 'country of a destination',
   'destinations.lat': 'latitude of a destination',
   'destinations.lng': 'longitude of a destination',
   'bookings.id': 'id of a booking',
   'bookings.type': 'kind of a booking',
   'bookings.name': 'name of a booking',
+  'bookings.status': 'stage of a booking',
+  'bookings.confirmation_code': 'booking code',
+  'bookings.provider': 'provider of a booking',
+  'bookings.date_start': 'start date of a booking',
+  'bookings.date_end': 'end date of a booking',
+  'bookings.cost_amount': 'price of a booking',
+  'bookings.cost_currency': 'currency of a booking',
+  'bookings.attachments.id': 'id of a file',
+  'bookings.attachments.file_path': 'path of a file',
+  'bookings.attachments.thumbnail_path': 'path of a small picture',
+  'bookings.attachments.filename': 'name of a file',
+  'bookings.attachments.kind': 'kind of a file',
+  'bookings.attachments.mime_type': 'type of a file',
+  'bookings.attachments.size_bytes': 'size of a file',
+  'budget.total_amount': 'total budget',
+  'budget.home_currency': 'currency of the budget',
+  'budget.categories.allocated_amount': 'amount in the budget',
+  'map.pins.location.name': 'name of a place',
+  'map.pins.location.address': 'address of a place',
+  'map.pins.location.lat': 'latitude of a place',
+  'map.pins.location.lng': 'longitude of a place',
+  title: 'title of a day',
   'items.id': 'id of a stop',
   'items.type': 'kind of a stop',
   'items.name': 'name of a stop',
+  'items.duration': 'length of a stop',
+  'items.category': 'kind of a stop',
+  'items.time_start': 'start time of a stop',
+  'items.time_end': 'end time of a stop',
+  'items.booked': 'booking choice of a stop',
+  'items.cost.amount': 'price of a stop',
   'items.cost.currency': 'currency of a price',
   'items.location.name': 'name of a place',
+  'items.location.address': 'address of a place',
+  'items.location.lat': 'latitude of a place',
+  'items.location.lng': 'longitude of a place',
 }
 
 const UNREADABLE: Readonly<Record<string, string>> = {
@@ -49,6 +81,30 @@ function placeOf({ field = '' }: ValidationIssue): Place {
   const file = end < 0 ? '' : field.slice(0, end + '.trkip'.length)
   const path = end < 0 ? field : field.slice(end + '.trkip:'.length)
   return { file, field: path.replace(/\[\d+\]/g, '') }
+}
+
+const PAIRS: Readonly<Record<string, string>> = {
+  'bookings.cost_amount': 'price and currency',
+  'bookings.cost_currency': 'price and currency',
+  'items.cost.amount': 'price and currency',
+  'items.cost.currency': 'price and currency',
+  'bookings.date_start': 'start and end dates',
+  'bookings.date_end': 'start and end dates',
+  'items.time_start': 'start and end times',
+  'items.time_end': 'start and end times',
+  'destinations.lat': 'latitude and longitude',
+  'destinations.lng': 'latitude and longitude',
+  'items.location.lat': 'latitude and longitude',
+  'items.location.lng': 'latitude and longitude',
+}
+
+/** A second import keeps both saved values when it cannot read one of them. */
+export function explainSavedPair(issue: ValidationIssue): ValidationIssue {
+  if (issue.code !== 'UNREADABLE_FIELD') return issue
+  const pair = PAIRS[placeOf(issue).field]
+  return pair
+    ? { ...issue, message: `${issue.message} Tabiki keeps the saved ${pair}.` }
+    : issue
 }
 
 function cannotRead({ message, line }: ValidationIssue): string {
@@ -86,6 +142,10 @@ function wrongType(issue: ValidationIssue, { file, field }: Place): string {
 type Words = (issue: ValidationIssue, place: Place) => string
 
 const WORDS: Readonly<Record<string, Words>> = {
+  UNREADABLE_FIELD: ({ line }, { field }) =>
+    `Tabiki will skip the ${NAMES[field] ?? 'value'} on line ${line}.`,
+  UNREADABLE_PART: ({ line }, { field }) =>
+    `Tabiki will skip part of the ${NAMES[field] ?? 'value'} on line ${line}.`,
   PARSE_ERROR: (issue, { file }) =>
     issue.severity === 'warning'
       ? `There are two trips. Tabiki uses ${file}.`

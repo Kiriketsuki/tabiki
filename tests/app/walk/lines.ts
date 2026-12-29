@@ -7,6 +7,7 @@ export const DAY = 'Day 4'
 export const SAID = {
   stops: `STEP The trip opens with ${STOPS} stops`,
   saved: 'END The map is saved',
+  licences: 'LICENCES The iPhone shows the terms without the web',
   offline: 'STEP The page has no signal and names its saved map',
   map: 'MAP The map is open',
   day: `DAY ${DAY} is open`,
@@ -17,7 +18,7 @@ const AGAIN = [SAID.map, SAID.day, SAID.stops, SAID.ticket]
 const NEEDED: Readonly<Record<Phase, readonly string[]>> = {
   setup: [SAID.stops, SAID.saved],
   open: AGAIN,
-  offline: [SAID.offline, ...AGAIN],
+  offline: [SAID.licences, SAID.offline, ...AGAIN],
 }
 
 /** Names the first line that is not there in its order. A good walk gives nothing. */

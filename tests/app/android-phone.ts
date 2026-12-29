@@ -52,11 +52,23 @@ export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   return firstPage(phone, id)
 }
 
-/**
- * Waits for a start that the test already asked for. Playwright can still list the old
- * page for some seconds, so only the number of the process is safe.
- */
+/** Waits for a normal start, even when the test already started the app. */
 export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
+  const page = await currentPage(phone, id)
+  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  return page
+}
+
+/**
+ * A tap on a link can start the app on the cover. Playwright can still list the
+ * old page for some seconds, so only the number of the process is safe.
+ */
+export async function currentPage(
+  phone: AndroidDevice,
+  id = APP,
+): Promise<Page> {
   // If another app started Tabiki just before, the command does not wait for the process.
   const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
   await expect.poll(processOfTheApp).toBeGreaterThan(0)
@@ -65,9 +77,6 @@ export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
-  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
-    timeout: START_LIMIT,
-  })
   return page
 }
 

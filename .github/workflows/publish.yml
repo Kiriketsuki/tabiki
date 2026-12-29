@@ -84,6 +84,7 @@ jobs:
         with:
           sparse-checkout: |
             /firebase.json
+            /scripts/app-links.mjs
             /.github/tools/firebase/package.json
             /.github/tools/firebase/package-lock.json
           sparse-checkout-cone-mode: false
@@ -99,6 +100,16 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 'lts/*'
+
+      # Only the owner turns this on. No app package runs in this job.
+      - name: Prepare the files for phone links
+        if: vars.PUBLISH_APP_LINKS == 'true'
+        env:
+          PUBLISH_APP_LINKS: ${{ vars.PUBLISH_APP_LINKS }}
+          PLAY_APP_SHA256: ${{ vars.PLAY_APP_SHA256 }}
+          PUBLISH_APPLE_LINKS: ${{ vars.PUBLISH_APPLE_LINKS }}
+          APPLE_APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
+        run: node scripts/app-links.mjs
 
       - name: Install the publishing tool from its lock file
         working-directory: .github/tools/firebase

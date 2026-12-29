@@ -2,7 +2,7 @@
 
 GitHub starts a virtual Android phone and a virtual iPhone, puts the app on them and uses it. This page is for a person who changes the shell of an app or one of these tests.
 
-A pull request that changes the shell starts these runs. They also run by hand. No phone runs on your own computer.
+When a draft changes the shell or its tests, GitHub builds and checks the package. GitHub starts the phones when the pull request is ready for review and on each later push. No phone runs on your own computer.
 
 ## The parts
 
@@ -13,6 +13,9 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
 | `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
 | `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        | 4 min  |
+
+The Play bundle uses the Android parts without `links`, and adds `pages` for a phone with 16 KB memory pages.
 
 | iPhone (`iphone-app.yml`) | What it does                                                          |
 | ------------------------- | --------------------------------------------------------------------- |
@@ -20,18 +23,24 @@ A pull request that changes the shell starts these runs. They also run by hand. 
 | `database`                | Kills the app, switches the phone off, and lists what may go to Apple |
 | `walk`                    | Opens a trip, its saved map and a ticket without the web              |
 | `lost-page`               | Ends the page and looks if it comes back                              |
+| `links`                   | Checks a chat tap, the trip, the logs and any crash report            |
 
 The complete iPhone run needs between 30 minutes and an hour, because some of its Macs are slow. The two sides share the rules in `tests/app/database`.
 
 ## Run one part alone
 
+Even on a draft, you can run one part by hand. Replace `<branch>` with your branch and choose one of the first three commands.
+
 ```
 gh workflow run android-app.yml --ref <branch> -f part=walk
 gh workflow run iphone-app.yml --ref <branch> -f part=lost-page
+gh workflow run play-bundle.yml --ref <branch> -f part=pages
 gh run download <run id>
 ```
 
 The last line gets the pictures and the log of the phone. Look at the pictures also when the run is green. A green run can still show the wrong page.
+
+For a shared trip, use `-f part=links` on either phone. This part reads the full log in memory and keeps only the pictures and the result. The [iPhone test](iphone-app.md#a-link-from-a-chat) uses a separate simulator. Its chat sends only a harmless marker.
 
 ## The traps
 
@@ -84,11 +93,12 @@ A new push to a pull request stops the older run of the same workflow for that p
 
 [The Android app](android-app.md#make-a-new-test-app) says how to make a new build. People have it on their phones, so make one only when the owner of the project says so. Test the update too, because it must keep their trips.
 
-The branch `test/409-install-the-test-app-with-firefox` holds that walk. It installs an older build, brings a trip into it, gets the new build with Firefox and looks for the trip.
+The branch `test/409-install-the-test-app-with-firefox` holds the walk for that. It installs an older build, brings a trip into it, installs the new build over it and looks for the trip. After that, it starts the new build without any data.
 
-1. Before the new build, run `gh workflow run phone-check.yml --ref test/409-install-the-test-app-with-firefox`. The run keeps the build of today as `older-app` for 14 days.
-2. Make the new build.
-3. Start the same workflow with `-f branch=<run id>`. Here, `branch` takes the number of the first run.
+1. Make the new build. It is a file of its run, and the link does not change.
+2. Run `gh workflow run phone-check.yml --ref test/409-install-the-test-app-with-firefox -f branch=new:<run id>` with the number of that run. The walk puts the new build over the app behind the link. It also keeps the app behind the link as `older-app` for 14 days.
+3. If the walk is good and the owner says yes, put the new build behind the link.
+4. Start the walk once more, with `-f branch=<run id>` and the number of the run from step 2. It gets the new build with Firefox from the link, as a person does.
 
 The text of the version names the last change of the pages. A change of the shell alone does not change it. The number of the build in the text of the release always changes.
 

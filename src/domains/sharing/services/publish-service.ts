@@ -45,6 +45,25 @@ export interface PublishOptions {
 
 type ResultListener = (tripId: string, result: PublishResult) => void
 
+/** A read or a stop already on its way can finish after the page leaves. */
+async function whileHere<T>(
+  work: T | Promise<T>,
+  signal?: AbortSignal,
+): Promise<T | undefined> {
+  if (!signal) return work
+  let cancel: () => void = () => undefined
+  const left = new Promise<undefined>((resolve) => {
+    cancel = () => resolve(undefined)
+    if (signal.aborted) cancel()
+    else signal.addEventListener('abort', cancel)
+  })
+  try {
+    return await Promise.race([work, left])
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
 export interface PublishDependencies {
   readonly shares: ShareTable
   readonly store: ShareStore
@@ -367,36 +386,52 @@ export class PublishService {
   /**
    * Deletes all trips. First it withdraws all that waits and stops each link. Until the
    * end, no window can start a new act. `ask` gets the trips whose link stays open, or
-   * null when nobody can read them. Returns false when the person keeps the trips.
+   * null when nobody can read them. Returns false when the person keeps the trips
+   * or leaves before the erase begins.
    * `erase` hears if there were links and all of them ended, because nothing opens them
    * again.
    */
   async deleteAll(
     ask: (open: readonly string[] | null) => boolean | Promise<boolean>,
     erase: (haveLinksEnded: boolean) => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<boolean> {
     return this.#gate.close(async () => {
-      const links = await this.#stopAll().catch((error: unknown) => {
+      if (signal?.aborted) return false
+      const links = await this.#stopAll(signal).catch((error: unknown) => {
         // The delete must also work for a damaged database.
         console.error('Tabiki could not stop the links before a delete', error)
         return null
       })
+      if (signal?.aborted) return false
       const isClosed = links?.open.length === 0
-      if (!isClosed && !(await ask(links?.open ?? null))) return false
+      if (!isClosed && !(await whileHere(ask(links?.open ?? null), signal)))
+        return false
+      if (signal?.aborted) return false
       await erase(isClosed && links.hadLinks)
       return true
     })
   }
 
-  async #stopAll(): Promise<{ open: readonly string[]; hadLinks: boolean }> {
+  async #stopAll(
+    signal?: AbortSignal,
+  ): Promise<{ open: readonly string[]; hadLinks: boolean } | null> {
     // Bytes that did not leave yet stay here from now on. All others are in the rows.
     await this.#withdrawAll()
     const open: string[] = []
-    const shares = (await this.#deps.shares.findAll()).filter(isMaybeOpen)
+    if (signal?.aborted) return null
+    const all = await whileHere(this.#deps.shares.findAll(), signal)
+    if (!all) return null
+    const shares = all.filter(isMaybeOpen)
     for (const share of shares) {
+      if (signal?.aborted) return null
       const act = await this.#startStop(share.tripId)
-      const { kind } = 'kind' in act ? act : await this.#work(act)
-      if (kind !== 'stopped') open.push(share.tripId)
+      // Finish the local change under the lock. A slow network reply can wait
+      // outside it, as it does for a stop of a single link.
+      const result =
+        'kind' in act ? act : await whileHere(this.#work(act), signal)
+      if (!result) return null
+      if (result.kind !== 'stopped') open.push(share.tripId)
     }
     return { open, hadLinks: shares.length > 0 }
   }

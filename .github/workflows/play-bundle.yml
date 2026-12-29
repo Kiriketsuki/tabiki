@@ -3,7 +3,14 @@ name: Google Play bundle
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      part:
+        description: One part of the phone tests, or all of them
+        type: choice
+        options: [all, walk, database, backup, both, flight, pages]
+        default: all
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/workflows/play-bundle.yml
       - scripts/play-bundle.sh
@@ -85,6 +92,9 @@ jobs:
   phone:
     name: Play phone (${{ matrix.part }})
     needs: bundle
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -96,7 +106,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, database, backup, both, flight, pages]
+        part: >-
+          ${{ fromJSON((!inputs.part || inputs.part == 'all') &&
+          '["walk", "database", "backup", "both", "flight", "pages"]' ||
+          format('[{0}]', toJSON(inputs.part))) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
