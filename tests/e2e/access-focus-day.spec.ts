@@ -2,6 +2,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { test, type Page } from '@playwright/test'
 import { trip, phone } from '@test/helpers/filled-trip'
+import { sampleTrip, seedOf } from '@test/helpers/sample-trip'
+import { installSeededDb } from '@test/helpers/seeded-db'
 import { stubNetwork } from '@test/helpers/real-database'
 import { DAYS, sevenDaysZip } from '@test/phone/seven-days'
 import { instantAt } from '@/shared/clock'
@@ -51,6 +53,34 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const) {
   if (stage==='before'&&!process.env.CHECK_USUAL) continue
   test.describe('day '+stage,()=>{
     if(process.env.CHECK_USUAL)test.use({baseURL:'http://127.0.0.1:'+port})
+    for (const [width,height,size] of cases) {
+      if(![320,390,565].includes(width))continue
+      test('keep the date of a long day at '+width+' and '+size,async({page})=>{
+        await page.setViewportSize({width,height})
+        await page.addInitScript(n=>{
+          document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.fontSize=n+'%'},{once:true})
+        },size)
+        await stubNetwork(page)
+        await installSeededDb(page,seedOf(sampleTrip()))
+        await page.clock.install({time:instantAt('2027-05-01','13:30','Europe/Lisbon')})
+        await page.goto('/trips/portugal-sample')
+        await page.getByRole('button',{name:/^Day 2\b/}).tap()
+        const stops=page.locator('.open-day__stops button')
+        await stops.first().waitFor()
+        await page.evaluate(()=>document.fonts.ready)
+        await page.waitForTimeout(350)
+        for(const [part,stop] of [['first',stops.first()],['last',stops.last()]] as const) {
+          await stop.scrollIntoViewIfNeeded()
+          for(const colorScheme of ['light','dark'] as const) {
+            await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+            await page.waitForTimeout(200)
+            const prefix=['pictures/river/'+stage,width,size,colorScheme,part].join('-')
+            await page.screenshot({path:prefix+'.png'})
+            writeFileSync(prefix+'.json',JSON.stringify(await see(page)))
+          }
+        }
+      })
+    }
     for (const [width,height,size] of cases) test('focus at '+width+' by '+height+' text '+size,async({page,browserName})=>{
       test.skip(browserName!=='chromium'&&![320,664,568].includes(width),'See all widths in Chromium')
       await page.setViewportSize({width,height})
