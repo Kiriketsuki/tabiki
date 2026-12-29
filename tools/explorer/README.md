@@ -70,6 +70,25 @@ Task pushes use seed `867362119` from [the first failed replay](https://github.c
 The first drill chose among controls while the page could still change. The check refused to confirm the fault.
 Now the walk waits for the map and the 32 saves before it chooses a control.
 
+## One comparison at phone width
+
+In [the first comparison](https://github.com/Kiriketsuki/tabiki/actions/runs/52409937648), Bloodwright with Chromium stopped during import.
+One wait covered both route saves and map readiness. That record cannot tell which one stopped it.
+The stages now show each wait separately.
+Only the isolated Chromium trial adds `--enable-unsafe-swiftshader`, the software rendering option that Playwright also uses.
+
+In [run 52413958009](https://github.com/Kiriketsuki/tabiki/actions/runs/52413958009/job/162132653407), all four visits took the same 16 steps to the same screen.
+Seed `867362119` gave no fault. These numbers describe one run.
+
+| Driver                         | Time in ms | Peak in MiB |
+| ------------------------------ | ---------: | ----------: |
+| Bloodwright with Chromium      |      8,844 |       363.1 |
+| Bloodwright with Blood Browser |     13,315 |       366.0 |
+| Playwright                     |      8,598 |       402.2 |
+| Playwright repeat              |      8,563 |       400.8 |
+
+If an engine stops, the normal Playwright visits still run. Only a repeat in Playwright counts as proof.
+
 ## Check the seven faults
 
 Choose **drill** for a manual run. Only the drill opens the same trip form each time.
@@ -89,3 +108,6 @@ Look in `check-<fault>` and `repaired-<fault>` for the pictures and traces from 
 
 The page compares the trip name, dates and currency with the last saved values.
 It sends only a yes or no to the test. The sample database goes away with its container.
+
+In the same run, Blood Browser found all seven faults. Playwright repeated each fault and passed after each repair.
+The two pictures for the early save look the same. The traces show 33 saves before the repair and 32 after it.
