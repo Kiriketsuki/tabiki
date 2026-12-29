@@ -127,6 +127,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     [320, 568],
     [390, 664],
     [565, 900],
+    [1280, 800],
   ] as const) {
     for (const colorScheme of ['light', 'dark'] as const) {
       test(

@@ -144,13 +144,35 @@ for (const { name, viewport } of SCREENS) {
     })
 
     test('a resize and a new sheet height save nothing', async ({ page }) => {
+      // The first notice can arrive between the camera check and ArrowDown.
+      // Give the notice its own turn so we can check both changes of height.
+      await page.addInitScript(() => {
+        const ready = new Promise<void>((resolve) => {
+          window.addEventListener('copy-ready', () => resolve(), { once: true })
+        })
+        Object.defineProperty(navigator.serviceWorker, 'ready', {
+          value: ready,
+        })
+      })
       await importSample(page)
-      const firstZoom = await expectPortugal(page)
+      const beforeNotice = await expectPortugal(page)
+      await page.evaluate(() => window.dispatchEvent(new Event('copy-ready')))
+      await expect(
+        page.getByText('Tabiki now works without a signal.'),
+      ).toBeVisible()
+      const afterNotice = await expectPortugal(page)
+      expect(afterNotice).toBeLessThan(beforeNotice)
+      await expectStopsInView(page)
 
-      await page
-        .getByRole('slider', { name: 'Drag to change the height' })
-        .press('ArrowDown')
-      expect((await restingCamera(page)).zoom).toBeCloseTo(firstZoom, 4)
+      const handle = page.getByRole('slider', {
+        name: 'Drag to change the height',
+      })
+      const level = async () =>
+        Number(await handle.getAttribute('aria-valuenow'))
+      const previous = await level()
+      await handle.press('ArrowDown')
+      await expect.poll(level).toBeLessThan(previous)
+      expect((await restingCamera(page)).zoom).toBeCloseTo(afterNotice, 4)
       await page.setViewportSize({
         width: viewport.width,
         height: viewport.height - 60,
