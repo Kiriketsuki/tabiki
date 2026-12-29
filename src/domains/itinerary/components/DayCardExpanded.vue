@@ -89,7 +89,6 @@ function markOf(id: string, index: number): 'next' | 'past' | undefined {
   <div
     class="open-day"
     :data-day-id="day.id"
-    :data-focus-inset="heading.stuckPx"
     :aria-current="isToday ? 'date' : undefined"
   >
     <div
@@ -119,6 +118,7 @@ function markOf(id: string, index: number): 'next' | 'past' | undefined {
       class="open-day__head"
       :class="{ 'open-day__head--long': heading.isLong }"
       :style="{ insetBlockStart: `${heading.linePx}px` }"
+      :data-focus-inset="heading.isLong ? heading.stuckPx : undefined"
       :data-day-heading="heading.isLong ? undefined : ''"
     >
       <div class="open-day__name">
@@ -159,13 +159,18 @@ function markOf(id: string, index: number): 'next' | 'past' | undefined {
       ref="tape"
       type="button"
       class="paper-note tabiki-hand open-day__notes"
+      :data-focus-inset="heading.stuckPx"
       aria-haspopup="dialog"
       @click="openWords('note')"
     >
       <span class="open-day__note" dir="auto">{{ tapeText }}</span>
     </button>
 
-    <div class="open-day__way" :class="{ 'open-day__way--strip': isStrip }">
+    <div
+      class="open-day__way"
+      :class="{ 'open-day__way--strip': isStrip }"
+      :data-focus-inset="heading.stuckPx"
+    >
       <div
         v-if="isStrip"
         ref="mapSpace"

@@ -18,19 +18,15 @@ function showFocus(event: FocusEvent): void {
   requestAnimationFrame(() => {
     if (document.activeElement !== field) return
     const box = field.getBoundingClientRect()
-    // Start at the first line when a row is taller than the space below a fixed heading.
+    // Put the first line below the fixed heading. A stop can be taller than the list.
     const inset =
       field.closest<HTMLElement>('[data-focus-inset]')?.dataset.focusInset
     const list = field.closest('[role="tabpanel"]')
-    if (
-      inset !== undefined &&
-      list &&
-      box.height + Number(inset) > list.clientHeight
-    ) {
-      list.scrollBy({
-        top: box.top - list.getBoundingClientRect().top - Number(inset),
-        behavior: 'instant',
-      })
+    if (inset !== undefined && list) {
+      const pane = list.getBoundingClientRect()
+      const start = pane.top + Number(inset)
+      if (box.top < start || box.bottom > pane.bottom)
+        list.scrollBy({ top: box.top - start, behavior: 'instant' })
       return
     }
     const middle = document.elementFromPoint(
