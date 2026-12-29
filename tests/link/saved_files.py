@@ -56,7 +56,10 @@ tap("^Back up everything$"); time.sleep(4); show("backup-after-4-seconds"); time
 
 print("### 2. Back up first, on the question before a trip goes")
 start(); tap("Portugal Sample .*Europe", 90); need("^Day 1 "); tap("^Edit Portugal Sample"); time.sleep(3)
-scroll_to("^Delete trip$"); tap("^Delete trip$"); need("^Back up first$", 30); show("question-before"); mark()
+# The keyboard moves the buttons of this form. So the page itself opens the question, and only the button of the test gets a real tap.
+print("question:", page("(() => { const button = [...document.querySelectorAll('[role=dialog] button, dialog button')].find((one) => one.textContent.trim() === 'Delete trip'); button?.click(); return !!button })()"))
+if "mInputShown=true" in adb("shell", "dumpsys", "input_method"): back()
+need("^Back up first$", 30); show("question-before"); mark()
 tap("^Back up first$"); time.sleep(20); look("question-after-20-seconds")
 print("The button for the loss is there:", bool(find("^Delete trip$", 5)))
 
