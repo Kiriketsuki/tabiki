@@ -91,6 +91,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
 
 <style scoped>
 .answer {
+  container-type: inline-size;
   display: grid;
   gap: var(--paper-gap);
 }
@@ -118,6 +119,29 @@ function severityIcon(severity: ValidationIssue['severity']): string {
   display: inline-flex;
   align-items: center;
   gap: var(--paper-unit);
+}
+
+/* When Show needs the space of a word, put it on the next line. */
+@container (width < 15.5rem) {
+  .answer__summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .answer__summary strong {
+    font-size: min(2rem, 24cqi);
+    line-height: 1.25;
+  }
+
+  /* Everything is the longest word of the three answers. */
+  .answer[data-state='success'] strong {
+    font-size: min(2rem, 18cqi);
+  }
+
+  .answer__summary small {
+    grid-column: 2;
+    justify-self: end;
+  }
 }
 
 .answer svg {
