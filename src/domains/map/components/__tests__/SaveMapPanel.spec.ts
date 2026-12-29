@@ -87,8 +87,11 @@ it.each([true, false])(
     expect(panel.get('time').attributes('datetime')).toBe(saved.savedAt)
     expect(panel.text()).toContain('12 MB')
     expect(panel.text()).not.toContain('Ready for flight mode')
-    expect(panel.text().includes('may remove')).toBe(!persistent)
-    expect(panel.text().includes('Home Screen')).toBe(!persistent)
+    if (persistent) expect(panel.text()).not.toMatch(/may remove|Home Screen/)
+    else
+      expect(panel.text().replace(/\s+/g, ' ')).toContain(
+        'This phone may remove the map to free space. Add Tabiki to your Home Screen to keep it safer.',
+      )
   },
 )
 

@@ -2,6 +2,7 @@ import { requestLock } from '@/shared/page-away'
 import { forgetWalks } from '@/domains/route/services/saved-walks'
 import { cacheKey } from '@/shared/cache-key'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
+import { isPhoneApp } from '@/shared/phone-app'
 import {
   MAX_OVERVIEW_ZOOM,
   MAX_TILES,
@@ -155,6 +156,8 @@ export async function restoreMap(
  * save reads it only at the end.
  */
 function askToKeep(): () => Promise<boolean> {
+  // The phone database keeps trips. Its promise does not cover the web cache.
+  if (isPhoneApp()) return () => Promise.resolve(false)
   let allowed = false
   void askToKeepTrips().then((answer) => (allowed = answer))
   return async () => allowed || (await areTripsKept())

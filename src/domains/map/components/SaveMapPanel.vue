@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isPhoneApp } from '@/shared/phone-app'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import { MAX_TILES, type SavedArea } from '../services/saved-area'
@@ -25,6 +26,8 @@ const props = defineProps<{
   state: SaveMapState
 }>()
 const emit = defineEmits<{ save: []; cancel: []; smaller: []; remove: [] }>()
+// Older phone apps marked every map as permanent.
+const inApp = isPhoneApp()
 const saved = computed(() =>
   props.state.kind === 'saved' ? props.state.map : null,
 )
@@ -147,9 +150,11 @@ function size(bytes: number, estimate = false) {
       </dl>
       <small v-if="!saved">It can need a little more space.</small>
     </template>
-    <p v-if="saved && !saved.persistent">
-      This phone may remove the map to free space. Add Tabiki to your Home
-      Screen to keep it safer.
+    <p v-if="saved && (inApp || !saved.persistent)">
+      This phone may remove the map to free space.
+      <template v-if="!inApp">
+        Add Tabiki to your Home Screen to keep it safer.
+      </template>
     </p>
 
     <slot v-if="saved" name="details" />
