@@ -20,6 +20,10 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { checkSaves } from './android-save'
+import { takePicture } from './android-windows'
+import { checkReportCleanup } from './database/report-cleanup'
+import { checkExportCleanup } from './walk/export'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -43,8 +47,7 @@ adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
 const phone = await connect()
 
-const picture = (name: string) =>
-  phone.screenshot({ path: `${OUT}/${name}.png` })
+const picture = (name: string) => takePicture(phone, `${OUT}/${name}.png`)
 
 /** Opens every day and counts the stops, so that no part can be missing. */
 async function countStops(page: Page): Promise<void> {
@@ -58,7 +61,7 @@ const openBooking = (page: Page) => page.goto(new URL(BOOKING, page.url()).href)
 
 /** True when the strip behind the clock has the colour of the page under it. */
 async function hasOnePaper(page: Page): Promise<boolean> {
-  const png = (await phone.screenshot()).toString('base64')
+  const png = (await takePicture(phone)).toString('base64')
   return page.evaluate(`(async () => {
     const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
     const image = await createImageBitmap(new Blob([bytes]))
@@ -121,6 +124,17 @@ try {
     return Promise.resolve()
   })
 
+  await step('Check space, concurrent saves and the private copy', async () => {
+    const cache = () => adb('su', '0', 'ls', `/data/data/${APP}/cache`)
+    expect(await page.evaluate(checkExportCleanup)).toBe('reload')
+    expect(cache()).toContain('tabiki-exports')
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible()
+    expect(cache()).not.toContain('tabiki-exports')
+    expect(await page.evaluate(checkExportCleanup)).toBe('ready')
+    expect(cache()).not.toContain('tabiki-exports')
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
@@ -169,6 +183,10 @@ try {
       timeout: START_LIMIT,
     })
   })
+
+  await step('Save both backups and a ticket in Downloads', () =>
+    checkSaves(phone, page, TICKET),
+  )
 
   await step('Start again in flight mode', async () => {
     stopApp()
@@ -313,6 +331,8 @@ try {
     await openBooking(page)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await page.getByLabel('Booking code').fill('HALFACODE')
+    // Only the ordinary shell can give the app permission to read the ticket.
+    expect(adb('id', '-u').trim()).toBe('2000')
     share()
     page = await openApp(phone)
     // The changed form asks first, and the file waits as long as the person writes.
@@ -527,8 +547,51 @@ try {
       )
     },
   )
+
+  await step(
+    'Give the Android share menu one report in flight mode',
+    async () => {
+      await page.getByRole('button', { name: 'Make a report' }).click()
+      const preview = page.getByRole('region', { name: 'Report file' })
+      await expect(preview).toContainText('Stops: 40', { timeout: START_LIMIT })
+      const shown = await preview.textContent()
+      expect(shown).not.toMatch(/Portugal|Lisbon|EXAMPLE1|ticket\.pdf/)
+      await page.getByRole('button', { name: 'Share the report' }).click()
+      await expect
+        .poll(
+          () =>
+            /ResumedActivity.*ChooserActivity/.test(
+              adb('dumpsys', 'activity', 'activities'),
+            ),
+          { timeout: START_LIMIT },
+        )
+        .toBe(true)
+      const cache = `/data/data/${APP}/cache/tabiki-reports`
+      const file = adb('su', '0', 'find', cache, '-type', 'f').trim()
+      expect(file.startsWith(cache + '/')).toBe(true)
+      expect(file.slice(cache.length)).toMatch(
+        /^\/[\da-f-]+\/tabiki-report\.txt$/,
+      )
+      expect(adb('su', '0', 'cat', file)).toBe(shown)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('8-report-menu')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+
+      const folder = file.slice(0, file.lastIndexOf('/'))
+      adb('su', '0', 'chmod', '500', folder)
+      try {
+        await page.evaluate(checkReportCleanup)
+        expect(adb('su', '0', 'ls', `/data/data/${APP}/cache`)).not.toContain(
+          'tabiki-exports',
+        )
+      } finally {
+        adb('su', '0', 'chmod', '700', folder)
+      }
+    },
+  )
 } catch (error) {
-  await picture('fault').catch(() => undefined)
+  // This picture must show a window of Android too.
+  await phone.screenshot({ path: `${OUT}/fault.png` }).catch(() => undefined)
   throw error
 } finally {
   await closeWithDriver(phone)

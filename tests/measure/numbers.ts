@@ -83,6 +83,11 @@ export function readExtra(output: string): Extra {
   return { name, value, unit, limit }
 }
 
+export function extraLines(file: string, output: string) {
+  if (file === 'packages.ts' && output === '') return []
+  return [readExtra(output)]
+}
+
 export function offlineBytes(folder: string) {
   const bytes = Number(readFileSync(join(folder, 'offline.txt'), 'utf8'))
   ok(Number.isSafeInteger(bytes) && bytes > 0)
@@ -116,10 +121,12 @@ if (import.meta.main) {
   const extra = readdirSync('tests/measure/extra')
     .filter((f) => f.endsWith('.ts'))
     .sort()
-    .map((file) =>
-      readExtra(
+    .flatMap((file) =>
+      extraLines(
+        file,
         execFileSync(process.execPath, [join('tests/measure/extra', file)], {
           encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'inherit'],
           maxBuffer: 4096,
           timeout: 60_000,
         }),

@@ -71,7 +71,7 @@ function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
       if (file) return prepareTicket(file)
       if (!canPrepare()) return false
       return prepareSavedTicket(ticket, async () =>
-        prepareTicket(await attachments.readAttachment(file_path)),
+        prepareTicket(await attachments.readTicket(file_path)),
       )
     }
     const ready = await prepare().catch((error: unknown) =>

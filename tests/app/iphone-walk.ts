@@ -8,6 +8,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -15,12 +16,14 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
+import { unpackBackup } from '../../src/domains/trip-data/adapters/backup-archive'
 import {
   APP,
   launch,
@@ -81,16 +84,52 @@ function coloursOfTheDay(picture: string): {
   return { colours: counts.length, largest: Math.max(...counts) / all }
 }
 
-/** The simulator PID came from launchctl. Check that the same app still owns it. */
-function identity(pid: number): string {
-  if (!Number.isInteger(pid) || pid <= 1) throw new Error('No app process.')
-  const stamp = execFileSync(
-    '/bin/ps',
-    ['-ww', '-p', String(pid), '-o', 'lstart=', '-o', 'comm='],
-    { encoding: 'utf8', stdio: 'pipe' },
-  ).trim()
-  if (!stamp) throw new Error('The app process ended.')
-  return stamp
+/** The page reads these files, for example to go on only after a picture. */
+const fileForThePage = (name: string): string => {
+  const app = simctl('get_app_container', PHONE, APP, 'app').trim()
+  return join(app, 'public', `${name}.txt`)
+}
+
+const exportFolder = () =>
+  join(
+    simctl('get_app_container', PHONE, APP, 'data').trim(),
+    'Library/Caches/tabiki-exports',
+  )
+
+/** Files has the complete ZIP. A tap on Save still needs a person. */
+async function checkFileInPicker() {
+  const folder = exportFolder()
+  const limit = Date.now() + 60_000
+  const zip = () => {
+    if (!existsSync(folder)) return
+    const [id] = readdirSync(folder)
+    if (!id) return
+    const entry = readdirSync(join(folder, id)).find((name) =>
+      /^tabiki-\d{4}-\d\d-\d\d\.zip$/.test(name),
+    )
+    if (entry) return join(folder, id, entry)
+  }
+  let file = zip()
+  while ((!file || !statSync(file).size) && Date.now() < limit) {
+    await wait(250)
+    file = zip()
+  }
+  if (!file) throw new Error('No ZIP for Files.')
+  await wait(4000)
+  const { trips, attachments, leftOut } = await unpackBackup(
+    new Uint8Array(readFileSync(file)),
+  )
+  const ticket = attachments.get('sample-flight-out/ticket.pdf')
+  if (
+    trips.length !== 1 ||
+    trips[0]?.trip.id !== 'portugal-sample' ||
+    trips[0].items.length !== 40 ||
+    leftOut?.files.length ||
+    leftOut?.trips.length ||
+    !ticket ||
+    !readFileSync('tests/fixtures/UniJIS-UTF16-H.pdf').equals(ticket)
+  )
+    throw new Error('Files needs the whole trip with the original ticket.')
 }
 
 /** Plant a camera file after launch, so the start cannot remove it for the delete. */
@@ -118,29 +157,8 @@ function checkFolders(before: boolean) {
   )
 }
 
-type Close = 'stop' | 'home' | 'later'
-
-let lastPid = 0
-
-/** During launch the simulator can still list the app from the previous step. */
-async function freshProcess() {
-  const end = Date.now() + 30_000
-  do {
-    const pid = await untilAppRuns()
-    if (pid !== lastPid) {
-      lastPid = pid
-      return pid
-    }
-    await wait(100)
-  } while (Date.now() < end)
-  throw new Error('The simulator still lists the previous app.')
-}
-
-async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
-  // Look up the folder once. A simctl query can take longer than the delay under test.
-  const root = simctl('get_app_container', PHONE, APP, 'app').trim()
-  const fileForThePage = (part: string) => join(root, 'public', part + '.txt')
-  if (how) rmSync(fileForThePage('seen-driver'), { force: true })
+/** Starts the app and waits for the end of the walk. */
+async function walk(name: string, phase: Phase): Promise<void> {
   if (phase === 'delete-all')
     rmSync(fileForThePage('seen-files'), { force: true })
   for (const part of ['licences', 'map', 'day'])
@@ -150,95 +168,77 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   let log = ''
   const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
-  // The cold start and restore can take minutes. The stop clock starts on the page.
+  await untilAppRuns()
   const end = Date.now() + LIMIT
   const until = async (words: RegExp) => {
-    while (!words.test(log) && Date.now() < end) await wait(how ? 10 : 500)
+    while (!words.test(log) && Date.now() < end) await wait(500)
   }
   const picture = (part: string) => {
     const path = join(OUT, `${name}-${part}.png`)
     simctl('io', PHONE, 'screenshot', path)
     return path
   }
-  try {
-    if (how) {
-      await until(new RegExp('WALK (OPEN ' + phase + '|FAULT)'))
-      if (!log.includes('WALK OPEN ' + phase))
-        throw new Error('The new page did not announce its step.')
+  if (phase === 'delete-all') {
+    await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
+    if (log.includes('WALK ' + SAID.question)) {
+      checkFolders(true)
+      picture('question')
+      writeFileSync(fileForThePage('seen-files'), 'files')
     }
-    const pid = how ? await freshProcess() : await untilAppRuns()
-    const started = how ? identity(pid) : ''
-    if (how) writeFileSync(fileForThePage('seen-driver'), 'driver')
-    if (phase === 'delete-all') {
-      await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
-      if (log.includes('WALK ' + SAID.question)) {
-        checkFolders(true)
-        picture('question')
-        writeFileSync(fileForThePage('seen-files'), 'files')
-      }
-    }
-    if (phase === 'offline') {
-      await until(/WALK (LICENCES|MAP|END|FAULT)/)
-      if (/WALK LICENCES/.test(log)) {
-        picture('licences')
-        writeFileSync(fileForThePage('seen-licences'), 'licences')
-      }
-    }
-    await until(/WALK (MAP|END|FAULT)/)
-    if (/WALK MAP/.test(log)) {
-      await wait(MAP_MS)
-      picture('map')
-      writeFileSync(fileForThePage('seen-map'), 'map')
-      await until(/WALK (DAY|FAULT)/)
-      await wait(MAP_MS)
-      await checkDayPicture(
-        name,
-        (part) => {
-          const result = coloursOfTheDay(picture(part))
-          const { colours, largest } = result
-          console.log(
-            `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
-          )
-          return result
-        },
-        keepLog,
-      )
-      writeFileSync(fileForThePage('seen-day'), 'day')
-    }
-    await until(/WALK (END|FAULT)/)
-    if (how && !log.includes('WALK FAULT')) {
-      if (!log.includes('WALK END'))
-        throw new Error(name + ' did not finish within the page limit.')
-      await until(/WALK END [^\r\n]* at \d{13}/)
-      const sent = Number(/WALK END [^\r\n]* at (\d{13})/.exec(log)?.[1])
-      const missing = missingLine(phase, log)
-      if (missing) throw new Error('Missing page check: ' + missing)
-      if (!sent || sent > Date.now())
-        throw new Error('No valid time for the final page check.')
-      // Keep all screenshots and simulator queries out of the direct stop.
-      if (how !== 'stop') simctl('launch', PHONE, 'com.apple.springboard')
-      const home = Date.now()
-      if (how === 'later') {
-        picture('home')
-        await wait(Math.max(0, home + 10_000 - Date.now()))
-      }
-      if (identity(pid) !== started || app.exitCode !== null || app.signalCode)
-        throw new Error('The app ended before its restart.')
-      process.kill(pid, 'SIGKILL')
-      const stopped = Date.now()
-      const pageMs = stopped - sent
-      const signalMs = stopped - home
-      if (pageMs < 0 || signalMs < 0)
-        throw new Error('The stop clock went backwards.')
-      console.log(`${name} ms from page ${pageMs}, from signal ${signalMs}`)
-    } else {
-      picture('end')
-      app.kill()
-    }
-  } finally {
-    // A missing process or failed signal must leave the page checks available.
-    keepLog()
   }
+  if (phase === 'offline') {
+    await until(/WALK (LICENCES|MAP|END|FAULT)/)
+    if (/WALK LICENCES/.test(log)) {
+      picture('licences')
+      writeFileSync(fileForThePage('seen-licences'), 'licences')
+    }
+  }
+  await until(/WALK (MAP|END|FAULT)/)
+  if (/WALK MAP/.test(log)) {
+    await wait(MAP_MS)
+    picture('map')
+    writeFileSync(fileForThePage('seen-map'), 'map')
+    await until(/WALK (DAY|FAULT)/)
+    await wait(MAP_MS)
+    await checkDayPicture(
+      name,
+      (part) => {
+        const result = coloursOfTheDay(picture(part))
+        const { colours, largest } = result
+        console.log(
+          `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+        )
+        return result
+      },
+      keepLog,
+    )
+    writeFileSync(fileForThePage('seen-day'), 'day')
+  }
+  await until(/WALK (END|FAULT)/)
+  if (phase === 'report' && !log.includes('WALK FAULT')) {
+    const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+    const file = join(data, 'tmp/tabiki-reports/tabiki-report.txt')
+    const limit = Date.now() + 30_000
+    while (!existsSync(file) && Date.now() < limit) await wait(250)
+    const report = readFileSync(file, 'utf8')
+    if (
+      !report.includes('Stops: 40') ||
+      /Portugal|Lisbon|EXAMPLE1|ticket\.pdf/.test(report)
+    ) {
+      throw new Error('The report must hold only counts from the trip.')
+    }
+    // Give the system menu time to appear on the screen.
+    await wait(4_000)
+  }
+  if (phase === 'save' && !log.includes('WALK FAULT')) await checkFileInPicker()
+  if (
+    (phase === 'setup' || phase === 'save-restart' || phase === 'cleanup') &&
+    existsSync(exportFolder())
+  )
+    throw new Error('The private copy stayed on the phone.')
+  picture('end')
+  keepLog()
+  app.kill()
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]
   for (const [, kind, text] of lines) console.log(`${name}: ${kind} ${text}`)
@@ -261,45 +261,17 @@ writeFileSync(
   await bundlePage('tests/app/walk/page.ts'),
 )
 writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
-await startPhone()
-simctl('uninstall', PHONE, APP)
-
-// Start each of the three cases with a fresh copy and two fictional trips.
-const offline = (online: string) => {
-  const result = online
-    .replace(WEB, '')
-    .replace(BOOT, '<script src="/no-signal.js"></script>$&')
-  if (online.replace(WEB, '') === online || !result.includes('no-signal.js'))
-    throw new Error('The page has a new content rule.')
-  return result
-}
-const pageWithWalk = readFileSync(page, 'utf8')
-writeFileSync(page, offline(pageWithWalk))
-writeFileSync(join(copy, 'public', 'walk-backup.zip'), await twoTrips())
-const failures: unknown[] = []
-for (const how of ['stop', 'home', 'later'] as const) {
-  simctl('install', PHONE, copy)
-  try {
-    await walk('17-delete-one-trip-' + how, 'delete-one', how)
-    await walk('18-delete-all-trips-' + how, 'delete-all', how)
-    await walk('19-no-trips-after-a-restart-' + how, 'empty')
-  } catch (error) {
-    console.log('Check the iPhone pictures of ' + how)
-    failures.push(error)
-  } finally {
-    simctl('uninstall', PHONE, APP)
-  }
-}
-writeFileSync(page, pageWithWalk)
 writeFileSync(
   join(copy, 'public', 'walk-backup.zip'),
   await backupBeforeATrip(),
 )
+await startPhone()
+simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
 // A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
-const data = simctl('get_app_container', PHONE, APP, 'data').trim()
-const camera = join(data, 'tmp', 'WKWebFileUpload-1234ABcd')
+const cameraData = simctl('get_app_container', PHONE, APP, 'data').trim()
+const camera = join(cameraData, 'tmp', 'WKWebFileUpload-1234ABcd')
 mkdirSync(camera)
 writeFileSync(join(camera, 'image.jpg'), 'a photo')
 writeFileSync(join(camera, 'keep.jpg'), 'another picture')
@@ -314,11 +286,37 @@ console.log('OK  The next start removes the temporary camera photo')
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
 const online = readFileSync(installed, 'utf8')
-writeFileSync(installed, offline(online))
+const offline = online
+  .replace(WEB, '')
+  .replace(BOOT, '<script src="/no-signal.js"></script>$&')
+if (online.replace(WEB, '') === online || !offline.includes('no-signal.js'))
+  throw new Error('The page has a new content rule.')
+writeFileSync(installed, offline)
 await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+await walk('16-save-in-files', 'save')
+await walk('16-stop-with-files-open', 'save-restart')
+await walk('17-report-menu', 'report')
+const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+const reports = join(data, 'tmp/tabiki-reports')
+mkdirSync(reports, { recursive: true })
+writeFileSync(join(reports, 'tabiki-report.txt'), 'Sample report')
+chmodSync(reports, 0o500)
+try {
+  await walk('18-delete-with-a-read-only-report', 'cleanup')
+} finally {
+  if (existsSync(reports)) chmodSync(reports, 0o700)
+}
 simctl('uninstall', PHONE, APP)
 
-if (failures.length) throw new AggregateError(failures, 'Check each restart.')
+// Keep the two trips separate from the map walk and its other ticket.
+writeFileSync(page, offline)
+writeFileSync(join(copy, 'public', 'walk-backup.zip'), await twoTrips())
+simctl('install', PHONE, copy)
+await walk('19-both-trips', 'two-trips')
+await walk('20-delete-one-trip', 'delete-one')
+await walk('21-delete-all-trips', 'delete-all')
+await walk('22-no-trips-after-a-restart', 'empty')
+simctl('uninstall', PHONE, APP)

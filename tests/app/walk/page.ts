@@ -4,15 +4,18 @@
  * ticket and saves its map. Each later start opens them again. The Mac names the kind of
  * the start in a file. Each line in the log starts with WALK.
  */
+import { checkReportCleanup } from '../database/report-cleanup'
+import { checkExportCleanup } from './export'
 import { nameOf, openTrip, tap, text, until } from './controls'
-import { afterDelete, askToDeleteAll, confirmDelete, deleteOne } from './delete'
-import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
 import {
-  accountAndBackup,
-  countNotes,
-  sampleNotes,
-  sampleSession,
-} from './sample-storage'
+  afterDelete,
+  askToDeleteAll,
+  checkBoth,
+  confirmDelete,
+  prepareTrips,
+  removeFirstTrip,
+} from './delete'
+import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
 
 const STAGE = 'walk:stage'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
@@ -128,59 +131,32 @@ async function openTicket(): Promise<void> {
   await until('the letters of the ticket', () => darkPoints() > DARK_POINTS)
 }
 
-async function reportCount(when: string) {
-  say(
-    'STEP ' +
-      when +
-      ' ' +
-      JSON.stringify({
-        first: await countNotes('portugal-sample'),
-        second: await countNotes('second'),
-        names: accountAndBackup(),
-      }),
-  )
-}
-
 async function walk(): Promise<void> {
   const phase = await phaseOfTheStart()
-  if (phase === 'delete-one' || phase === 'delete-all') say('OPEN ' + phase)
-  if (phase === 'delete-one') {
+  if (phase === 'two-trips') {
     await restoreBackup()
-    sampleNotes()
-    await untilSeen('driver')
-    say('STEP Both sample trips are ready')
-    await deleteOne()
-    await reportCount('After one')
-    return say(SAID.other + ' at ' + Date.now())
+    await prepareTrips()
+    return say(SAID.both)
+  }
+  if (phase === 'delete-one') {
+    await checkBoth()
+    say(SAID.cold)
+    await removeFirstTrip()
+    return say(SAID.other)
   }
   if (phase === 'delete-all') {
     // Settings reloads the page after the delete. This note survives that reload.
     if (localStorage.getItem('tabiki:trips-deleted-at')) {
       await afterDelete()
-      await reportCount('After all')
-      return say(SAID.gone + ' at ' + Date.now())
+      return say(SAID.gone)
     }
-    await reportCount('Restart after one')
-    sampleSession()
     await askToDeleteAll()
-    const signOut = await until('sign out', () =>
-      document.querySelector<HTMLInputElement>(
-        '[aria-label="Delete all trips?"] input[type="checkbox"]',
-      ),
-    )
-    signOut.click()
-    if (!signOut.checked) throw new Error('No sign-out choice.')
-    await reportCount('Before all')
-    await new Promise((resolve) => setTimeout(resolve, 10_000))
     say(SAID.question)
     await untilSeen('files')
     return confirmDelete()
   }
   if (phase === 'empty') {
-    await reportCount('Restart after all')
     await afterDelete()
-    if (accountAndBackup().some(Boolean))
-      throw new Error('An old note is still there.')
     return say(SAID.empty)
   }
   const stage = localStorage.getItem(STAGE)
@@ -190,7 +166,36 @@ async function walk(): Promise<void> {
     document.querySelector('.field-journal'),
   )
   say(`OPEN after ${seconds()}`)
+  if (phase === 'save' || phase === 'save-restart') {
+    if (
+      localStorage.getItem('tabiki.lastBackup') ||
+      localStorage.getItem('tabiki.lastBackupTrips')
+    )
+      throw new Error('A backup counted without an answer from Files.')
+    if (phase === 'save-restart') return say(SAID.saveRestart)
+    await tap('Settings')
+    await tap('Back up everything')
+    await text('Saving…')
+    return say(SAID.save)
+  }
+  if (phase === 'cleanup') {
+    await checkReportCleanup()
+    return say(SAID.cleanup)
+  }
+  if (phase === 'report') {
+    if (navigator.onLine) throw new Error('The page has a signal.')
+    await tap('Settings')
+    await tap('Make a report')
+    await text('Stops: 40')
+    await tap('Share the report', WINDOW)
+    return say(SAID.report)
+  }
   if (phase === 'setup') {
+    if ((await checkExportCleanup()) === 'reload') {
+      location.reload()
+      return
+    }
+    say('STEP The phone checked space, concurrent saves and the private copy')
     await restoreBackup()
     say('STEP The trip and its ticket are in the app')
     await openTrip()

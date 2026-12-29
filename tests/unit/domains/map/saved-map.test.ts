@@ -106,6 +106,14 @@ it('restores a verified manifest and clears readiness when a tile disappears', a
   expect(request).not.toHaveBeenCalled()
 })
 
+it('saves a removable map in the phone app without asking the browser', async () => {
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+  const map = await saveMap(trip, area, { request })
+  expect(map.persistent).toBe(false)
+  expect(persist).not.toHaveBeenCalled()
+  expect(await restoreMap(trip)).toEqual(map)
+})
+
 it.each(['declined', 'unsupported', 'error'])(
   'keeps a readable map when persistence is %s',
   async (reason) => {

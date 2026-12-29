@@ -4,44 +4,17 @@ import { cacheKey } from '@/shared/cache-key'
 import { tripDatabase } from '@/shared/db/PhoneSqliteAdapter'
 import { checkCopies, type Copies } from './check-copies'
 import { openTrip, tap, text, until } from './controls'
+import {
+  checkMaps,
+  checkSession,
+  sampleSession,
+  saveMaps,
+} from './sample-storage'
 
-const trips = ['portugal-sample', 'second']
-const key = (id: string) => 'tabiki:saved-map:' + id
-const tile = () => cacheKey('/__map/0/0/0')
 const all = 'Delete all trips'
 const question = '[role="group"][aria-label="Delete all trips?"]'
 
-/** One tile per trip, as in delete-trip.spec.ts. No map server is involved. */
-async function saveMaps() {
-  for (const trip of trips) {
-    const cache = 'tabiki-map-' + trip + ':' + crypto.randomUUID()
-    const headers = { 'Content-Length': String(trip.length) }
-    await (
-      await caches.open(cache)
-    ).put(tile(), new Response(trip, { headers }))
-    localStorage.setItem(
-      key(trip),
-      JSON.stringify({
-        trip,
-        cache,
-        persistent: true,
-        tiles: ['0/0/0'],
-        lengths: [trip.length],
-        maxZoom: 14,
-        overviewZoom: 0,
-        stops: [],
-        styleVersion: 1,
-        version: '20261220_080001_pt',
-        storageBytes: trip.length,
-        downloadBytes: trip.length,
-        metadataBytes: null,
-        savedAt: '2026-12-27T09:00:00Z',
-      }),
-    )
-  }
-}
-
-async function checkFiles(left: Copies) {
+async function check(left: Copies) {
   if (navigator.onLine) throw new Error('The delete walk needs flight mode.')
   const files = phoneFiles()
   await checkCopies(left, {
@@ -49,31 +22,7 @@ async function checkFiles(left: Copies) {
     get: files.get,
     paths: files.paths,
   })
-}
-
-/** Check the surviving files before any map check or a new install. */
-export const checkKeptFiles = () => checkFiles('second')
-
-async function check(left: Copies) {
-  await checkFiles(left)
-  const maps = new Set(
-    (await caches.keys()).filter((name) => name.startsWith('tabiki-map-')),
-  )
-  for (const trip of trips) {
-    const record = localStorage.getItem(key(trip))
-    if (left === 'both' || left === trip) {
-      if (!record) throw new Error('Missing map of ' + trip)
-      const { cache } = JSON.parse(record)
-      if (!maps.delete(cache)) throw new Error('Missing cache of ' + trip)
-      const saved = await (await caches.open(cache)).match(tile())
-      if (
-        saved?.headers.get('Content-Length') !== String(trip.length) ||
-        (await saved.text()) !== trip
-      )
-        throw new Error('Wrong tile for ' + trip)
-    } else if (record) throw new Error('The map record stayed for ' + trip)
-  }
-  if (maps.size) throw new Error('A map cache stayed on the phone.')
+  await checkMaps(left)
 }
 
 /** The test starts in Settings, after the restore of twoTrips(). */
@@ -85,14 +34,19 @@ export async function prepareTrips() {
     () => localStorage.getItem('trkip:theme') === 'dark',
   )
   await saveMaps()
+  await tap('Trips')
+  await checkBoth()
 }
 
-export const checkBoth = () => check('both')
-export const checkSecond = () => check('second')
-
-export async function deleteOne() {
-  await prepareTrips()
-  await removeFirstTrip()
+/** Run once before closing the app and again before the first delete. */
+export async function checkBoth() {
+  await until(
+    'both sample trips',
+    () =>
+      document.querySelector('[data-trip-id="portugal-sample"]') &&
+      document.querySelector('[data-trip-id="second"]'),
+  )
+  await check('both')
 }
 
 export async function removeFirstTrip() {
@@ -130,6 +84,7 @@ async function otherTrip() {
 /** Run after a complete stop. Leave the final question for the phone driver. */
 export async function askToDeleteAll() {
   await otherTrip()
+  sampleSession()
   await tap('Settings')
   await tap(all)
   await tap('Keep my trips', question)
@@ -149,7 +104,14 @@ export async function askToDeleteAll() {
     await old.getFileHandle('old.pdf', { create: true })
   }
   await tap(all)
-  await until('the last question', () => document.querySelector(question))
+  const signOut = await until('the sign-out choice', () =>
+    document.querySelector<HTMLInputElement>(
+      question + ' input[type="checkbox"]',
+    ),
+  )
+  signOut.click()
+  if (!signOut.checked) throw new Error('No sign-out choice.')
+  checkSession(true)
 }
 
 export const confirmDelete = () => tap(all, question)
@@ -159,6 +121,7 @@ export async function afterDelete() {
   await tap('Trips')
   await text('No trips yet.')
   await check('none')
+  checkSession(false)
   if (localStorage.getItem('trkip:theme') !== 'dark')
     throw new Error('Lost the theme.')
   if (await caches.has('old-trip-files'))

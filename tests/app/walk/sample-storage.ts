@@ -1,14 +1,65 @@
 /** Synthetic local data for the two phone walks. No server or real session. */
-export function sampleNotes() {
+import { cacheKey } from '@/shared/cache-key'
+import type { Copies } from './check-copies'
+
+const trips = ['portugal-sample', 'second']
+const key = (id: string) => 'tabiki:saved-map:' + id
+const tile = () => cacheKey('/__map/0/0/0')
+
+/** One tile per trip, as in delete-trip.spec.ts. No map server is involved. */
+export async function saveMaps() {
   if (navigator.onLine) throw new Error('The samples need flight mode.')
-  for (const id of ['portugal-sample', 'second']) {
-    localStorage.setItem('tabiki:walks:' + id, '[]')
-    localStorage.setItem('tabiki:seen-plan:' + id, '[]')
+  for (const trip of trips) {
+    const cache = 'tabiki-map-' + trip + ':' + crypto.randomUUID()
+    const headers = { 'Content-Length': String(trip.length) }
+    await (
+      await caches.open(cache)
+    ).put(tile(), new Response(trip, { headers }))
     localStorage.setItem(
-      'trkip:map:viewport:' + id,
-      JSON.stringify({ center: [-9, 39], zoom: 8, pitch: 0, bearing: 0 }),
+      key(trip),
+      JSON.stringify({
+        trip,
+        cache,
+        persistent: true,
+        tiles: ['0/0/0'],
+        lengths: [trip.length],
+        maxZoom: 14,
+        overviewZoom: 0,
+        stops: [],
+        styleVersion: 1,
+        version: '20261220_080001_pt',
+        storageBytes: trip.length,
+        downloadBytes: trip.length,
+        metadataBytes: null,
+        savedAt: '2026-12-27T09:00:00Z',
+      }),
     )
   }
+}
+
+/** Read a named cache without opening or creating it. */
+export async function checkMaps(left: Copies) {
+  const maps = new Set(
+    (await caches.keys()).filter((name) => name.startsWith('tabiki-map-')),
+  )
+  for (const trip of trips) {
+    const record = localStorage.getItem(key(trip))
+    if (left === 'both' || left === trip) {
+      if (!record) throw new Error('Missing map of ' + trip)
+      const { cache } = JSON.parse(record)
+      if (!maps.delete(cache) || !cache.startsWith('tabiki-map-' + trip + ':'))
+        throw new Error('Missing cache of ' + trip)
+      const saved = await caches.match(tile(), { cacheName: cache })
+      if (
+        !saved?.ok ||
+        saved.headers.get('Content-Length') !== String(trip.length) ||
+        (await saved.text()) !== trip
+      )
+        throw new Error('Wrong tile for ' + trip)
+    } else if (record !== null)
+      throw new Error('The map record stayed for ' + trip)
+  }
+  if (maps.size) throw new Error('A map cache stayed on the phone.')
 }
 
 export function sampleSession() {
@@ -31,45 +82,9 @@ export function sampleSession() {
   )
 }
 
-/** Count each part separately. Opening a missing cache would create it. */
-export async function countNotes(id: string) {
-  const maps = (await caches.keys()).filter((name) =>
-    name.startsWith('tabiki-map-' + id + ':'),
-  )
-  let entries = 0
-  let tiles = 0
-  let matching = 0
-  for (const name of maps) {
-    if (!(await caches.has(name))) continue
-    const cache = await caches.open(name)
-    for (const key of await cache.keys()) {
-      entries++
-      const response = await cache.match(key)
-      if (response?.ok) {
-        tiles++
-        if ((await response.text()) === id) matching++
-      }
-    }
+export function checkSession(present: boolean) {
+  for (const name of ['tabiki.lastBackupTrips', 'tabiki:planner-session']) {
+    if ((localStorage.getItem(name) !== null) !== present)
+      throw new Error('Check the backup list and the test sign-in.')
   }
-  return {
-    caches: maps.length,
-    entries,
-    tiles,
-    matching,
-    map: Number(localStorage.getItem('tabiki:saved-map:' + id) !== null),
-    walks: Number(localStorage.getItem('tabiki:walks:' + id) !== null),
-    view: Number(localStorage.getItem('trkip:map:viewport:' + id) !== null),
-    plan: Number(localStorage.getItem('tabiki:seen-plan:' + id) !== null),
-    coming: Number(
-      (localStorage.getItem('tabiki:coming-trips') ?? '').includes(
-        '"' + id + '"',
-      ),
-    ),
-  }
-}
-
-export function accountAndBackup() {
-  return ['tabiki.lastBackupTrips', 'tabiki:planner-session'].map((name) =>
-    Number(localStorage.getItem(name) !== null),
-  )
 }

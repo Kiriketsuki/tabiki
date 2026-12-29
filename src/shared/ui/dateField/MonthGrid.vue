@@ -4,16 +4,16 @@ import { computed, nextTick, ref } from 'vue'
 import {
   addDays,
   addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  format,
+  eachDayOfMonth,
+  formatIsoDate,
+  formatLongDate,
+  formatMonthYear,
   isBefore,
   isSameDay,
   isSameMonth,
-  isValid,
-  parse,
+  parseIsoDate,
   startOfMonth,
-} from 'date-fns'
+} from '@/shared/date-helpers'
 
 const WEEKDAY_LABELS = [
   'Sun',
@@ -39,32 +39,18 @@ const emit = defineEmits<{
 }>()
 
 const monthStart = computed(() => startOfMonth(props.month))
-const monthEnd = computed(() => endOfMonth(props.month))
 
-const days = computed(() =>
-  eachDayOfInterval({
-    start: monthStart.value,
-    end: monthEnd.value,
-  }),
+const days = computed(() => eachDayOfMonth(monthStart.value))
+
+const selectedDay = computed(() =>
+  props.selectedDate ? parseIsoDate(props.selectedDate) : null,
 )
 
-const selectedDay = computed(() => {
-  if (!props.selectedDate) return null
-  const parsed = parse(props.selectedDate, 'yyyy-MM-dd', new Date())
-  return isValid(parsed) ? parsed : null
-})
+const minDay = computed(() => (props.min ? parseIsoDate(props.min) : null))
 
-const minDay = computed(() => {
-  if (!props.min) return null
-  const parsed = parse(props.min, 'yyyy-MM-dd', new Date())
-  return isValid(parsed) ? parsed : null
-})
-
-const startDay = computed(() => {
-  if (!props.tripStart) return null
-  const parsed = parse(props.tripStart, 'yyyy-MM-dd', new Date())
-  return isValid(parsed) ? parsed : null
-})
+const startDay = computed(() =>
+  props.tripStart ? parseIsoDate(props.tripStart) : null,
+)
 
 const isTripStart = (date: Date): boolean =>
   startDay.value !== null && isSameDay(date, startDay.value)
@@ -160,7 +146,7 @@ async function handleDayKeydown(event: KeyboardEvent, day: Date) {
         <span aria-hidden="true"><FieldIcon name="back" /></span>
       </button>
       <p class="month-grid__label" aria-live="polite">
-        {{ format(month, 'MMMM yyyy') }}
+        {{ formatMonthYear(month) }}
       </p>
       <button
         type="button"
@@ -186,7 +172,7 @@ async function handleDayKeydown(event: KeyboardEvent, day: Date) {
       ref="gridRef"
       class="month-grid__days"
       role="group"
-      :aria-label="format(month, 'MMMM yyyy')"
+      :aria-label="formatMonthYear(month)"
     >
       <span
         v-for="cell in leadingEmptyCells"
@@ -206,15 +192,15 @@ async function handleDayKeydown(event: KeyboardEvent, day: Date) {
           'month-grid__day--disabled': isBeforeMin(date),
         }"
         :disabled="isBeforeMin(date)"
-        :aria-label="format(date, 'EEEE, d MMMM yyyy')"
+        :aria-label="formatLongDate(date)"
         :aria-pressed="isSelected(date)"
         :tabindex="isTabDay(date) ? 0 : -1"
-        :data-iso="format(date, 'yyyy-MM-dd')"
+        :data-iso="formatIsoDate(date)"
         data-testid="month-grid-day"
         @keydown="handleDayKeydown($event, date)"
         @click="emit('select', date)"
       >
-        {{ format(date, 'd') }}
+        {{ date.getDate() }}
       </button>
       <span
         v-for="cell in trailingEmptyCells"

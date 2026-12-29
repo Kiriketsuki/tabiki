@@ -4,11 +4,11 @@ import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
-import { downloadZip } from '@/domains/trip-data/adapters/zip-adapter'
+import { downloadBlob } from '@/shared/download'
 import { PHONES, resetPhone, setPhone } from '@test/helpers/phone-time'
 
-vi.mock('@/domains/trip-data/adapters/zip-adapter', () => ({
-  downloadZip: vi.fn(),
+vi.mock('@/shared/download', () => ({
+  downloadBlob: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ it('shares the ZIP file and reminds the planner after seven days', async () => {
       }),
     ],
   })
-  expect(downloadZip).not.toHaveBeenCalled()
+  expect(downloadBlob).not.toHaveBeenCalled()
   expect(backupDue(lastBackup())).toBe(false)
   vi.advanceTimersByTime(7 * 86400000)
   expect(backupDue(lastBackup())).toBe(true)
@@ -51,7 +51,7 @@ it('leaves the reminder unchanged when the planner cancels sharing', async () =>
     share: vi.fn().mockRejectedValue(new DOMException('Cancel', 'AbortError')),
   })
   expect(await saveBackup(new Uint8Array())).toBe('cancelled')
-  expect(downloadZip).not.toHaveBeenCalled()
+  expect(downloadBlob).not.toHaveBeenCalled()
   expect(lastBackup()).toBeNull()
 })
 
@@ -62,7 +62,7 @@ it('keeps the reminder when the phone cannot fit the shared backup', async () =>
     share: vi.fn().mockRejectedValue(full),
   })
   await expect(saveBackup(new Uint8Array())).rejects.toBe(full)
-  expect(downloadZip).not.toHaveBeenCalled()
+  expect(downloadBlob).not.toHaveBeenCalled()
   expect(lastBackup()).toBeNull()
 })
 
@@ -74,7 +74,7 @@ it('downloads the ZIP if sharing fails or is unavailable', async () => {
   expect(await saveBackup(new Uint8Array())).toBe('download')
   vi.stubGlobal('navigator', {})
   expect(await saveBackup(new Uint8Array())).toBe('download')
-  expect(downloadZip).toHaveBeenCalledTimes(2)
+  expect(downloadBlob).toHaveBeenCalledTimes(2)
   expect(lastBackup()).toBeTruthy()
 })
 
@@ -92,9 +92,9 @@ it.each(PHONES)(
     try {
       await saveBackup(new Uint8Array())
       await saveBackup(new Uint8Array(), 'trip')
-      expect(vi.mocked(downloadZip).mock.calls.map(([, name]) => name)).toEqual(
-        [`tabiki-${phone.today}.zip`, `tabiki-trip-${phone.today}.zip`],
-      )
+      expect(
+        vi.mocked(downloadBlob).mock.calls.map(([, name]) => name),
+      ).toEqual([`tabiki-${phone.today}.zip`, `tabiki-trip-${phone.today}.zip`])
     } finally {
       resetPhone()
     }

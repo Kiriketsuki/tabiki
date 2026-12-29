@@ -20,7 +20,10 @@ def privacy(folder):
     answers = read_plist(folder / "PrivacyInfo.xcprivacy")
     check(answers["NSPrivacyTracking"], False, "tracking")
     check(answers["NSPrivacyTrackingDomains"], [], "tracking domains")
-    check(answers["NSPrivacyAccessedAPITypes"], [], "APIs that need a reason")
+    check(answers["NSPrivacyAccessedAPITypes"], [{
+        "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+        "NSPrivacyAccessedAPITypeReasons": ["E174.1"],
+    }], "space for the private copy and the file in Files")
     fields = answers["NSPrivacyCollectedDataTypes"]
     names = ["EmailAddress", "OtherDataTypes", "ProductInteraction", "UserID"]
     check(sorted(f["NSPrivacyCollectedDataType"] for f in fields),
@@ -59,6 +62,8 @@ def archive(path):
     config = json.loads((app / "capacitor.config.json").read_text())
     check(config["appId"], info["CFBundleIdentifier"], "Capacitor identifier")
     check(config["appName"], info["CFBundleDisplayName"], "Capacitor name")
+    logging = config.get("ios", {}).get("loggingBehavior", config.get("loggingBehavior"))
+    check(logging, "none", "the bridge log")
     print("Tabiki for iPhone", info["CFBundleShortVersionString"], info["CFBundleVersion"])
 
 

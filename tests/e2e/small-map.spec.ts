@@ -56,6 +56,10 @@ const signalReturns = (page: Page) =>
 const offer = (page: Page) =>
   page.getByRole('button', { name: 'Save the map for use without a signal' })
 
+/** Without a service worker, a new page load empties the caches of WebKit. */
+const openToday = (page: Page) =>
+  page.getByRole('link', { name: 'Today', exact: true }).tap()
+
 test('the text shows while the map code is still blocked, and nothing jumps', async ({
   page,
 }) => {
@@ -145,12 +149,99 @@ for (const browser of ['this browser', 'Chrome before version 130']) {
     await checkIn(page)
     await page.goto('/settings')
     await saveTiles(page, TRIP, [PORTO_HOTEL])
-    // Without a service worker, a new page load empties the caches of WebKit.
-    await page.getByRole('link', { name: 'Today', exact: true }).tap()
+    await openToday(page)
     await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
     expect(requests).toEqual([])
   })
 }
+
+for (const loss of ['a tile before opening Today', 'the cache on return']) {
+  test(`Today notices the loss of ${loss} even when the list stays`, async ({
+    page,
+  }) => {
+    const requests = await serveTiles(page)
+    await noSignal(page)
+    await checkIn(page)
+    await page.goto('/settings')
+    await saveTiles(page, TRIP, [PORTO_HOTEL])
+    const onReturn = loss === 'the cache on return'
+    if (onReturn) {
+      await openToday(page)
+      await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+    }
+    const removed = await page.evaluate(
+      async ({ trip, onReturn }) => {
+        const name = (await caches.keys()).find((key) =>
+          key.startsWith(`tabiki-map-${trip}:`),
+        )
+        if (!name) throw new Error('The map is missing before the test.')
+        if (onReturn) return caches.delete(name)
+        const cache = await caches.open(name)
+        const [tile] = await cache.keys()
+        return cache.delete(tile)
+      },
+      { trip: TRIP, onReturn },
+    )
+    expect(removed).toBe(true)
+    if (onReturn)
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange')),
+      )
+    else await openToday(page)
+
+    await expect
+      .soft(figure(page))
+      .toContainText('No signal. Save the map on the Plan page next time.')
+    if (onReturn)
+      await figure(page).screenshot({
+        path: 'pictures/today-after-map-loss.png',
+      })
+    expect(requests).toEqual([])
+    await signalReturns(page)
+    await expect(offer(page)).toBeVisible()
+    await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+  })
+}
+
+test('the signal goes away while Today checks a missing tile', async ({
+  page,
+}) => {
+  const requests = await serveTiles(page)
+  await checkIn(page)
+  await page.goto('/settings')
+  await saveTiles(page, TRIP, [PORTO_HOTEL])
+  await page.evaluate(() => {
+    const match = Cache.prototype.match
+    Cache.prototype.match = async function (key, options) {
+      if (typeof key !== 'string' || !key.includes('/__map/'))
+        return match.call(this, key, options)
+      Cache.prototype.match = match
+      await new Promise<void>((resume) => {
+        document.documentElement.dataset.checkingTile = 'yes'
+        window.addEventListener('test:missing-tile', () => resume(), {
+          once: true,
+        })
+      })
+      return undefined
+    }
+  })
+  await openToday(page)
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-checking-tile',
+    'yes',
+  )
+  await expect(page.locator('.today-map__pin')).toBeVisible()
+  await expect(offer(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => false })
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('test:missing-tile'))
+  })
+  await expect(figure(page)).toContainText(
+    'No signal. Save the map on the Plan page next time.',
+  )
+  expect(requests).toEqual([])
+})
 
 test('without a signal and without a saved map the box gives the reason', async ({
   page,
@@ -183,7 +274,7 @@ test('a stop outside the saved map has its own reason', async ({ page }) => {
   await checkIn(page)
   await page.goto('/settings')
   await saveTiles(page, TRIP, [{ lat: 38.7101, lng: -9.1375 }])
-  await page.goto(TODAY)
+  await openToday(page)
   await expect(figure(page)).toContainText(
     'No signal. This stop is outside your saved map.',
   )

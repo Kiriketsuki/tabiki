@@ -1,63 +1,72 @@
 import { expect, test, type Page } from '@playwright/test'
-import { importSample, stubNetwork } from '@test/helpers/real-database'
+import {
+  importSample,
+  previewSample,
+  stubNetwork,
+} from '@test/helpers/real-database'
 
 // These tests use the real database. They must not set window.__e2e_db__.
 
 const TRIP_NAME = 'Portugal Sample'
 
-// The app saves the routes of a new trip one by one after the import, so a save
-// is always in progress when these tests stop the page. The old storage file
-// could not repair a save that stopped after its fourth write.
+// The import of a second trip is one save with about 25 writes. These tests stop the
+// page in the middle of it. The old storage file could not repair a save that stopped
+// after its fourth write.
 const LAST_WRITE_OF_A_SAVE = 4
 const RELOAD_AT_WRITES = [2, 11, 23]
+const HIT_KEY = 'save-safety-hit'
+const DONE_KEY = 'save-safety-reloaded'
 
 /**
  * Lets the next save make its n-th write, then stops all storage requests. The
  * browser commits the writes that it already has, and the page reloads.
  */
 async function dieAfterWriteOfSave(page: Page, lastWrite: number) {
-  const reloaded = page.waitForEvent('domcontentloaded')
-  await page.evaluate((target) => {
-    const { put, delete: remove } = IDBObjectStore.prototype
-    const { transaction } = IDBDatabase.prototype
+  await page.evaluate(
+    ({ target, hitKey }) => {
+      sessionStorage.removeItem(hitKey)
+      const { put, delete: remove } = IDBObjectStore.prototype
+      const { transaction } = IDBDatabase.prototype
 
-    let save: IDBTransaction | null = null
-    let writes = 0
-    let dead = false
-    const stopIfDead = () => {
-      if (dead) throw new Error('This page is gone.')
-    }
-
-    IDBDatabase.prototype.transaction = function (...args) {
-      stopIfDead()
-      return transaction.apply(this, args)
-    }
-    IDBObjectStore.prototype.delete = function (query) {
-      stopIfDead()
-      return remove.call(this, query)
-    }
-    IDBObjectStore.prototype.put = function (value: unknown) {
-      stopIfDead()
-      const request = put.call(this, value)
-      if (save === null) {
-        save = this.transaction
-        save.addEventListener('complete', () => {
-          dead = true
-          window.location.reload()
-        })
+      let save: IDBTransaction | null = null
+      let writes = 0
+      let dead = false
+      const stopIfDead = () => {
+        if (dead) throw new Error('This page is gone.')
       }
-      if (this.transaction === save) {
-        writes += 1
-        if (writes === target) {
-          request.addEventListener('success', () => {
+
+      IDBDatabase.prototype.transaction = function (...args) {
+        stopIfDead()
+        return transaction.apply(this, args)
+      }
+      IDBObjectStore.prototype.delete = function (query) {
+        stopIfDead()
+        return remove.call(this, query)
+      }
+      IDBObjectStore.prototype.put = function (value: unknown) {
+        stopIfDead()
+        const request = put.call(this, value)
+        if (save === null) {
+          save = this.transaction
+          save.addEventListener('complete', () => {
             dead = true
+            window.location.reload()
           })
         }
+        if (this.transaction === save) {
+          writes += 1
+          if (writes === target) {
+            request.addEventListener('success', () => {
+              sessionStorage.setItem(hitKey, String(target))
+              dead = true
+            })
+          }
+        }
+        return request
       }
-      return request
-    }
-  }, lastWrite)
-  await reloaded
+    },
+    { target: lastWrite, hitKey: HIT_KEY },
+  )
 }
 
 /**
@@ -73,12 +82,26 @@ function reloadAtWrite(target: number): void {
     const request = put.call(this, value)
     writes += 1
     if (writes === target) {
-      sessionStorage.setItem(DONE_KEY, 'yes')
+      sessionStorage.setItem(DONE_KEY, String(target))
       window.location.reload()
     }
     return request
   }
 }
+
+/** Imports the trip, and stops before the import of a copy with a new name. */
+async function prepareSecondImport(page: Page): Promise<void> {
+  await importSample(page)
+  await previewSample(page, (_name, text) =>
+    text
+      .replace(/^(slug|trip): portugal-sample$/m, '$1: lisbon-again')
+      .replace(/^name: Portugal Sample$/m, 'name: Lisbon again'),
+  )
+  await expect(importButton(page)).toBeEnabled()
+}
+
+const importButton = (page: Page) =>
+  page.getByRole('button', { name: 'Import', exact: true })
 
 async function expectTripOnTwoLoads(page: Page): Promise<void> {
   // The first load can repair the database. The second load proves the result.
@@ -99,8 +122,14 @@ test.describe('Save safety with the real database', () => {
     page,
   }) => {
     await stubNetwork(page)
-    await importSample(page)
+    await prepareSecondImport(page)
     await dieAfterWriteOfSave(page, LAST_WRITE_OF_A_SAVE)
+    const reloaded = page.waitForEvent('domcontentloaded')
+    await importButton(page).click()
+    await reloaded
+    expect(
+      await page.evaluate((key) => sessionStorage.getItem(key), HIT_KEY),
+    ).toBe(String(LAST_WRITE_OF_A_SAVE))
     await expectTripOnTwoLoads(page)
   })
 
@@ -109,10 +138,14 @@ test.describe('Save safety with the real database', () => {
       page,
     }) => {
       await stubNetwork(page)
-      await importSample(page)
-      const reloaded = page.waitForEvent('domcontentloaded')
+      await prepareSecondImport(page)
       await page.evaluate(reloadAtWrite, target)
+      const reloaded = page.waitForEvent('domcontentloaded')
+      await importButton(page).click()
       await reloaded
+      expect(
+        await page.evaluate((key) => sessionStorage.getItem(key), DONE_KEY),
+      ).toBe(String(target))
       await expectTripOnTwoLoads(page)
     })
 
@@ -126,6 +159,9 @@ test.describe('Save safety with the real database', () => {
         const [load] = performance.getEntriesByType('navigation')
         return (load as PerformanceNavigationTiming).type === 'reload'
       })
+      expect(
+        await page.evaluate((key) => sessionStorage.getItem(key), DONE_KEY),
+      ).toBe(String(target))
       await importSample(page)
       await expectTripOnTwoLoads(page)
     })

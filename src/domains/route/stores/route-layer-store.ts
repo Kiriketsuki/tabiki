@@ -3,6 +3,7 @@ import { routeStop } from '@/domains/route/services/route-stop'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { saveError } from '@/shared/db/storage-full'
 import { logger } from '@/shared/logger'
+import { withoutNoPlace } from '@/shared/point'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
@@ -12,7 +13,10 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
 import { makeRouteId } from '@/domains/route/models/persisted'
-import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
+import {
+  RouteRepository,
+  type GuardedRouteUpsert,
+} from '@/domains/route/repositories/RouteRepository'
 import {
   RouteComputeService,
   type RouteCandidate,
@@ -29,6 +33,7 @@ interface RouteRepositoryContract {
   saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
+  upsertMany(routes: readonly GuardedRouteUpsert[]): Promise<void>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
   deleteMany(ids: readonly string[]): Promise<void>
 }
@@ -252,6 +257,17 @@ function isNewerInStore(
   return hasOtherChoice || stored.updated_at > line.updated_at
 }
 
+function storedStopCoords(item: PersistedItem): {
+  readonly lat: number | null
+  readonly lng: number | null
+} {
+  const location = item.location && withoutNoPlace(item.location)
+  return {
+    lat: location?.lat ?? null,
+    lng: location?.lng ?? null,
+  }
+}
+
 export const useRouteLayerStore = defineStore('route-layer', () => {
   const context = useTripContextStore()
 
@@ -274,9 +290,26 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   let obsoleteRouteIds = new Set<string>()
   /** The computed lines that the database does not hold. They stay on the map. */
   let unsavedRoutes = new Map<string, PersistedRoute>()
+  let flushActiveBatch: (() => Promise<void>) | null = null
   let syncVersion = 0
   let recomputeVersion = 0
   let timer: ReturnType<typeof setTimeout> | null = null
+
+  /** Flushes buffered routes during slow network runs so completed lines survive. */
+  const BATCH_FLUSH_MS = 250
+
+  function onPageHide(): void {
+    void flushActiveBatch?.()
+  }
+
+  function onVisibilityChange(): void {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'hidden'
+    ) {
+      void flushActiveBatch?.()
+    }
+  }
 
   function clearTimer(): void {
     if (timer) {
@@ -320,6 +353,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const version = ++syncVersion
     const tripChanged = currentTripId !== trip.id
     if (tripChanged) {
+      void flushActiveBatch?.()
+      flushActiveBatch = null
       currentTripId = trip.id
       knownSignatures = new Map()
       obsoleteRouteIds = new Set()
@@ -429,6 +464,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     error.value = null
     recomputeCount.value += 1
 
+    const repository = routeRepository
+    const service = computeService
     const version = ++recomputeVersion
     const tripSlug = context.trip?.slug
     const tripId = currentTripId
@@ -445,105 +482,193 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const savesPlaces = !isFollowedTripId(tripId)
     const errors: string[] = []
     const resolved = new Map<string, PersistedItem>()
+    const pendingUpserts: Array<{
+      readonly entry: GuardedRouteUpsert
+      readonly signature: string
+    }> = []
+    let batchTimer: ReturnType<typeof setTimeout> | null = null
+    let activeFlush = Promise.resolve()
 
-    for (const original of candidates) {
-      const candidate = applyUpdatedItems(
-        original,
-        [original.from_item, original.to_item].flatMap(
-          (item) => resolved.get(item.id) ?? [],
-        ),
-      )
-      const signed = savesPlaces ? candidate : original
-      const route = workingRoutes.get(candidate.id) ?? null
-      if (
-        knownSignatures.get(candidate.id) === signed.signature &&
-        route &&
-        !route.stale
-      ) {
-        continue
+    const clearBatchTimer = (): void => {
+      if (batchTimer) {
+        clearTimeout(batchTimer)
+        batchTimer = null
       }
+    }
 
-      try {
-        const result = await computeService.computeRoute({
-          candidate,
-          destinations,
-          existingRoute: route,
-        })
+    const flushPending = (): Promise<void> => {
+      clearBatchTimer()
+      const buffered = pendingUpserts.splice(0)
+      if (buffered.length === 0) return activeFlush
 
-        if (version !== recomputeVersion || currentTripId !== tripId) {
-          return
+      // Drop routes whose stops changed in this window so an older run never
+      // overwrites a stale flag set by syncFromContext.
+      const signatures =
+        context.trip?.id === tripId
+          ? new Map(
+              buildRouteCandidates({
+                tripId,
+                days: context.days,
+                itemsByDayId: context.itemsByDayId,
+              }).map((candidate) => [candidate.id, candidate.signature]),
+            )
+          : null
+      const ready = buffered
+        .filter(
+          ({ entry, signature }) =>
+            !signatures || signatures.get(entry.route.id) === signature,
+        )
+        .map(({ entry }) => entry)
+      if (ready.length === 0) return activeFlush
+
+      activeFlush = activeFlush.then(async () => {
+        const isStored = await storeLine(repository.upsertMany(ready))
+        if (currentTripId === tripId) {
+          for (const { route: savedRoute } of ready) {
+            if (isStored) unsavedRoutes.delete(savedRoute.id)
+            // The person can open another trip while the phone still tries to write.
+            else unsavedRoutes.set(savedRoute.id, savedRoute)
+          }
         }
+      })
+      return activeFlush
+    }
 
-        // The user can delete a stop while the route server answers. The
-        // database then refuses the route, because its stop is gone.
-        if (!activeCandidates.some((active) => active.id === candidate.id)) {
+    const scheduleBatchFlush = (): void => {
+      if (batchTimer) return
+      batchTimer = setTimeout(() => {
+        batchTimer = null
+        void flushPending()
+      }, BATCH_FLUSH_MS)
+    }
+
+    flushActiveBatch = flushPending
+    try {
+      for (const original of candidates) {
+        const candidate = applyUpdatedItems(
+          original,
+          [original.from_item, original.to_item].flatMap(
+            (item) => resolved.get(item.id) ?? [],
+          ),
+        )
+        const signed = savesPlaces ? candidate : original
+        const route = workingRoutes.get(candidate.id) ?? null
+        if (
+          knownSignatures.get(candidate.id) === signed.signature &&
+          route &&
+          !route.stale
+        ) {
           continue
         }
 
-        const hasLocations = savesPlaces && result.updated_items.length > 0
-        if (hasLocations) {
-          await routeRepository.saveComputed(
-            candidate.id,
-            result.kind === 'route' ? result.route : null,
-            [candidate.from_item, candidate.to_item],
-            result.updated_items,
+        try {
+          const result = await service.computeRoute({
+            candidate,
+            destinations,
+            existingRoute: route,
+          })
+
+          if (version !== recomputeVersion || currentTripId !== tripId) {
+            await flushPending()
+            return
+          }
+
+          // The user can delete a stop while the route server answers. The
+          // database then refuses the route, because its stop is gone.
+          const currentCandidate = activeCandidates.find(
+            (active) => active.id === candidate.id,
           )
-          refreshContext = true
+          if (!currentCandidate) {
+            continue
+          }
+
+          const hasLocations = savesPlaces && result.updated_items.length > 0
+          if (hasLocations) {
+            await flushPending()
+            await repository.saveComputed(
+              candidate.id,
+              result.kind === 'route' ? result.route : null,
+              [candidate.from_item, candidate.to_item],
+              result.updated_items,
+            )
+            refreshContext = true
+          }
+          // The next route of this run uses the same places.
+          for (const item of result.updated_items) resolved.set(item.id, item)
+          if (result.kind === 'route') {
+            if (hasLocations) {
+              unsavedRoutes.delete(result.route.id)
+            } else {
+              pendingUpserts.push({
+                entry: {
+                  route: result.route,
+                  from: storedStopCoords(signed.from_item),
+                  to: storedStopCoords(signed.to_item),
+                },
+                signature: original.signature,
+              })
+              scheduleBatchFlush()
+            }
+            workingRoutes.set(result.route.id, result.route)
+            gapMap.delete(result.route.id)
+          } else {
+            if (!hasLocations)
+              await storeLine(repository.deleteMany([result.gap.id]))
+            unsavedRoutes.delete(result.gap.id)
+            workingRoutes.delete(result.gap.id)
+            gapMap.set(result.gap.id, result.gap)
+          }
+          knownSignatures.set(
+            candidate.id,
+            savesPlaces
+              ? applyUpdatedItems(candidate, result.updated_items).signature
+              : original.signature,
+          )
+        } catch (reason) {
+          if (version !== recomputeVersion || currentTripId !== tripId) {
+            await flushPending()
+            return
+          }
+          errors.push(saveError(reason, 'Failed to recompute routes'))
         }
-        // The next route of this run uses the same places.
-        for (const item of result.updated_items) resolved.set(item.id, item)
-        if (result.kind === 'route') {
-          const isStored =
-            hasLocations ||
-            (await storeLine(routeRepository.upsert(result.route)))
-          if (isStored) unsavedRoutes.delete(result.route.id)
-          // The person can open another trip while the phone still tries to write.
-          else if (currentTripId === tripId)
-            unsavedRoutes.set(result.route.id, result.route)
-          workingRoutes.set(result.route.id, result.route)
-          gapMap.delete(result.route.id)
-        } else {
-          if (!hasLocations)
-            await storeLine(routeRepository.deleteMany([result.gap.id]))
-          unsavedRoutes.delete(result.gap.id)
-          workingRoutes.delete(result.gap.id)
-          gapMap.set(result.gap.id, result.gap)
+      }
+
+      await flushPending()
+
+      if (version !== recomputeVersion || currentTripId !== tripId) {
+        return
+      }
+
+      const obsoleteIds = [...obsoleteRouteIds]
+      if (obsoleteIds.length > 0) {
+        const isStored = await storeLine(repository.deleteMany(obsoleteIds))
+        if (currentTripId === tripId) {
+          for (const id of obsoleteIds) {
+            workingRoutes.delete(id)
+            knownSignatures.delete(id)
+            unsavedRoutes.delete(id)
+            if (isStored) obsoleteRouteIds.delete(id)
+          }
         }
-        knownSignatures.set(
-          candidate.id,
-          savesPlaces
-            ? applyUpdatedItems(candidate, result.updated_items).signature
-            : original.signature,
-        )
-      } catch (reason) {
-        errors.push(saveError(reason, 'Failed to recompute routes'))
       }
-    }
 
-    if (obsoleteRouteIds.size > 0) {
-      const ids = [...obsoleteRouteIds]
-      const isStored = await storeLine(routeRepository.deleteMany(ids))
-      for (const id of ids) {
-        workingRoutes.delete(id)
-        knownSignatures.delete(id)
-        unsavedRoutes.delete(id)
-        if (isStored) obsoleteRouteIds.delete(id)
+      error.value = errors.length > 0 ? [...new Set(errors)].join('; ') : null
+
+      if (version !== recomputeVersion || currentTripId !== tripId) {
+        computing.value = false
+        return
       }
-    }
 
-    error.value = errors.length > 0 ? [...new Set(errors)].join('; ') : null
-
-    if (version !== recomputeVersion || currentTripId !== tripId) {
+      routes.value = sortRoutes([...workingRoutes.values()], candidates)
+      gaps.value = sortGaps([...gapMap.values()], candidates)
       computing.value = false
-      return
-    }
 
-    routes.value = sortRoutes([...workingRoutes.values()], candidates)
-    gaps.value = sortGaps([...gapMap.values()], candidates)
-    computing.value = false
-
-    if (refreshContext && findTrip && tripSlug) {
-      await context.refresh(findTrip)
+      if (refreshContext && findTrip && tripSlug) {
+        await context.refresh(findTrip)
+      }
+    } finally {
+      clearBatchTimer()
+      if (flushActiveBatch === flushPending) flushActiveBatch = null
     }
   }
 
@@ -555,6 +680,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     computeService = options.computeService ?? new RouteComputeService()
     findTrip = options.findTrip ?? defaultFindTrip(options.db)
     started.value = true
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', onPageHide)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
     stopWatcher = watch(
       () => buildContextKey(context),
       () => {
@@ -565,6 +696,14 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   }
 
   function stop(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', onPageHide)
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+    void flushActiveBatch?.()
+    flushActiveBatch = null
     clearTimer()
     if (stopWatcher) {
       stopWatcher()

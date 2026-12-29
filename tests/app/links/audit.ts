@@ -6,6 +6,17 @@ function sections(secret: string) {
   return [secret.slice(0, 16), secret.slice(13, 29), secret.slice(-16)]
 }
 
+/** Android can shorten a class only when it starts with the package and a dot. */
+export function hasLinkActivity(text: string, app: string): boolean {
+  const activity = 'app.tabiki.shell.LinkActivity'
+  const names = text.split(/[^\w.$/]+/)
+  return (
+    names.includes(app + '/' + activity) ||
+    (activity.startsWith(app + '.') &&
+      names.includes(app + '/' + activity.slice(app.length)))
+  )
+}
+
 /** The crash buffer must contain the Java exception we asked this process to raise. */
 export function isAndroidCrash(
   report: string,

@@ -13,6 +13,14 @@ describe('The lines of the walk on the virtual iPhone', () => {
     expect(missingLine('setup', SETUP)).toBeUndefined()
     expect(missingLine('open', OPEN)).toBeUndefined()
     expect(missingLine('offline', OFFLINE)).toBeUndefined()
+    expect(missingLine('save', log(SAID.save))).toBeUndefined()
+    expect(missingLine('save-restart', log(SAID.saveRestart))).toBeUndefined()
+    expect(missingLine('save', OPEN)).toBe(SAID.save)
+    expect(missingLine('save-restart', log(SAID.save))).toBe(SAID.saveRestart)
+    expect(missingLine('report', log(SAID.report))).toBeUndefined()
+    expect(missingLine('report', OFFLINE)).toBe(SAID.report)
+    expect(missingLine('cleanup', log(SAID.cleanup))).toBeUndefined()
+    expect(missingLine('cleanup', log(SAID.report))).toBe(SAID.cleanup)
   })
 
   it('fail when a later start brings the trip again', () => {
@@ -31,7 +39,15 @@ describe('The lines of the walk on the virtual iPhone', () => {
   })
 
   it('checks the order of the deletes and the last empty start', () => {
-    expect(missingLine('delete-one', OPEN)).toBe(SAID.other)
+    expect(missingLine('two-trips', log(SAID.both))).toBeUndefined()
+    expect(missingLine('two-trips', OPEN)).toBe(SAID.both)
+    expect(missingLine('delete-one', log(SAID.other))).toBe(SAID.cold)
+    expect(missingLine('delete-one', log(SAID.other, SAID.cold))).toBe(
+      SAID.other,
+    )
+    expect(
+      missingLine('delete-one', log(SAID.cold, SAID.other)),
+    ).toBeUndefined()
     expect(missingLine('delete-all', log(SAID.gone))).toBe(SAID.question)
     expect(missingLine('delete-all', log(SAID.gone, SAID.question))).toBe(
       SAID.gone,

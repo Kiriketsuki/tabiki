@@ -3,6 +3,7 @@
 Use separate GitHub runs of one commit. A second attempt in one run cannot add a sample.
 The file `noise.json` gives the commit, the run numbers and the minimum, median and maximum for each measure.
 Each list of values follows the same order as the list of runs.
+For each timing, `n` gives the sample count per run.
 The judge checks all three figures against the values before it compares a new run.
 For proof, open each run at `https://github.com/Kiriketsuki/tabiki/actions/runs/<run>` and download `numbers`.
 
@@ -42,6 +43,10 @@ The first copy put the save on watch. The second copy gave one alarm.
 For each measure, keep the latest attempt of each earlier run.
 Set the most recent run aside as the first check. Use five to ten older runs to find the median.
 A measure without enough history or a noise range gets no alarm.
+For a timing, the count must match the calibration and the previous run.
+Only older results with the same count can set the median.
+For example, 96 separate writes and six saves with batches need different limits.
+Take ten new trials of one commit when the count changes.
 
 Take the largest of these three allowances.
 

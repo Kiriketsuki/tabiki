@@ -105,31 +105,31 @@ describe('downloadZip', () => {
     })
   })
 
-  it('creates an anchor element and triggers a click', () => {
+  it('creates an anchor element and triggers a click', async () => {
     const blob = new Blob(['test'], { type: 'application/zip' })
-    downloadZip(blob, 'japan-2026.zip')
+    await downloadZip(blob, 'japan-2026.zip')
 
     expect(mockCreateElement).toHaveBeenCalledWith('a')
     expect(mockAnchor.click).toHaveBeenCalledOnce()
   })
 
-  it('sets filename from argument', () => {
+  it('sets filename from argument', async () => {
     const blob = new Blob(['test'], { type: 'application/zip' })
-    downloadZip(blob, 'my-trip.zip')
+    await downloadZip(blob, 'my-trip.zip')
 
     expect(mockAnchor.download).toBe('my-trip.zip')
   })
 
-  it('uses default filename when not provided', () => {
+  it('uses default filename when not provided', async () => {
     const blob = new Blob(['test'], { type: 'application/zip' })
-    downloadZip(blob)
+    await downloadZip(blob)
 
     expect(mockAnchor.download).toBe('export.zip')
   })
 
-  it('keeps the URL for the download prompt for 40 seconds', () => {
+  it('keeps the URL for the download prompt for 40 seconds', async () => {
     const blob = new Blob(['test'], { type: 'application/zip' })
-    downloadZip(blob, 'japan-2026.zip')
+    await downloadZip(blob, 'japan-2026.zip')
 
     vi.advanceTimersByTime(39_999)
     expect(URL.revokeObjectURL).not.toHaveBeenCalled()
