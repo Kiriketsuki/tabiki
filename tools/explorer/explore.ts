@@ -113,6 +113,7 @@ async function inspect(page: Page) {
           drill: node.hasAttribute('data-drill'),
           field: Boolean(field),
           save,
+          tripSubmit: node.matches('.new-trip-modal__form button[type=submit]'),
         },
       ]
     }),
@@ -176,7 +177,7 @@ export async function explore(
   let pageError = false
   let typed = false
   let consent = false
-  let saved = true
+  let submittedTrip = false
   let duration = 0
   page.on('pageerror', () => {
     pageError = true
@@ -241,10 +242,8 @@ export async function explore(
     }
     const changed = await tripChanged(
       page,
-      saved,
       mode === 'plant' && i === 2 && fault === 'early-save',
     )
-    saved = false
     const state = await inspect(page)
     trial.screen = state.screen
     const wordsGone =
@@ -265,6 +264,7 @@ export async function explore(
         ...state,
         pageError,
         changed,
+        submittedTrip,
         duration,
         wordsGone,
         consent: consent || question,
@@ -272,6 +272,7 @@ export async function explore(
     if (trial.fault || i === steps) break
     if (wordsGone && !question) typed = false
     consent = question
+    submittedTrip = false
     const options = choices(state.actions, typed, mode, i)
     if (!options.length) break
     const fresh = options.filter(
@@ -292,7 +293,7 @@ export async function explore(
         await control.tap()
         if (action.save) {
           consent = true
-          saved = true
+          submittedTrip = action.tripSubmit
         }
       }
       await page.waitForFunction(

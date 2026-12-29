@@ -106,7 +106,8 @@ Look in `check-<fault>` and `repaired-<fault>` for the pictures and traces from 
 | `overflow`     | Make a line wider than the phone in a dialog that can scroll sideways. |
 | `early-save`   | Write to the trip before a tap on Save.                                |
 
-The page compares the trip name, dates and currency with the last saved values.
+The page checks the stored trip name, dates and currency after each step.
+Only a tap on the submit button of the trip form allows those values to change.
 It sends only a yes or no to the test. The sample database goes away with its container.
 
 In the same run, Blood Browser found all seven faults. Playwright repeated each fault and passed after each repair.

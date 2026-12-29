@@ -54,6 +54,7 @@ export function checkWords(words: unknown, count: number): words is string[] {
 export interface Observation {
   pageError: boolean
   changed: boolean
+  submittedTrip: boolean
   overflow: boolean
   ways: number
   wordsGone: boolean
@@ -89,7 +90,7 @@ export function choices<
 
 export function detect(o: Observation): Fault | undefined {
   if (o.pageError) return 'page-error'
-  if (o.changed) return 'early-save'
+  if (o.changed && !o.submittedTrip) return 'early-save'
   if (o.wordsGone && !o.consent) return 'lost-words'
   if (o.unnamed) return 'missing-name'
   if (o.ways === 0) return 'dead-end'

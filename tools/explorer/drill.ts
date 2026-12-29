@@ -3,40 +3,37 @@ import type { ISqliteAdapter } from '../../src/shared/db/SqliteAdapter.ts'
 import type { Fault } from './walk.ts'
 
 // Compare the fields of the trip form inside the page. Only a yes or no crosses the boundary.
-export function tripChanged(page: Page, saved: boolean, plant = false) {
-  return page.evaluate(
-    async ({ saved, plant }) => {
-      const root = document.querySelector('#app') as HTMLElement & {
-        __vue_app__: { _context: { provides: Record<symbol, ISqliteAdapter> } }
-      }
-      const provided = root.__vue_app__._context.provides
-      const key = Object.getOwnPropertySymbols(provided).find(
-        (s) => s.description === 'db',
-      )
-      if (!key || location.hostname !== '127.0.0.1')
-        throw new Error('No local database')
-      const db = provided[key]
-      if (plant) {
-        const rows = await db.execute('SELECT id, name FROM trips')
-        if (rows.length !== 1 || rows[0].name !== 'Portugal Sample')
-          throw new Error('This drill needs the sample trip')
-        await db.execute('UPDATE trips SET name = ? WHERE id = ?', [
-          'Tabiki sample words',
-          rows[0].id,
-        ])
-      }
-      const state = window as typeof window & { explorerTrip?: string }
-      const current = JSON.stringify(
-        await db.execute(
-          'SELECT id, name, start_date, end_date, home_currency FROM trips ORDER BY id',
-        ),
-      )
-      if (saved || state.explorerTrip === undefined)
-        state.explorerTrip = current
-      return state.explorerTrip !== current
-    },
-    { saved, plant },
-  )
+export function tripChanged(page: Page, plant = false) {
+  return page.evaluate(async (plant) => {
+    const root = document.querySelector('#app') as HTMLElement & {
+      __vue_app__: { _context: { provides: Record<symbol, ISqliteAdapter> } }
+    }
+    const provided = root.__vue_app__._context.provides
+    const key = Object.getOwnPropertySymbols(provided).find(
+      (s) => s.description === 'db',
+    )
+    if (!key || location.hostname !== '127.0.0.1')
+      throw new Error('No local database')
+    const db = provided[key]
+    if (plant) {
+      const rows = await db.execute('SELECT id, name FROM trips')
+      if (rows.length !== 1 || rows[0].name !== 'Portugal Sample')
+        throw new Error('This drill needs the sample trip')
+      await db.execute('UPDATE trips SET name = ? WHERE id = ?', [
+        'Tabiki sample words',
+        rows[0].id,
+      ])
+    }
+    const state = window as typeof window & { explorerTrip?: string }
+    const current = JSON.stringify(
+      await db.execute(
+        'SELECT id, name, start_date, end_date, home_currency FROM trips ORDER BY id',
+      ),
+    )
+    const previous = state.explorerTrip
+    state.explorerTrip = current
+    return previous !== undefined && previous !== current
+  }, plant)
 }
 
 // Change only the disposable page. The same detector reads both versions of a drill.

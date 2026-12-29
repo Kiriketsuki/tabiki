@@ -12,6 +12,7 @@ import {
 const clear: Observation = {
   overflow: false,
   changed: false,
+  submittedTrip: false,
   pageError: false,
   ways: 1,
   wordsGone: false,
@@ -40,7 +41,15 @@ void test('each of seven faults has a separate signal', () => {
   equal(detect({ ...clear, unnamed: true }), 'missing-name')
   equal(detect({ ...clear, overflow: true }), 'overflow')
   equal(detect({ ...clear, changed: true }), 'early-save')
-  equal(detect({ ...clear, changed: true, consent: true }), 'early-save')
+  // A tap on Add or Save map can confirm another action, but cannot save the trip.
+  equal(
+    detect({ ...clear, changed: true, consent: true, submittedTrip: true }),
+    undefined,
+  )
+  equal(
+    detect({ ...clear, changed: true, consent: true, submittedTrip: false }),
+    'early-save',
+  )
 })
 
 void test('the drill opens the trip even when more map controls arrive', () => {
