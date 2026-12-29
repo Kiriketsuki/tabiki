@@ -1,6 +1,6 @@
 import { deepEqual, equal, match, ok, throws } from 'node:assert/strict'
 import { test } from 'node:test'
-import { builtPaths, packageLine } from './extra/packages.ts'
+import { builtPaths, lockedParts, packageLine } from './extra/packages.ts'
 import { extraLines } from './numbers.ts'
 
 const packages = builtPaths(
@@ -40,6 +40,19 @@ const mixed = {
   },
 }
 const unavailable = { error: { code: 'E503', message: 'private details' } }
+
+void test('a different version or a second tool copy cannot stand for a map part', () => {
+  const name = '@mapbox/unitbezier'
+  const path = 'node_modules/' + name
+  const parts = [{ name, version: '0.0.1' }]
+  const lock = {
+    [path]: { version: '0.0.2' },
+    ['node_modules/tool/' + path]: { version: '0.0.1' },
+  }
+  deepEqual(lockedParts(parts, lock), [])
+  lock[path].version = '0.0.1'
+  deepEqual(lockedParts(parts, lock), [path])
+})
 
 void test('a clean report gives a real zero with an absolute limit', () => {
   equal(

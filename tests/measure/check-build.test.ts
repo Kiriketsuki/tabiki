@@ -1,8 +1,9 @@
 import { test } from 'node:test'
-import { ok, throws } from 'node:assert/strict'
+import { equal, ok, throws } from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { checkBuild } from './check-build.ts'
-import { readBuiltPaths } from './extra/packages.ts'
+import { packageLine, readBuiltPaths } from './extra/packages.ts'
+import { readExtra } from './numbers.ts'
 
 void test('the package count covers the normal build, its worker and both shells', () => {
   const paths = readBuiltPaths()
@@ -26,6 +27,20 @@ void test('the package count covers the normal build, its worker and both shells
 
 void test('the whole normal build excludes traces, including lazy chunks and the worker', () => {
   checkBuild('dist', false)
+})
+
+void test('the normal build counts a package inside MapLibre', () => {
+  const report = {
+    auditReportVersion: 2,
+    vulnerabilities: {
+      '@mapbox/unitbezier': {
+        severity: 'moderate',
+        nodes: ['node_modules/@mapbox/unitbezier'],
+      },
+    },
+  }
+  const line = packageLine(readBuiltPaths(), 1, JSON.stringify(report))
+  equal(readExtra(line).value, 1)
 })
 
 void test('the same check can find the exporter in the test build', () => {
