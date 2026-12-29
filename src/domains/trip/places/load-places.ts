@@ -1,3 +1,4 @@
+import { cacheKey } from '@/shared/cache-key'
 import { logger } from '@/shared/logger'
 import { readPlaces, type PlaceList } from './place-search'
 
@@ -46,20 +47,29 @@ async function addOwnNames(places: PlaceList): Promise<void> {
   const language = ownLanguage()
   if (!language || language === 'en') return
   const address = `/places/${language}.txt`
+  const key = cacheKey(address)
+  const use = (names: string[]) => {
+    places.addNames(names)
+    hasOwnNames = true
+  }
+
+  let kept: Cache | undefined
   try {
-    const kept = await caches.open(KEEP)
-    let names = await readNames(await kept.match(address), places.version)
-    if (!names) {
-      const answer = await fetch(address)
-      names = await readNames(answer.clone(), places.version)
-      if (names) await kept.put(address, answer)
-    }
-    if (names) {
-      places.addNames(names)
-      hasOwnNames = true
-    }
+    kept = await caches.open(KEEP)
+    const names = await readNames(await kept.match(key), places.version)
+    if (names) return use(names)
   } catch (reason) {
-    // Without a signal, the next form with a signal gets them.
-    logger.error('[places] the names in the own language are missing', reason)
+    logger.error('[places] could not read the saved names', reason)
+  }
+
+  try {
+    const answer = await fetch(address)
+    const names = await readNames(answer.clone(), places.version)
+    if (!names) return
+    // A full cache must not hide names that the form can already use.
+    use(names)
+    await kept?.put(key, answer)
+  } catch (reason) {
+    logger.error('[places] could not load or keep the names', reason)
   }
 }
