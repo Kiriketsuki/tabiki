@@ -13,6 +13,7 @@ export const KEPT_NOTES: ReadonlySet<string> = new Set([
   PREFERENCES,
   DELETED_AT,
   'trkip:theme',
+  'trkip:plain-letters',
   'trkip:install-prompt-dismissed',
   'trkip:last-rate-table',
   'tabiki:told-works-without-signal',
