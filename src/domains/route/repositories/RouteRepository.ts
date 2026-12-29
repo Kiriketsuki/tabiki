@@ -40,15 +40,15 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
   }
 
   async upsert(entity: PersistedRoute): Promise<PersistedRoute> {
-    const now = new Date().toISOString()
-    const row = this.toRow({
-      ...entity,
-      created_at: entity.created_at || now,
-      updated_at: now,
-    })
-    const { sql, params } = upsertStatement(row, false)
-    await this.db.execute(sql, params)
-    return this.fromRow(row)
+    const existing = await this.findById(entity.id)
+    if (existing) {
+      return this.update({
+        ...entity,
+        created_at: existing.created_at,
+      })
+    }
+
+    return this.create(entity)
   }
 
   /**
@@ -59,13 +59,12 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
     if (entities.length === 0) return
     const now = new Date().toISOString()
     const statements = entities.map((entity) =>
-      upsertStatement(
+      guardedUpsertStatement(
         this.toRow({
           ...entity,
           created_at: entity.created_at || now,
           updated_at: now,
         }),
-        true,
       ),
     )
     await this.db.executeBatch(statements)
@@ -195,10 +194,10 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
   }
 }
 
-function upsertStatement(
-  row: Record<string, unknown>,
-  guarded: boolean,
-): { sql: string; params: unknown[] } {
+function guardedUpsertStatement(row: Record<string, unknown>): {
+  sql: string
+  params: unknown[]
+} {
   const columns = Object.keys(row)
   const placeholders = columns.map(() => '?').join(', ')
   const updates = columns
@@ -206,14 +205,6 @@ function upsertStatement(
     .map((column) => `${column} = excluded.${column}`)
     .join(', ')
   const values = columns.map((column) => row[column])
-
-  if (!guarded) {
-    return {
-      sql: `INSERT INTO routes (${columns.join(', ')}) VALUES (${placeholders})
-            ON CONFLICT(id) DO UPDATE SET ${updates}`,
-      params: values,
-    }
-  }
 
   return {
     sql: `INSERT INTO routes (${columns.join(', ')})

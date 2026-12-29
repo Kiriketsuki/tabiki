@@ -967,4 +967,199 @@ describe('useRouteLayerStore', () => {
     expect(store.computing).toBe(false)
     expect(store.pending).toBe(false)
   })
+
+  it('keeps a route saved in another window after an earlier gap while a later route is still computing', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const a = item('item-a', 0, { location: undefined })
+    const b = item('item-b', 1)
+    const c = item('item-c', 2)
+    const repository = makeInMemoryRouteRepository()
+    let releaseSecond!: () => void
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-a') {
+        return Promise.resolve({
+          kind: 'gap' as const,
+          gap: {
+            id: candidate.id,
+            trip_id: candidate.trip_id,
+            from_item_id: a.id,
+            to_item_id: b.id,
+            from_day_id: 'day-1',
+            to_day_id: 'day-1',
+            from_item_name: a.name,
+            to_item_name: b.name,
+            cross_day: false,
+            reason: 'missing_from_coordinates' as const,
+          },
+          updated_items: [],
+        })
+      }
+      return new Promise<{
+        kind: 'route'
+        route: PersistedRoute
+        updated_items: []
+      }>((resolve) => {
+        releaseSecond = () =>
+          resolve({
+            kind: 'route',
+            route: makeRoute(candidate),
+            updated_items: [],
+          })
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip([a, b, c])),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Second window adds coordinates for A and saves A->B as cycle while B->C waits.
+    const chosenAB = {
+      ...makeRoute(
+        {
+          trip_id: 'japan-2026',
+          from_day_id: 'day-1',
+          to_day_id: 'day-1',
+          from_item: item('item-a', 0),
+          to_item: b,
+          cross_day: false,
+        },
+        'cycle',
+      ),
+      mode_override: true,
+    }
+    await repository.upsert(chosenAB)
+
+    releaseSecond()
+    await vi.runAllTimersAsync()
+    await flushWatchers()
+
+    const saved = repository.dump()
+    expect(saved.find((route) => route.id === chosenAB.id)?.mode).toBe('cycle')
+    expect(saved).toHaveLength(2)
+  })
+
+  it('saves already computed routes and does not throw when stopped while a later route rejects', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    let failSecond!: (reason: Error) => void
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-1') {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      return new Promise<never>((_resolve, reject) => {
+        failSecond = reject
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    store.stop()
+    failSecond(new Error('network lost'))
+    await flushWatchers()
+    await vi.runAllTimersAsync()
+
+    expect(repository.dump().map((route) => route.id)).toEqual([
+      makeRouteId('japan-2026', 'item-1', 'item-2'),
+    ])
+  })
+
+  it('does not flush a buffered route whose stop moved and became stale during the run', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    let releaseSecond!: () => void
+    let call = 0
+    const computeRoute = vi.fn(({ candidate }) => {
+      call += 1
+      if (call === 1) {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      if (call === 2) {
+        return new Promise<{
+          kind: 'route'
+          route: PersistedRoute
+          updated_items: []
+        }>((resolve) => {
+          releaseSecond = () =>
+            resolve({
+              kind: 'route',
+              route: makeRoute(candidate),
+              updated_items: [],
+            })
+        })
+      }
+      return Promise.resolve({
+        kind: 'route' as const,
+        route: { ...makeRoute(candidate), distance_m: 2222 },
+        updated_items: [],
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+      debounceMs: 2000,
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Move item-1 while route 2->3 is waiting. Route 1->2 is now stale.
+    const moved = item('item-1', 0, {
+      location: { name: 'item-1', lat: 36, lng: 140 },
+    })
+    await context.refresh(
+      vi.fn().mockResolvedValue(makeFullTrip([moved, stops[1], stops[2]])),
+    )
+    await flushWatchers()
+
+    // Release old route 2->3 before the debounce timer starts the next run.
+    releaseSecond()
+    await flushWatchers()
+
+    // Route 1->2 from the old run must not be flushed with stale=false.
+    const savedBeforeNewRun = repository
+      .dump()
+      .find(
+        (route) => route.id === makeRouteId('japan-2026', 'item-1', 'item-2'),
+      )
+    expect(savedBeforeNewRun).toBeUndefined()
+  })
 })

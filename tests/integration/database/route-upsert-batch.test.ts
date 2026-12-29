@@ -58,24 +58,21 @@ describe('Issue 638: RouteRepository single-SQL upsert and batched upsertMany', 
     itemIds = items.map((row) => String(row['id']))
   })
 
-  it('upserts in one statement and keeps original created_at on update', async () => {
+  it('upserts and keeps original created_at in both SQLite and returned entity', async () => {
     const repo = new RouteRepository(phone.db)
-    const executeSpy = vi.spyOn(phone.db, 'execute')
     const first = routeBetween(tripId, dayId, itemIds[0], itemIds[1], {
       created_at: '2026-04-01T00:00:00.000Z',
     })
 
     await repo.upsert(first)
-    expect(executeSpy).toHaveBeenCalledTimes(1)
 
-    executeSpy.mockClear()
-    await repo.upsert({
+    const returned = await repo.upsert({
       ...first,
       distance_m: 1500,
       mode: 'drive',
       created_at: '2026-09-01T00:00:00.000Z',
     })
-    expect(executeSpy).toHaveBeenCalledTimes(1)
+    expect(returned.created_at).toBe('2026-04-01T00:00:00.000Z')
 
     const saved = await repo.findById(first.id)
     expect(saved?.distance_m).toBe(1500)

@@ -139,16 +139,31 @@ describe('RouteRepository', () => {
   })
 
   describe('upsert()', () => {
-    it('runs a single INSERT ... ON CONFLICT DO UPDATE statement', async () => {
-      vi.mocked(adapter.execute).mockResolvedValueOnce([])
+    it('creates when the route does not exist', async () => {
+      vi.mocked(adapter.execute)
+        .mockResolvedValueOnce([]) // findById
+        .mockResolvedValueOnce([]) // INSERT
+        .mockResolvedValueOnce([sampleRow]) // findById after create
 
       const result = await repo.upsert(sampleRoute)
 
-      expect(adapter.execute).toHaveBeenCalledTimes(1)
-      const [sql] = vi.mocked(adapter.execute).mock.calls[0]
-      expect(sql).toMatch(/INSERT INTO routes/)
-      expect(sql).toMatch(/ON CONFLICT\(id\) DO UPDATE SET/)
-      expect(sql).not.toMatch(/created_at\s*=\s*excluded\.created_at/)
+      expect(vi.mocked(adapter.execute).mock.calls[1][0]).toMatch(
+        /INSERT INTO routes/,
+      )
+      expect(result.id).toBe(sampleRoute.id)
+    })
+
+    it('updates when the route already exists', async () => {
+      vi.mocked(adapter.execute)
+        .mockResolvedValueOnce([sampleRow]) // findById
+        .mockResolvedValueOnce([]) // UPDATE
+        .mockResolvedValueOnce([sampleRow]) // findById after update
+
+      const result = await repo.upsert({ ...sampleRoute, distance_m: 1400 })
+
+      expect(vi.mocked(adapter.execute).mock.calls[1][0]).toMatch(
+        /UPDATE routes SET/,
+      )
       expect(result.id).toBe(sampleRoute.id)
     })
   })

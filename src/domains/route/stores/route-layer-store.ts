@@ -275,9 +275,13 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   let obsoleteRouteIds = new Set<string>()
   /** The computed lines that the database does not hold. They stay on the map. */
   let unsavedRoutes = new Map<string, PersistedRoute>()
+  let flushActiveBatch: (() => Promise<void>) | null = null
   let syncVersion = 0
   let recomputeVersion = 0
   let timer: ReturnType<typeof setTimeout> | null = null
+
+  /** Flushes buffered routes during slow network runs so completed lines survive. */
+  const BATCH_FLUSH_MS = 2000
 
   function clearTimer(): void {
     if (timer) {
@@ -321,6 +325,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const version = ++syncVersion
     const tripChanged = currentTripId !== trip.id
     if (tripChanged) {
+      void flushActiveBatch?.()
+      flushActiveBatch = null
       currentTripId = trip.id
       knownSignatures = new Map()
       obsoleteRouteIds = new Set()
@@ -430,6 +436,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     error.value = null
     recomputeCount.value += 1
 
+    const repository = routeRepository
+    const service = computeService
     const version = ++recomputeVersion
     const tripSlug = context.trip?.slug
     const tripId = currentTripId
@@ -446,92 +454,45 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const savesPlaces = !isFollowedTripId(tripId)
     const errors: string[] = []
     const resolved = new Map<string, PersistedItem>()
-    const pendingUpserts: PersistedRoute[] = []
-    const pendingDeletes: string[] = []
+    const pendingUpserts: Array<{
+      readonly route: PersistedRoute
+      readonly signature: string
+    }> = []
+    let batchStartedAt = 0
 
-    for (const original of candidates) {
-      const candidate = applyUpdatedItems(
-        original,
-        [original.from_item, original.to_item].flatMap(
-          (item) => resolved.get(item.id) ?? [],
-        ),
-      )
-      const signed = savesPlaces ? candidate : original
-      const route = workingRoutes.get(candidate.id) ?? null
-      if (
-        knownSignatures.get(candidate.id) === signed.signature &&
-        route &&
-        !route.stale
-      ) {
-        continue
-      }
+    const flushPending = async (): Promise<void> => {
+      const buffered = pendingUpserts.splice(0)
+      batchStartedAt = 0
+      if (buffered.length === 0) return
 
-      try {
-        const result = await computeService.computeRoute({
-          candidate,
-          destinations,
-          existingRoute: route,
-        })
-
-        if (version !== recomputeVersion || currentTripId !== tripId) {
-          return
-        }
-
-        // The user can delete a stop while the route server answers. The
-        // database then refuses the route, because its stop is gone.
-        if (!activeCandidates.some((active) => active.id === candidate.id)) {
-          continue
-        }
-
-        const hasLocations = savesPlaces && result.updated_items.length > 0
-        if (hasLocations) {
-          await routeRepository.saveComputed(
-            candidate.id,
-            result.kind === 'route' ? result.route : null,
-            [candidate.from_item, candidate.to_item],
-            result.updated_items,
-          )
-          refreshContext = true
-        }
-        // The next route of this run uses the same places.
-        for (const item of result.updated_items) resolved.set(item.id, item)
-        if (result.kind === 'route') {
-          if (hasLocations) unsavedRoutes.delete(result.route.id)
-          else pendingUpserts.push(result.route)
-          workingRoutes.set(result.route.id, result.route)
-          gapMap.delete(result.route.id)
-        } else {
-          if (!hasLocations) pendingDeletes.push(result.gap.id)
-          unsavedRoutes.delete(result.gap.id)
-          workingRoutes.delete(result.gap.id)
-          gapMap.set(result.gap.id, result.gap)
-        }
-        knownSignatures.set(
+      // Drop routes whose stops changed since they were computed so an older run
+      // never overwrites a stale flag set by syncFromContext.
+      const signatures = new Map(
+        activeCandidates.map((candidate) => [
           candidate.id,
-          savesPlaces
-            ? applyUpdatedItems(candidate, result.updated_items).signature
-            : original.signature,
+          candidate.signature,
+        ]),
+      )
+      const ready = buffered
+        .filter(
+          ({ route, signature }) =>
+            currentTripId !== tripId || signatures.get(route.id) === signature,
         )
-      } catch (reason) {
-        errors.push(saveError(reason, 'Failed to recompute routes'))
-      }
-    }
+        .map(({ route }) => route)
+      if (ready.length === 0) return
 
-    if (pendingUpserts.length > 0) {
-      if (routeRepository.upsertMany) {
-        const isStored = await storeLine(
-          routeRepository.upsertMany(pendingUpserts),
-        )
+      if (repository.upsertMany) {
+        const isStored = await storeLine(repository.upsertMany(ready))
         if (currentTripId === tripId) {
-          for (const savedRoute of pendingUpserts) {
+          for (const savedRoute of ready) {
             if (isStored) unsavedRoutes.delete(savedRoute.id)
             // The person can open another trip while the phone still tries to write.
             else unsavedRoutes.set(savedRoute.id, savedRoute)
           }
         }
       } else {
-        for (const savedRoute of pendingUpserts) {
-          const isStored = await storeLine(routeRepository.upsert(savedRoute))
+        for (const savedRoute of ready) {
+          const isStored = await storeLine(repository.upsert(savedRoute))
           if (currentTripId === tripId) {
             if (isStored) unsavedRoutes.delete(savedRoute.id)
             else unsavedRoutes.set(savedRoute.id, savedRoute)
@@ -540,37 +501,133 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       }
     }
 
-    if (version !== recomputeVersion || currentTripId !== tripId) {
-      return
-    }
+    flushActiveBatch = flushPending
+    try {
+      for (const original of candidates) {
+        const candidate = applyUpdatedItems(
+          original,
+          [original.from_item, original.to_item].flatMap(
+            (item) => resolved.get(item.id) ?? [],
+          ),
+        )
+        const signed = savesPlaces ? candidate : original
+        const route = workingRoutes.get(candidate.id) ?? null
+        if (
+          knownSignatures.get(candidate.id) === signed.signature &&
+          route &&
+          !route.stale
+        ) {
+          continue
+        }
 
-    const obsoleteIds = [...obsoleteRouteIds]
-    const deleteIds = [...new Set([...pendingDeletes, ...obsoleteIds])]
-    if (deleteIds.length > 0) {
-      const isStored = await storeLine(routeRepository.deleteMany(deleteIds))
-      if (currentTripId === tripId) {
-        for (const id of obsoleteIds) {
-          workingRoutes.delete(id)
-          knownSignatures.delete(id)
-          unsavedRoutes.delete(id)
-          if (isStored) obsoleteRouteIds.delete(id)
+        try {
+          const result = await service.computeRoute({
+            candidate,
+            destinations,
+            existingRoute: route,
+          })
+
+          if (version !== recomputeVersion || currentTripId !== tripId) {
+            await flushPending()
+            return
+          }
+
+          // The user can delete a stop while the route server answers. The
+          // database then refuses the route, because its stop is gone.
+          const currentCandidate = activeCandidates.find(
+            (active) => active.id === candidate.id,
+          )
+          if (!currentCandidate) {
+            continue
+          }
+
+          const hasLocations = savesPlaces && result.updated_items.length > 0
+          if (hasLocations) {
+            await repository.saveComputed(
+              candidate.id,
+              result.kind === 'route' ? result.route : null,
+              [candidate.from_item, candidate.to_item],
+              result.updated_items,
+            )
+            refreshContext = true
+          }
+          // The next route of this run uses the same places.
+          for (const item of result.updated_items) resolved.set(item.id, item)
+          if (result.kind === 'route') {
+            if (hasLocations) {
+              unsavedRoutes.delete(result.route.id)
+            } else {
+              if (pendingUpserts.length === 0) batchStartedAt = Date.now()
+              pendingUpserts.push({
+                route: result.route,
+                signature: original.signature,
+              })
+            }
+            workingRoutes.set(result.route.id, result.route)
+            gapMap.delete(result.route.id)
+          } else {
+            if (!hasLocations)
+              await storeLine(repository.deleteMany([result.gap.id]))
+            unsavedRoutes.delete(result.gap.id)
+            workingRoutes.delete(result.gap.id)
+            gapMap.set(result.gap.id, result.gap)
+          }
+          knownSignatures.set(
+            candidate.id,
+            savesPlaces
+              ? applyUpdatedItems(candidate, result.updated_items).signature
+              : original.signature,
+          )
+          if (
+            pendingUpserts.length > 0 &&
+            Date.now() - batchStartedAt >= BATCH_FLUSH_MS
+          ) {
+            await flushPending()
+          }
+        } catch (reason) {
+          if (version !== recomputeVersion || currentTripId !== tripId) {
+            await flushPending()
+            return
+          }
+          errors.push(saveError(reason, 'Failed to recompute routes'))
         }
       }
-    }
 
-    error.value = errors.length > 0 ? [...new Set(errors)].join('; ') : null
+      await flushPending()
 
-    if (version !== recomputeVersion || currentTripId !== tripId) {
+      if (version !== recomputeVersion || currentTripId !== tripId) {
+        return
+      }
+
+      const obsoleteIds = [...obsoleteRouteIds]
+      if (obsoleteIds.length > 0) {
+        const isStored = await storeLine(repository.deleteMany(obsoleteIds))
+        if (currentTripId === tripId) {
+          for (const id of obsoleteIds) {
+            workingRoutes.delete(id)
+            knownSignatures.delete(id)
+            unsavedRoutes.delete(id)
+            if (isStored) obsoleteRouteIds.delete(id)
+          }
+        }
+      }
+
+      error.value = errors.length > 0 ? [...new Set(errors)].join('; ') : null
+
+      if (version !== recomputeVersion || currentTripId !== tripId) {
+        computing.value = false
+        return
+      }
+
+      routes.value = sortRoutes([...workingRoutes.values()], candidates)
+      gaps.value = sortGaps([...gapMap.values()], candidates)
       computing.value = false
-      return
-    }
 
-    routes.value = sortRoutes([...workingRoutes.values()], candidates)
-    gaps.value = sortGaps([...gapMap.values()], candidates)
-    computing.value = false
-
-    if (refreshContext && findTrip && tripSlug) {
-      await context.refresh(findTrip)
+      if (refreshContext && findTrip && tripSlug) {
+        await context.refresh(findTrip)
+      }
+    } finally {
+      if (flushActiveBatch === flushPending) flushActiveBatch = null
     }
   }
 
@@ -592,6 +649,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   }
 
   function stop(): void {
+    void flushActiveBatch?.()
+    flushActiveBatch = null
     clearTimer()
     if (stopWatcher) {
       stopWatcher()
