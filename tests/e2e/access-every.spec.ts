@@ -767,6 +767,51 @@ async function measure(page:Page,name:string) {
     await page.setViewportSize({width,height})
     await page.evaluate(size=>document.documentElement.style.fontSize=size+'%',scale)
     report[width+'-'+scale]=await shape(page)
+    if(width===320 && scale===312 && ['next-time','all','search','busy','friend-keep'].includes(name)){
+      const start=page.locator('.stop[data-mark="next"] .stop__start')
+      if(await start.count()){
+        const data:unknown[]=[]
+        const size=async(phase:string)=>{
+          const m=await start.first().evaluate(e=>{
+            const par=e.closest('.stop')!, words=e.closest('.stop__words')!
+            const r=e.getBoundingClientRect()
+            const s=getComputedStyle(e)
+            return {text:e.textContent,room:words.getBoundingClientRect().width,over:par.scrollWidth-par.clientWidth,
+            font:s.fontSize,box:[r.left,r.top,r.width,r.right].map(x=>Math.round(x*10)/10),view:[innerWidth,innerHeight]}
+          })
+          data.push({phase,...m})
+        }
+        await size('initial')
+        await page.waitForTimeout(300)
+        await size('after 300')
+        await page.waitForTimeout(1000)
+        await size('after 1300')
+        const saved=await page.evaluateHandle(()=>[document.documentElement,...document.querySelectorAll<HTMLElement>('body *')].filter(e=>e.scrollHeight>e.clientHeight||e.scrollWidth>e.clientWidth).map(e=>({e,top:e.scrollTop,left:e.scrollLeft})))
+        await start.first().evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}))
+        await settle(page)
+        await size('in the list')
+        if(!name.startsWith('friend-'))await page.screenshot({path:out+'/'+name+'-read.png'})
+        await size('painted')
+        const reading=await shape(page)
+        report['at-312']=reading
+        await saved.evaluate(items=>{for (const v of items)v.e.scrollTo({top:v.top,left:v.left,behavior:'instant'})})
+        await saved.dispose()
+        await settle(page)
+        await size('back')
+        await page.evaluate(()=>document.documentElement.style.fontSize='200%')
+        await settle(page)
+        const basis=await shape(page)
+        await size('again at 200')
+        await page.evaluate(()=>document.documentElement.style.fontSize='312%')
+        await settle(page)
+        await size('again at 312')
+        await page.waitForTimeout(900)
+        await size('900 later')
+        report['again-312']=await shape(page)
+        report['again-200']=basis
+        keep(name+'-events',data)
+      }
+    }
     if(width===320 && scale===312)report.widths=await page.evaluate(()=>[...document.querySelectorAll('.paper-window,.paper-window h2,.paper-window .paper-body,.map-days button,.map-tools-panel__search,.stop[data-mark="next"],.stop[data-mark="next"] .stop__words,.stop[data-mark="next"] .stop__start')].map(e=>{
       const style=getComputedStyle(e)
       const r=e.getBoundingClientRect()
@@ -847,7 +892,7 @@ async function measure(page:Page,name:string) {
 }
 
 for(const [name,visit] of Object.entries(groups)){
-  if(name==='words')continue
+  if(!['layers','views','search'].includes(name))continue
   test.describe('last check of '+name,()=>{
     test.use({hasTouch:name!=='folder'})
     test('read each screen',async({page})=>{
