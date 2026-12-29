@@ -40,15 +40,35 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
   }
 
   async upsert(entity: PersistedRoute): Promise<PersistedRoute> {
-    const existing = await this.findById(entity.id)
-    if (existing) {
-      return this.update({
-        ...entity,
-        created_at: existing.created_at,
-      })
-    }
+    const now = new Date().toISOString()
+    const row = this.toRow({
+      ...entity,
+      created_at: entity.created_at || now,
+      updated_at: now,
+    })
+    const { sql, params } = upsertStatement(row, false)
+    await this.db.execute(sql, params)
+    return this.fromRow(row)
+  }
 
-    return this.create(entity)
+  /**
+   * Saves computed routes in one transaction. Skips a route whose trip or stop
+   * vanished in another window, and preserves a mode choice saved there.
+   */
+  async upsertMany(entities: readonly PersistedRoute[]): Promise<void> {
+    if (entities.length === 0) return
+    const now = new Date().toISOString()
+    const statements = entities.map((entity) =>
+      upsertStatement(
+        this.toRow({
+          ...entity,
+          created_at: entity.created_at || now,
+          updated_at: now,
+        }),
+        true,
+      ),
+    )
+    await this.db.executeBatch(statements)
   }
 
   // The route service can find coordinates for either end of the line.
@@ -172,5 +192,40 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
       `UPDATE routes SET stale = ?, updated_at = ? WHERE from_item_id = ? OR to_item_id = ?`,
       [stale ? 1 : 0, new Date().toISOString(), itemId, itemId],
     )
+  }
+}
+
+function upsertStatement(
+  row: Record<string, unknown>,
+  guarded: boolean,
+): { sql: string; params: unknown[] } {
+  const columns = Object.keys(row)
+  const placeholders = columns.map(() => '?').join(', ')
+  const updates = columns
+    .filter((column) => column !== 'id' && column !== 'created_at')
+    .map((column) => `${column} = excluded.${column}`)
+    .join(', ')
+  const values = columns.map((column) => row[column])
+
+  if (!guarded) {
+    return {
+      sql: `INSERT INTO routes (${columns.join(', ')}) VALUES (${placeholders})
+            ON CONFLICT(id) DO UPDATE SET ${updates}`,
+      params: values,
+    }
+  }
+
+  return {
+    sql: `INSERT INTO routes (${columns.join(', ')})
+          SELECT ${placeholders}
+          WHERE EXISTS (SELECT 1 FROM trips WHERE id = ?)
+            AND EXISTS (SELECT 1 FROM items WHERE id = ?)
+            AND EXISTS (SELECT 1 FROM items WHERE id = ?)
+          ON CONFLICT(id) DO UPDATE SET ${updates}
+          WHERE NOT (
+            routes.mode_override = 1
+            AND (excluded.mode_override = 0 OR excluded.mode != routes.mode)
+          )`,
+    params: [...values, row['trip_id'], row['from_item_id'], row['to_item_id']],
   }
 }

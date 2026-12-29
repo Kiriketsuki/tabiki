@@ -29,6 +29,7 @@ interface RouteRepositoryContract {
   saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
+  upsertMany?(routes: readonly PersistedRoute[]): Promise<void>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
   deleteMany(ids: readonly string[]): Promise<void>
 }
@@ -445,6 +446,8 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const savesPlaces = !isFollowedTripId(tripId)
     const errors: string[] = []
     const resolved = new Map<string, PersistedItem>()
+    const pendingUpserts: PersistedRoute[] = []
+    const pendingDeletes: string[] = []
 
     for (const original of candidates) {
       const candidate = applyUpdatedItems(
@@ -493,18 +496,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         // The next route of this run uses the same places.
         for (const item of result.updated_items) resolved.set(item.id, item)
         if (result.kind === 'route') {
-          const isStored =
-            hasLocations ||
-            (await storeLine(routeRepository.upsert(result.route)))
-          if (isStored) unsavedRoutes.delete(result.route.id)
-          // The person can open another trip while the phone still tries to write.
-          else if (currentTripId === tripId)
-            unsavedRoutes.set(result.route.id, result.route)
+          if (hasLocations) unsavedRoutes.delete(result.route.id)
+          else pendingUpserts.push(result.route)
           workingRoutes.set(result.route.id, result.route)
           gapMap.delete(result.route.id)
         } else {
-          if (!hasLocations)
-            await storeLine(routeRepository.deleteMany([result.gap.id]))
+          if (!hasLocations) pendingDeletes.push(result.gap.id)
           unsavedRoutes.delete(result.gap.id)
           workingRoutes.delete(result.gap.id)
           gapMap.set(result.gap.id, result.gap)
@@ -520,14 +517,44 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       }
     }
 
-    if (obsoleteRouteIds.size > 0) {
-      const ids = [...obsoleteRouteIds]
-      const isStored = await storeLine(routeRepository.deleteMany(ids))
-      for (const id of ids) {
-        workingRoutes.delete(id)
-        knownSignatures.delete(id)
-        unsavedRoutes.delete(id)
-        if (isStored) obsoleteRouteIds.delete(id)
+    if (pendingUpserts.length > 0) {
+      if (routeRepository.upsertMany) {
+        const isStored = await storeLine(
+          routeRepository.upsertMany(pendingUpserts),
+        )
+        if (currentTripId === tripId) {
+          for (const savedRoute of pendingUpserts) {
+            if (isStored) unsavedRoutes.delete(savedRoute.id)
+            // The person can open another trip while the phone still tries to write.
+            else unsavedRoutes.set(savedRoute.id, savedRoute)
+          }
+        }
+      } else {
+        for (const savedRoute of pendingUpserts) {
+          const isStored = await storeLine(routeRepository.upsert(savedRoute))
+          if (currentTripId === tripId) {
+            if (isStored) unsavedRoutes.delete(savedRoute.id)
+            else unsavedRoutes.set(savedRoute.id, savedRoute)
+          }
+        }
+      }
+    }
+
+    if (version !== recomputeVersion || currentTripId !== tripId) {
+      return
+    }
+
+    const obsoleteIds = [...obsoleteRouteIds]
+    const deleteIds = [...new Set([...pendingDeletes, ...obsoleteIds])]
+    if (deleteIds.length > 0) {
+      const isStored = await storeLine(routeRepository.deleteMany(deleteIds))
+      if (currentTripId === tripId) {
+        for (const id of obsoleteIds) {
+          workingRoutes.delete(id)
+          knownSignatures.delete(id)
+          unsavedRoutes.delete(id)
+          if (isStored) obsoleteRouteIds.delete(id)
+        }
       }
     }
 

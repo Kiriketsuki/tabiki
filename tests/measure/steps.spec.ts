@@ -59,7 +59,7 @@ test(
     const requests = recording.site.asked.filter((url) => url === '/sample.pbf')
     expect(requests.length).toBe(2 * saved)
     await page.screenshot({ path: `pictures/flight-${browserName}.png` })
-    // The import saves once. The 31 routes can still be saving after flight mode.
+    // The import saves once, and the 31 computed routes save together in one batch.
     await expect
       .poll(
         async () => {
@@ -74,7 +74,7 @@ test(
         start: 1,
         'database.open': 1,
         import: 1,
-        save: 32,
+        save: 2,
         'map.ready': 2,
         'flight.ready': 1,
       })

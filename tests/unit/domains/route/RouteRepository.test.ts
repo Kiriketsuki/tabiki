@@ -139,32 +139,41 @@ describe('RouteRepository', () => {
   })
 
   describe('upsert()', () => {
-    it('creates when the route does not exist', async () => {
-      vi.mocked(adapter.execute)
-        .mockResolvedValueOnce([]) // findById
-        .mockResolvedValueOnce([]) // INSERT
-        .mockResolvedValueOnce([sampleRow]) // findById after create
+    it('runs a single INSERT ... ON CONFLICT DO UPDATE statement', async () => {
+      vi.mocked(adapter.execute).mockResolvedValueOnce([])
 
       const result = await repo.upsert(sampleRoute)
 
-      expect(vi.mocked(adapter.execute).mock.calls[1][0]).toMatch(
-        /INSERT INTO routes/,
-      )
+      expect(adapter.execute).toHaveBeenCalledTimes(1)
+      const [sql] = vi.mocked(adapter.execute).mock.calls[0]
+      expect(sql).toMatch(/INSERT INTO routes/)
+      expect(sql).toMatch(/ON CONFLICT\(id\) DO UPDATE SET/)
+      expect(sql).not.toMatch(/created_at\s*=\s*excluded\.created_at/)
       expect(result.id).toBe(sampleRoute.id)
     })
+  })
 
-    it('updates when the route already exists', async () => {
-      vi.mocked(adapter.execute)
-        .mockResolvedValueOnce([sampleRow]) // findById
-        .mockResolvedValueOnce([]) // UPDATE
-        .mockResolvedValueOnce([sampleRow]) // findById after update
+  describe('upsertMany()', () => {
+    it('persists multiple routes in a single executeBatch call', async () => {
+      await repo.upsertMany([
+        sampleRoute,
+        {
+          ...sampleRoute,
+          id: 'japan-2026:item-2:item-3',
+          from_item_id: 'item-2',
+          to_item_id: 'item-3',
+        },
+      ])
 
-      const result = await repo.upsert({ ...sampleRoute, distance_m: 1400 })
+      expect(adapter.executeBatch).toHaveBeenCalledTimes(1)
+      const [statements] = vi.mocked(adapter.executeBatch).mock.calls[0]
+      expect(statements).toHaveLength(2)
+      expect(statements[0].sql).toMatch(/ON CONFLICT\(id\) DO UPDATE SET/)
+    })
 
-      expect(vi.mocked(adapter.execute).mock.calls[1][0]).toMatch(
-        /UPDATE routes SET/,
-      )
-      expect(result.id).toBe(sampleRoute.id)
+    it('is a no-op for an empty list', async () => {
+      await repo.upsertMany([])
+      expect(adapter.executeBatch).not.toHaveBeenCalled()
     })
   })
 

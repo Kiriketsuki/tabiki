@@ -138,6 +138,18 @@ function makeInMemoryRouteRepository(initial: readonly PersistedRoute[] = []) {
       }
       return Promise.resolve({ ...saved })
     }),
+    upsertMany: vi.fn((batch: readonly PersistedRoute[]) => {
+      for (const route of batch) {
+        const index = routes.findIndex((existing) => existing.id === route.id)
+        const saved = { ...route }
+        if (index === -1) {
+          routes.push(saved)
+        } else {
+          routes[index] = saved
+        }
+      }
+      return Promise.resolve()
+    }),
     markStale: vi.fn((ids: readonly string[], stale: boolean) => {
       routes = routes.map((route) =>
         ids.includes(route.id) ? { ...route, stale } : route,
@@ -337,19 +349,19 @@ describe('useRouteLayerStore', () => {
 
     it('shows each line without a warning when nobody changed the trip', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store } = await openTrip(repository)
 
       expect(repository.dump()).toEqual([])
       expect(store.routes).toHaveLength(2)
       expect(store.error).toBeNull()
       expect(warning).not.toHaveBeenCalled()
-      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the lines on the map after a small change of the trip', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, computeRoute, change } = await openTrip(repository)
       computeRoute.mockClear()
       await change([
@@ -364,7 +376,7 @@ describe('useRouteLayerStore', () => {
 
     it('computes a line again that it did not store when its stop moves', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, computeRoute, change } = await openTrip(repository)
       computeRoute.mockClear()
       const moved = item('item-3', 2, {
@@ -385,7 +397,7 @@ describe('useRouteLayerStore', () => {
       'keeps the choice of a person in another window, %s this line',
       async (_, updated_at) => {
         const repository = makeInMemoryRouteRepository()
-        repository.upsert.mockRejectedValue(full)
+        repository.upsertMany.mockRejectedValue(full)
         const { store, computeRoute, change } = await openTrip(repository)
         const chosen = {
           ...store.routes[0],
@@ -411,7 +423,7 @@ describe('useRouteLayerStore', () => {
 
     it('uses a newer line that another window stored', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, change } = await openTrip(repository)
       const newer = {
         ...store.routes[0],
@@ -441,7 +453,7 @@ describe('useRouteLayerStore', () => {
         makeRoute({ ...old, from_item: STOPS[0], to_item: STOPS[2] }),
       ])
       repository.markStale.mockRejectedValue(full)
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       repository.deleteMany.mockRejectedValue(full)
       const { store } = await openTrip(repository)
 
@@ -461,7 +473,7 @@ describe('useRouteLayerStore', () => {
     it('keeps a line out of the trip that the person opened meanwhile', async () => {
       const repository = makeInMemoryRouteRepository()
       let refuse = () => {}
-      repository.upsert.mockImplementationOnce(
+      repository.upsertMany.mockImplementationOnce(
         () => new Promise((_, reject) => (refuse = () => reject(full))),
       )
       const { store } = await openTrip(repository, {
@@ -623,6 +635,8 @@ describe('useRouteLayerStore', () => {
 
     expect(store.routes).toHaveLength(2)
     expect(computeRoute).toHaveBeenCalledTimes(2)
+    expect(repository.upsertMany).toHaveBeenCalledTimes(1)
+    expect(repository.upsert).not.toHaveBeenCalled()
     expect(repository.dump()).toHaveLength(2)
     expect(store.gaps).toEqual([])
   })
@@ -669,6 +683,7 @@ describe('useRouteLayerStore', () => {
     await vi.runAllTimersAsync()
 
     expect(repository.upsert).not.toHaveBeenCalled()
+    expect(repository.upsertMany).not.toHaveBeenCalled()
     expect(store.error).toBeNull()
   })
 
