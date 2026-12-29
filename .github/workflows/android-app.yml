@@ -35,6 +35,7 @@ on:
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
       - tests/app/WorkLineTest.java
+      - tests/app/android-signal-watch.js
       - tests/app/database/**
       - tests/app/links/**
       - src/app/phone-links.ts
@@ -77,6 +78,8 @@ jobs:
           npm ci
           npx vite build
           npx cap sync android
+          # Only this test build watches the screen before Playwright can connect.
+          cat tests/app/android-signal-watch.js >> android/app/src/main/assets/public/boot.js
         env:
           # The link test only reads the server in memory.
           VITE_FIREBASE_PROJECT_ID: demo-tabiki
@@ -167,6 +170,8 @@ jobs:
         part: ${{ fromJSON(contains(fromJSON('["", "all"]'), inputs.part || '') && '["walk", "database", "backup", "both", "flight", "links"]' || format('["{0}"]', inputs.part)) }}
     env:
       STORE_APK: store-app/app-debug.apk
+      # Only the app above has the watch in boot.js.
+      SIGNAL_MARKS: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

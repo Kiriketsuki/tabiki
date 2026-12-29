@@ -48,12 +48,13 @@ export async function connect(): Promise<AndroidDevice> {
 /** Without a wait, so that a test can end the app at once. */
 export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
 
-/**
- * Opens the app and waits for its first page. Playwright lists the pages of all apps,
- * and for some seconds also the old one, so only the number of the process is safe.
- */
 export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   adb('am', 'start', '-W', '-n', activity(id))
+  return firstPage(phone, id)
+}
+
+/** Waits for a normal start, even when the test already started the app. */
+export async function firstPage(phone: AndroidDevice, id = APP): Promise<Page> {
   const page = await currentPage(phone, id)
   await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
     timeout: START_LIMIT,
@@ -61,7 +62,10 @@ export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   return page
 }
 
-/** Also works when a tap on a link started the app on the cover. */
+/**
+ * A tap on a link can start the app on the cover. Playwright can still list the
+ * old page for some seconds, so only the number of the process is safe.
+ */
 export async function currentPage(
   phone: AndroidDevice,
   id = APP,
@@ -90,13 +94,11 @@ export const stopApp = (id = APP) => adb('am', 'force-stop', id)
 export const flightMode = (state: 'enable' | 'disable') =>
   adb('cmd', 'connectivity', 'airplane-mode', state)
 
-/**
- * Waits until Android has no network any more. If the signal goes in the second in which
- * the web view starts, the web view can miss it and tell the page that all is well.
- */
+export const defaultNetwork = () =>
+  adb('dumpsys connectivity | grep "Active default network"').trim()
+
+/** Android can keep a network for another second after the switch. */
 export async function startFlightMode(): Promise<void> {
   flightMode('enable')
-  const network = () =>
-    adb('dumpsys connectivity | grep "Active default network"')
-  await expect.poll(network).toContain('none')
+  await expect.poll(defaultNetwork).toContain('none')
 }

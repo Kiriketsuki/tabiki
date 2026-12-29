@@ -1,6 +1,6 @@
 /**
- * Saves the map of a trip on a virtual Android phone and opens the trip without a signal,
- * after a complete stop of the app and after a restart of the phone:
+ * Saves a map on a virtual phone and opens the trip without a signal, both after
+ * a complete stop of the app and after a restart of the phone.
  * npx tsx tests/app/android-flight.ts
  */
 import { mkdirSync } from 'node:fs'
@@ -17,7 +17,6 @@ import {
   openApp,
   START_LIMIT,
   startFlightMode,
-  stopApp,
 } from './android-phone'
 import {
   coloursOfTheMap,
@@ -26,6 +25,7 @@ import {
   type MapColours,
 } from './android-picture'
 import { answerOf, becomeRoot } from './android-root'
+import { signalAtStart } from './android-signal'
 import { takePicture } from './android-windows'
 import { LARGEST } from './map-streets'
 
@@ -70,6 +70,8 @@ const openTrip = async (page: Page) => {
 
 async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await openTrip(page)
+  const warning = page.getByText('No signal. You see your saved map.')
+  await expect(warning).toBeVisible()
   const whole = await lookAtTheMap(page, `${when}-whole-trip`)
   await page.getByRole('button', { name: /Day 4/ }).first().click()
   const day = await lookAtTheMap(page, `${when}-day-4`)
@@ -80,9 +82,7 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await page.goto(page.url())
   await page.getByRole('button', { name: 'Open all days' }).click()
   await expect(page.locator('[data-item-id]')).toHaveCount(STOPS)
-  await expect(
-    page.getByText('No signal. You see your saved map.'),
-  ).toBeVisible()
+  await expect(warning).toBeVisible()
   expectStreets(whole)
   expectStreets(day)
   await page.goto(new URL(BOOKING, page.url()).href)
@@ -140,9 +140,7 @@ try {
   await expect(panel).toContainText('Ready for flight mode')
   console.log('OK  The map is saved, and the trip is ready for flight mode')
 
-  stopApp()
-  await startFlightMode()
-  page = await openApp(phone)
+  page = await signalAtStart(phone)
   await lookAtTheTrip(page, 'after-a-stop')
 
   await phone.close()
