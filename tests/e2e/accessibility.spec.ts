@@ -107,9 +107,10 @@ test('each screen has names and enough contrast by day and by night', async ({
       },
     })
   })
+  const phonePart = 'androidx.versionedparcelable:versionedparcelable'
   await page.route('**/*-licences.json', (route) => {
     const name = route.request().url().endsWith('/native-licences.json')
-      ? 'Phone part'
+      ? phonePart
       : 'Web part'
     return route.fulfill({
       json: {
@@ -127,7 +128,7 @@ test('each screen has names and enough contrast by day and by night', async ({
   await expect(search).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(search).toBeFocused()
-  const part = page.locator('summary').filter({ hasText: 'Phone part' })
+  const part = page.locator('summary').filter({ hasText: phonePart })
   await part.press('Enter')
   await check(
     'open source licences',
@@ -137,6 +138,10 @@ test('each screen has names and enough contrast by day and by night', async ({
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '312%'
   })
+  await expect(part).toBeFocused()
+  await expect(part).toBeInViewport({ ratio: 0.5 })
+  await search.focus()
+  await page.keyboard.press('Tab')
   await expect(part).toBeFocused()
   await expect(part).toBeInViewport({ ratio: 0.5 })
   await back.press('Enter')
