@@ -95,16 +95,14 @@ describe('the rights of a pull request', () => {
   }
 })
 
-const phoneRun =
-  "github.event_name == 'workflow_dispatch' || " +
-  "(github.event_name == 'pull_request' && !github.event.pull_request.draft)"
-
 it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
   '%s skips phones for drafts and keeps the manual and release checks',
   (file) => {
     const { on, jobs } = read(file)
-    const when =
-      file === 'android-app.yml' ? phoneRun : 'inputs.release || ' + phoneRun
+    const phoneRun =
+      (file === 'android-app.yml' ? '' : 'inputs.release || ') +
+      "github.event_name == 'workflow_dispatch' || " +
+      "(github.event_name == 'pull_request' && !github.event.pull_request.draft)"
     expect(on).toMatchObject({
       pull_request: {
         types: ['opened', 'synchronize', 'reopened', 'ready_for_review'],
@@ -118,13 +116,13 @@ it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
           (step) => step.uses === './.github/actions/android-phone',
         ),
       )
-      expect(phones.map((job) => job.if)).toEqual([when])
+      expect(phones.map((job) => job.if)).toEqual([phoneRun])
       return
     }
 
     // The same Mac builds the app and then runs the simulator.
     const steps = jobs.iphone.steps ?? []
-    expect(steps.find((step) => step.id === 'phone')?.if).toBe(when)
+    expect(steps.find((step) => step.id === 'phone')?.if).toBe(phoneRun)
     const calls = steps.filter((step) => step.run?.includes('tests/app/iphone'))
     expect(calls.map((step) => step.if)).toEqual(
       ['links', 'stores', 'database', 'database', 'walk', 'lost-page'].map(
