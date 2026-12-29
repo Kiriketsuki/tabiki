@@ -35,11 +35,14 @@ export function useStuckHeading(
       const page = top.closest('[role="tabpanel"]')
       const measure = () => {
         const linePx = top.offsetHeight
-        const allPx = linePx + name.offsetHeight
-        // A two-line name can fit the list on its own, but not below the date.
+        const namePx = name.offsetHeight
+        const allPx = linePx + namePx
+        const listPx = page?.clientHeight ?? 0
+        // Move the date for a name that then fits. A longer name needs
+        // scrolling either way, so keep the date above its stops.
         const scrollDate =
-          !!page?.clientHeight &&
-          (linePx > page.clientHeight / 2 || allPx > page.clientHeight)
+          listPx > 0 &&
+          (linePx > listPx / 2 || (namePx <= listPx && allPx > listPx))
         const isLong = scrollDate || allPx > window.innerHeight * LARGEST_SHARE
         const stuckPx = scrollDate ? 0 : isLong ? linePx : allPx
         heading.value = { linePx, scrollDate, isLong, stuckPx }
