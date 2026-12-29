@@ -4,37 +4,70 @@ import type { Copies } from './check-copies'
 
 const trips = ['portugal-sample', 'second']
 const key = (id: string) => 'tabiki:saved-map:' + id
-const tile = () => cacheKey('/__map/0/0/0')
+function samples(trip: string) {
+  return [
+    { tile: '0/0/0', body: trip },
+    { tile: '1/1/0', body: trip + '-hill' },
+  ]
+}
 
-/** One tile per trip, as in delete-trip.spec.ts. No map server is involved. */
+/** Two distinct entries keep this small cache closer to the maps on a phone.
+ * Give the new cache time to index its first entry. Never retry a missing tile. */
 export async function saveMaps() {
   if (navigator.onLine) throw new Error('The samples need flight mode.')
   for (const trip of trips) {
     const cache = 'tabiki-map-' + trip + ':' + crypto.randomUUID()
-    const headers = { 'Content-Length': String(trip.length) }
-    await (
-      await caches.open(cache)
-    ).put(tile(), new Response(trip, { headers }))
+    const map = await caches.open(cache)
+    const entries = samples(trip)
+    const lengths = entries.map(({ body }) => body.length)
+    const size = lengths[0] + lengths[1]
+    for (const [index, { tile, body }] of entries.entries()) {
+      if (index) await new Promise((done) => setTimeout(done, 320))
+      const headers = { 'Content-Length': String(body.length) }
+      await map.put(cacheKey('/__map/' + tile), new Response(body, { headers }))
+    }
     localStorage.setItem(
       key(trip),
       JSON.stringify({
         trip,
         cache,
         persistent: true,
-        tiles: ['0/0/0'],
-        lengths: [trip.length],
+        tiles: entries.map(({ tile }) => tile),
+        lengths,
         maxZoom: 14,
         overviewZoom: 0,
         stops: [],
         styleVersion: 1,
         version: '20261220_080001_pt',
-        storageBytes: trip.length,
-        downloadBytes: trip.length,
+        storageBytes: size,
+        downloadBytes: size,
         metadataBytes: null,
         savedAt: '2026-12-27T09:00:00Z',
       }),
     )
   }
+}
+
+async function checkTile(
+  cache: string,
+  trip: string,
+  tile: string,
+  text: string,
+) {
+  const saved = await caches.match(cacheKey('/__map/' + tile), {
+    cacheName: cache,
+  })
+  if (!saved) throw new Error('Missing tile for ' + trip)
+  if (saved.status !== 200) throw new Error('Failed tile for ' + trip)
+  const expected = new TextEncoder().encode(text)
+  if (saved.headers.get('Content-Length') !== String(expected.length))
+    throw new Error('Wrong tile length for ' + trip)
+  const body = new Uint8Array(await saved.arrayBuffer())
+  if (
+    body.length !== expected.length ||
+    body.some((byte, index) => byte !== expected[index])
+  )
+    throw new Error('Wrong tile bytes for ' + trip)
 }
 
 /** Read a named cache without opening or creating it. */
@@ -44,18 +77,24 @@ export async function checkMaps(left: Copies) {
   )
   for (const trip of trips) {
     const record = localStorage.getItem(key(trip))
-    if (left === 'both' || left === trip) {
+    if (left === 'original' || left === trip) {
       if (!record) throw new Error('Missing map of ' + trip)
-      const { cache } = JSON.parse(record)
+      const note = JSON.parse(record)
+      const { cache } = note
       if (!maps.delete(cache) || !cache.startsWith('tabiki-map-' + trip + ':'))
         throw new Error('Missing cache of ' + trip)
-      const saved = await caches.match(tile(), { cacheName: cache })
+      const entries = samples(trip)
       if (
-        !saved?.ok ||
-        saved.headers.get('Content-Length') !== String(trip.length) ||
-        (await saved.text()) !== trip
+        note.trip !== trip ||
+        note.tiles?.length !== entries.length ||
+        note.lengths?.length !== entries.length
       )
-        throw new Error('Wrong tile for ' + trip)
+        throw new Error('Wrong map record for ' + trip)
+      for (const [i, { tile, body }] of entries.entries()) {
+        if (note.tiles[i] !== tile || note.lengths[i] !== body.length)
+          throw new Error('Wrong map entry for ' + trip)
+        await checkTile(cache, trip, tile, body)
+      }
     } else if (record !== null)
       throw new Error('The map record stayed for ' + trip)
   }

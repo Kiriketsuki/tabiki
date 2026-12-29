@@ -16,6 +16,7 @@ import {
   removeFirstTrip,
 } from './delete'
 import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+import { checkAfterRestart, chooseBackup, restoreEdit } from './restore'
 
 const STAGE = 'walk:stage'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
@@ -57,15 +58,7 @@ async function restoreBackup(): Promise<void> {
       (button) => nameOf(button) === 'Restore' && !button.disabled,
     ),
   )
-  const answer = await fetch('/walk-backup.zip')
-  const files = new DataTransfer()
-  files.items.add(new File([await answer.blob()], 'backup.zip'))
-  const input = document.querySelector<HTMLInputElement>(
-    'input[aria-label="Choose a backup"]',
-  )
-  if (!input) throw new Error('Not there: the choice of a backup')
-  input.files = files.files
-  input.dispatchEvent(new Event('change'))
+  chooseBackup(await (await fetch('/walk-backup.zip')).blob())
   await text('restored')
 }
 
@@ -133,6 +126,15 @@ async function openTicket(): Promise<void> {
 
 async function walk(): Promise<void> {
   const phase = await phaseOfTheStart()
+  if (phase === 'restore') {
+    await restoreBackup()
+    await restoreEdit(await (await fetch('/walk-edited.zip')).blob())
+    return say(SAID.restored)
+  }
+  if (phase === 'restored') {
+    await checkAfterRestart()
+    return say(SAID.kept)
+  }
   if (phase === 'two-trips') {
     await restoreBackup()
     await prepareTrips()

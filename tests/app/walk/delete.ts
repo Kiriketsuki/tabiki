@@ -46,7 +46,7 @@ export async function checkBoth() {
       document.querySelector('[data-trip-id="portugal-sample"]') &&
       document.querySelector('[data-trip-id="second"]'),
   )
-  await check('both')
+  await check('original')
 }
 
 export async function removeFirstTrip() {
@@ -62,7 +62,7 @@ export async function removeFirstTrip() {
     'the edit after cancel',
     () => !document.querySelector('[aria-label="Delete “Portugal Sample”?"]'),
   )
-  await check('both')
+  await check('original')
   await tap('Delete trip')
   await tap(
     'Delete trip',

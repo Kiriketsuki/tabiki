@@ -1,4 +1,4 @@
-export type Copies = 'both' | 'second' | 'none'
+export type Copies = 'original' | 'edited' | 'second' | 'none'
 
 interface Storage {
   rows(sql: string): Promise<readonly (readonly unknown[])[]>
@@ -11,35 +11,36 @@ function same(actual: unknown, expected: unknown, what: string) {
     throw new Error('Wrong ' + what)
 }
 
-const codes = [
-  ['other-flight', 'EXAMPLE4'],
-  ['sample-flight-out', 'EXAMPLE1'],
-  ['sample-hotel-lisbon', 'EXAMPLE2'],
-  ['sample-hotel-porto', 'EXAMPLE3'],
-]
-
 const letters = (text: string) => [...new TextEncoder().encode(text)]
-const attachments = [
-  {
-    booking: 'other-flight',
-    ticket: letters('keep'),
-    picture: letters('small'),
-  },
-  {
-    booking: 'sample-flight-out',
-    ticket: [0, 128, 255],
-    picture: letters('thumbnail'),
-  },
-]
 
-/** Read the phone after the page says that the delete or restore finished. */
+/** Read the phone after the page says that the change finished. */
 export async function checkCopies(left: Copies, files: Storage) {
+  const edited = left === 'edited'
+  const codes = [
+    ['second', 'other-flight', edited ? 'EXAMPLE5' : 'EXAMPLE4'],
+    ['portugal-sample', 'sample-flight-out', 'EXAMPLE1'],
+    ['portugal-sample', 'sample-hotel-lisbon', 'EXAMPLE2'],
+    ['portugal-sample', 'sample-hotel-porto', 'EXAMPLE3'],
+  ]
+  const attachments = [
+    {
+      booking: 'other-flight',
+      ticket: letters(edited ? 'edit' : 'keep'),
+      picture: letters(edited ? 'photo' : 'small'),
+    },
+    {
+      booking: 'sample-flight-out',
+      ticket: [0, 128, 255],
+      picture: letters('thumbnail'),
+    },
+  ]
+
   const trips =
-    left === 'both'
-      ? ['portugal-sample', 'second']
+    left === 'none'
+      ? []
       : left === 'second'
         ? ['second']
-        : []
+        : ['portugal-sample', 'second']
   same(
     (await files.rows('SELECT id FROM trips ORDER BY id')).flat(),
     trips,
@@ -47,15 +48,17 @@ export async function checkCopies(left: Copies, files: Storage) {
   )
   same(await files.rows('PRAGMA foreign_key_check'), [], 'links between rows')
   same(
-    await files.rows('SELECT id, confirmation_code FROM bookings ORDER BY id'),
-    codes.slice(0, left === 'both' ? 4 : trips.length),
+    await files.rows(
+      'SELECT trip_id, id, confirmation_code FROM bookings ORDER BY id',
+    ),
+    codes.slice(0, trips.length === 2 ? 4 : trips.length),
     'booking codes',
   )
   same(
     await files.rows(
       'SELECT (SELECT count(*) FROM days), (SELECT count(*) FROM items)',
     ),
-    left === 'both' ? [[7, 40]] : [[0, 0]],
+    trips.length === 2 ? [[7, 40]] : [[0, 0]],
     'days and stops',
   )
   const rows = await files.rows(

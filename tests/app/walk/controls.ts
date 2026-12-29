@@ -26,7 +26,9 @@ export async function tap(name: string, inside = 'body'): Promise<void> {
       ...document.querySelectorAll<HTMLElement>(`${inside} :is(button, a)`),
     ].find(
       (element) =>
-        nameOf(element) === name && !(element as HTMLButtonElement).disabled,
+        nameOf(element) === name &&
+        !(element as HTMLButtonElement).disabled &&
+        element.getAttribute('aria-disabled') !== 'true',
     ),
   )
   button.click()

@@ -54,9 +54,34 @@ async function restart() {
   return openApp(phone)
 }
 
+/** Read only existing cache IDs. Opening a cache by name can create an empty one. */
+async function countTiles(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  try {
+    const { caches } = await session.send('CacheStorage.requestCacheNames', {
+      securityOrigin: new URL(page.url()).origin,
+    })
+    for (const { cacheId, cacheName } of caches) {
+      const trip = /^tabiki-map-(portugal-sample|second):/.exec(cacheName)?.[1]
+      if (!trip) continue
+      const { returnCount } = await session.send(
+        'CacheStorage.requestEntries',
+        {
+          cacheId,
+          pageSize: 1,
+        },
+      )
+      console.log('Cache entries for ' + trip + ':', returnCount)
+    }
+  } finally {
+    await session.detach()
+  }
+}
+
+let page: Page | undefined
 try {
   await startFlightMode()
-  let page = await openApp(phone)
+  page = await openApp(phone)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(
     page.getByRole('button', { name: 'Restore', exact: true }),
@@ -64,7 +89,7 @@ try {
   await page.getByLabel('Choose a backup').setInputFiles({
     name: 'trips.zip',
     mimeType: 'application/zip',
-    buffer: Buffer.from(await twoTrips()),
+    buffer: Buffer.from((await twoTrips()).original),
   })
   await expect(page.getByText(/restored 2 trips/)).toBeVisible()
   await run(page, 'prepareTrips')
@@ -108,6 +133,8 @@ try {
   await phone
     .screenshot({ path: 'app-check/delete-fault.png' })
     .catch(() => undefined)
+  if (page && error instanceof Error && error.message.includes('tile'))
+    await countTiles(page).catch(() => console.log('No cache count available.'))
   throw error
 } finally {
   await phone.close()

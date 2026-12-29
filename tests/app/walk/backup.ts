@@ -4,7 +4,7 @@ import { sampleDevice } from '../../helpers/backup-device'
 const TICKET = 'tests/fixtures/UniJIS-UTF16-H.pdf'
 
 /** Each trip has a different ticket, picture and booking code. */
-export async function twoTrips(): Promise<Uint8Array> {
+export async function twoTrips() {
   const copy = await sampleDevice()
   try {
     copy.sql.exec(`
@@ -15,7 +15,14 @@ export async function twoTrips(): Promise<Uint8Array> {
         'application/pdf', 'other-flight/other.pdf', 'other-flight/small.png', 4, '2027-01-01');`)
     copy.files.set('other-flight/other.pdf', new Blob(['keep']))
     copy.files.set('other-flight/small.png', new Blob(['small']))
-    return await copy.backup.create()
+    const original = await copy.backup.create()
+    // The second copy has the same paths, dates and sizes. Only one trip differs.
+    copy.sql.exec(
+      "UPDATE bookings SET confirmation_code='EXAMPLE5' WHERE id='other-flight'",
+    )
+    copy.files.set('other-flight/other.pdf', new Blob(['edit']))
+    copy.files.set('other-flight/small.png', new Blob(['photo']))
+    return { original, edited: await copy.backup.create() }
   } finally {
     copy.sql.close()
   }

@@ -8,7 +8,9 @@ import { checkCopies, type Copies } from '@test/app/walk/check-copies'
 it('can tell the tickets and pictures of the two trips apart after a delete', async () => {
   const { backup, sql, files } = await device()
   try {
-    expect(await backup.restore(await twoTrips(), () => false)).toBe(2)
+    expect(await backup.restore((await twoTrips()).original, () => false)).toBe(
+      2,
+    )
     const check = (left: Copies) =>
       checkCopies(left, {
         rows: (query) =>
@@ -16,14 +18,14 @@ it('can tell the tickets and pictures of the two trips apart after a delete', as
         paths: () => Promise.resolve([...files.keys()]),
         get: (path) => Promise.resolve(files.get(path)),
       })
-    await check('both')
+    await check('original')
     const original = new Map(files)
     expect(original.size).toBe(4)
     for (const [path, bytes] of original) {
       files.delete(path)
-      await expect(check('both')).rejects.toThrow()
+      await expect(check('original')).rejects.toThrow()
       files.set(path, new Blob([new Uint8Array(bytes.size)]))
-      await expect(check('both')).rejects.toThrow()
+      await expect(check('original')).rejects.toThrow()
       files.set(path, bytes)
     }
 
