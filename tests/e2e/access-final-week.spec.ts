@@ -14,7 +14,7 @@ mkdirSync(root, {recursive:true})
 const data=sampleTrip()
 const snap=(p:Page)=>p.locator('body').ariaSnapshot()
 const save=(name:string, value:unknown)=>writeFileSync(root+'/'+name+'.json',JSON.stringify(value,null,2))
-async function tabTo(page:Page, target:Locator, log:string[]) {
+async function tabTo(page:Page, target:Locator, log:string[], label:string) {
   await target.waitFor()
   for(let n=0;n<100;n++){
     const reached=await target.evaluate(e=>e===document.activeElement)
@@ -22,11 +22,15 @@ async function tabTo(page:Page, target:Locator, log:string[]) {
     const check=()=>page.evaluate(()=>{
       const e=document.activeElement
       if(!e||e===document.body)return ''
-      const style=getComputedStyle(e)
-      const box=e.getBoundingClientRect()
+      const frame=e.tagName==='CANVAS'?e.closest('[data-trip-map-surface]')?.querySelector('.trip-map-surface__frame'):null
+      const style=getComputedStyle(frame??e)
+      // The time, unlike the middle of a long name, must show at the start of each stop.
+      const start=e.classList.contains('stop')?e.querySelector('.stop__start'):null
+      const title=e.classList.contains('open-day__rename')?e.querySelector('bdi')?.getClientRects()[0]:null
+      const box=start?.getBoundingClientRect()??title??e.getBoundingClientRect()
       const x=Math.max(0,box.left)+Math.max(0,Math.min(innerWidth,box.right)-Math.max(0,box.left))/2
       const y=Math.max(0,box.top)+Math.max(0,Math.min(innerHeight,box.bottom)-Math.max(0,box.top))/2
-      const seen=e.contains(document.elementFromPoint(x,y))
+      const seen=(start??e).contains(document.elementFromPoint(x,y))
       const name=e.getAttribute('aria-label')??e.textContent?.trim().slice(0,34)??''
       return [e.tagName,name,seen?'':'covered',style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2?'':'no outline'].join(' ').trim()
     })
@@ -36,7 +40,7 @@ async function tabTo(page:Page, target:Locator, log:string[]) {
       state=await check()
       if(/no outline|covered/.test(state)){
         const problem=log.filter(e=>/no outline|covered/.test(e)).length
-        if(problem<2)await page.screenshot({path:root+'/'+test.info().title.replaceAll(' ','-')+'-'+problem+'-focus.png'})
+        if(problem<4)await page.screenshot({path:root+'/'+test.info().title.replaceAll(' ','-')+'-'+label+'-'+problem+'-focus.png'})
       }
     }
     if(state)log.push(state)
@@ -57,7 +61,7 @@ const cases=[
 ] as const
 for(const [id,by,width,height,size,colorScheme,contrast] of cases){
   test('each day at '+id,async({page,browserName})=>{
-    test.skip(browserName!=='chromium'&&!['double','spoken'].includes(id),'Chromium checks the other screen sizes and forced colours')
+    test.skip(browserName!=='chromium'&&!['double','spoken','largest','side'].includes(id),'Chromium checks the other screen sizes and forced colours')
     await page.setViewportSize({width,height})
     await page.emulateMedia({colorScheme,contrast,reducedMotion:'reduce',forcedColors:id==='forced'?'active':'none'})
     await page.addInitScript(n=>{
@@ -76,7 +80,7 @@ for(const [id,by,width,height,size,colorScheme,contrast] of cases){
       const answers:string[]=[]
       const press=async (target:Locator)=>{
         if(by==='keys'){
-          await tabTo(page,target,log)
+          await tabTo(page,target,log,label)
           await page.keyboard.press('Enter')
         }else{
           log.push((await target.ariaSnapshot()).split('\n')[0])
@@ -132,7 +136,7 @@ for(const [id,by,width,height,size,colorScheme,contrast] of cases){
         const tab=page.getByRole('tab',{name:'plan',exact:true})
         answers.push('Reached '+stops.length+' stops')
         if(by==='keys'){
-          await tabTo(page,tab,log)
+          await tabTo(page,tab,log,label)
           await page.keyboard.press('ArrowRight')
           await expect(page.getByRole('tab',{name:'bookings',selected:true})).toBeVisible({timeout:2000})
           await page.keyboard.press('End')
