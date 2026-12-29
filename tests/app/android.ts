@@ -123,7 +123,10 @@ try {
     expect(await page.evaluate(checkExportCleanup)).toBe('reload')
     expect(cache()).toContain('tabiki-exports')
     await page.reload()
-    await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible()
+    // A slow virtual phone needed more than five seconds for this start.
+    await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
+      timeout: START_LIMIT,
+    })
     expect(cache()).not.toContain('tabiki-exports')
     expect(await page.evaluate(checkExportCleanup)).toBe('ready')
     expect(cache()).not.toContain('tabiki-exports')
