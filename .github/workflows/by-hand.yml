@@ -80,9 +80,9 @@ jobs:
       # Use the two functions that the phone calls after a ticket arrives.
       # This step affects only the copy of the app for the one browser check below.
       - name: Supply a ticket from another app for the access check
-        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts lost-ticket-names.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && (inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts lost-ticket-names.spec.ts' || inputs.files == 'access-usual.spec.ts larger-text.spec.ts')
         run: |
-          cat >> src/shared/incoming-file.ts <<'TICKET'
+          cat > "$RUNNER_TEMP/562-events" <<'TICKET'
 
           window.addEventListener('sample-file', () => {
             const name = 'The train from Lisbon to Porto on Friday '.repeat(5) + 'ticket.pdf'
@@ -91,6 +91,7 @@ jobs:
           window.addEventListener('sample-failed', () => reportFailedFile(true))
           window.addEventListener('sample-unsaved', () => setSaveFault('Tabiki could not save the file. Try again.'))
           TICKET
+          cat "$RUNNER_TEMP/562-events" >> src/shared/incoming-file.ts
 
       - name: Build the app
         run: npm run build
@@ -114,7 +115,7 @@ jobs:
 
       # One check of issue 562 against the parent of the change.
       - name: Get the same app without the repairs for access
-        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts larger-text.spec.ts'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: screen-before
@@ -122,9 +123,10 @@ jobs:
           persist-credentials: false
 
       - name: Build the same app without the repairs
-        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts'
+        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'access-usual.spec.ts larger-text.spec.ts'
         working-directory: screen-before
         run: |
+          cat "$RUNNER_TEMP/562-events" >> src/shared/incoming-file.ts
           npm ci
           npm run build
           echo 'CHECK_USUAL=yes' >> "$GITHUB_ENV"
