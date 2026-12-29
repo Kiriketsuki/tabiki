@@ -7,6 +7,8 @@ export const PHASES = [
   'save-restart',
   'report',
   'cleanup',
+  'restore',
+  'restored',
 ] as const
 export type Phase = (typeof PHASES)[number]
 
@@ -24,6 +26,8 @@ export const SAID = {
   saveRestart: 'END An interrupted export kept the date unchanged',
   report: 'END The person chose to share the report',
   cleanup: 'END The ticket is gone even when the report stays',
+  restored: 'END Both restore choices keep the right codes and files',
+  kept: 'END Both trips still have the expected codes and files after restart',
 } as const
 
 const AGAIN = [SAID.map, SAID.day, SAID.stops, SAID.ticket]
@@ -35,6 +39,8 @@ const NEEDED: Readonly<Record<Phase, readonly string[]>> = {
   'save-restart': [SAID.saveRestart],
   report: [SAID.report],
   cleanup: [SAID.cleanup],
+  restore: [SAID.restored],
+  restored: [SAID.kept],
 }
 
 /** Names the first line that is not there in its order. A good walk gives nothing. */

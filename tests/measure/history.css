@@ -42,6 +42,11 @@ p {
   max-width: 75ch;
   color: #524d43;
 }
+.verdict {
+  color: #29251d;
+  font-size: 1.125rem;
+  margin-bottom: 0;
+}
 nav {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -146,6 +151,16 @@ small {
   thead th {
     position: static;
     text-align: left;
+  }
+  #Other tr {
+    grid-auto-rows: 3.25rem;
+    align-items: stretch;
+  }
+  #Other thead th {
+    max-width: 11rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.1;
   }
   th,
   td {

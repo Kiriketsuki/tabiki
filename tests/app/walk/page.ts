@@ -4,14 +4,14 @@
  * ticket and saves its map. Each later start opens them again. The Mac names the kind of
  * the start in a file. Each line in the log starts with WALK.
  */
-import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
 import { checkReportCleanup } from '../database/report-cleanup'
 import { checkExportCleanup } from './export'
+import { nameOf, openTrip, tap, text, until } from './controls'
+import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+import { checkAfterRestart, chooseBackup, restoreEdit } from './restore'
 
 const STAGE = 'walk:stage'
-const TRIP = 'Portugal Sample'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
-const STEP_LIMIT = 120_000
 const PICTURE_LIMIT = 240_000
 const WINDOW = ':is(dialog, [role="dialog"])'
 const MAP_LIMIT = 300_000
@@ -20,20 +20,6 @@ const DARK_POINTS = 1000
 
 const say = (words: string) => console.log(`WALK ${words}`)
 const seconds = () => `${(performance.now() / 1000).toFixed(1)} s`
-
-async function until<T>(
-  what: string,
-  find: () => T | undefined | null | false,
-  limit = STEP_LIMIT,
-): Promise<T> {
-  const end = performance.now() + limit
-  for (;;) {
-    const found = find()
-    if (found) return found
-    if (performance.now() > end) throw new Error(`Not there: ${what}`)
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-}
 
 /** A Mac can be slow. It puts this file into the app when it has its picture. */
 async function untilSeen(part: string): Promise<void> {
@@ -57,25 +43,6 @@ async function phaseOfTheStart(): Promise<Phase> {
   return phase
 }
 
-const nameOf = (element: Element) =>
-  (element.getAttribute('aria-label') ?? element.textContent).trim()
-
-/** Waits for a button or a link with this name, and taps it. */
-async function tap(name: string, inside = 'body'): Promise<void> {
-  const button = await until(name, () =>
-    [
-      ...document.querySelectorAll<HTMLElement>(`${inside} :is(button, a)`),
-    ].find(
-      (element) =>
-        nameOf(element) === name && !(element as HTMLButtonElement).disabled,
-    ),
-  )
-  button.click()
-}
-
-const text = (words: string, limit?: number) =>
-  until(words, () => document.body.textContent.includes(words), limit)
-
 async function restoreBackup(): Promise<void> {
   await tap('Settings')
   await until('an open database', () =>
@@ -83,15 +50,7 @@ async function restoreBackup(): Promise<void> {
       (button) => nameOf(button) === 'Restore' && !button.disabled,
     ),
   )
-  const answer = await fetch('/walk-backup.zip')
-  const files = new DataTransfer()
-  files.items.add(new File([await answer.blob()], 'backup.zip'))
-  const input = document.querySelector<HTMLInputElement>(
-    'input[aria-label="Choose a backup"]',
-  )
-  if (!input) throw new Error('Not there: the choice of a backup')
-  input.files = files.files
-  input.dispatchEvent(new Event('change'))
+  chooseBackup(await (await fetch('/walk-backup.zip')).blob())
   await text('restored')
 }
 
@@ -118,16 +77,6 @@ async function readLicences(): Promise<void> {
     const title = document.querySelector('h1')
     return title && nameOf(title) === 'Settings'
   })
-}
-
-async function openTrip(): Promise<void> {
-  await tap('Trips')
-  const row = await until(TRIP, () =>
-    [...document.querySelectorAll<HTMLElement>('.field-journal button')].find(
-      (button) => nameOf(button).includes(TRIP),
-    ),
-  )
-  row.click()
 }
 
 async function countStops(): Promise<void> {
@@ -169,6 +118,15 @@ async function openTicket(): Promise<void> {
 
 async function walk(): Promise<void> {
   const phase = await phaseOfTheStart()
+  if (phase === 'restore') {
+    await restoreBackup()
+    await restoreEdit(await (await fetch('/walk-edited.zip')).blob())
+    return say(SAID.restored)
+  }
+  if (phase === 'restored') {
+    await checkAfterRestart()
+    return say(SAID.kept)
+  }
   const stage = localStorage.getItem(STAGE)
   if (stage !== (phase === 'setup' ? null : 'ready'))
     throw new Error(`The start "${phase}" found the stage "${stage}".`)
