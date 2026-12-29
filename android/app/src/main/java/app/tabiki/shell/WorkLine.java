@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
  * after the old screen closed the line. An error there ends the whole app, so late work
  * never throws. Its page is gone, and the new page asks again.
  */
-final class WorkLine extends ThreadPoolExecutor {
+class WorkLine extends ThreadPoolExecutor {
 
     static final String CLOSED = "This page is gone, so its work stops.";
 
@@ -31,10 +31,21 @@ final class WorkLine extends ThreadPoolExecutor {
      * A question before the work is not enough, because the line can close in between.
      */
     void execute(Runnable work, Runnable late) {
+        if (!isTaken(work)) late.run();
+    }
+
+    private synchronized boolean isTaken(Runnable work) {
         try {
             super.execute(work);
+            return true;
         } catch (RejectedExecutionException closed) {
-            late.run();
+            return false;
         }
+    }
+
+    /** Closes the line. No call comes between the last work and the end, or behind it. */
+    synchronized void finish(Runnable last) {
+        execute(last);
+        shutdown();
     }
 }

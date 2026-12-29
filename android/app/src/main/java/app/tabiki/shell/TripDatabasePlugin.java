@@ -137,7 +137,6 @@ public class TripDatabasePlugin extends Plugin {
     /** The app closes for good, so nobody can finish the work in the line. */
     @Override
     protected void handleOnDestroy() {
-        line.execute(this::closeConnection);
-        line.shutdown();
+        line.finish(this::closeConnection);
     }
 }

@@ -1,10 +1,12 @@
 package app.tabiki.shell;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** The page of a screen can go while its calls still wait. None of them may end the app. */
 public final class WorkLineTest {
@@ -26,9 +28,7 @@ public final class WorkLineTest {
             int number = i;
             line.execute(() -> done.add(number), () -> done.add(-1));
         }
-        // The last work of the database plugin closes the connection.
-        line.execute(() -> done.add(CALLS));
-        line.shutdown();
+        line.finish(() -> done.add(CALLS));
         waitForEnd(line);
         check(done.size() == CALLS + 1, "The line lost work from before its end.");
         for (int i = 0; i <= CALLS; i++) check(done.get(i) == i, "The line changed the order.");
@@ -57,6 +57,47 @@ public final class WorkLineTest {
         check(refused.get() == 2, "A late call got no refusal.");
     }
 
+    /** The database closes last. A late "open" after that would keep the file open. */
+    private static void letsNoCallBehindTheLastWork() throws InterruptedException {
+        List<String> done = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch isClosing = new CountDownLatch(1);
+        AtomicReference<Thread> page = new AtomicReference<>();
+        WorkLine line = new WorkLine() {
+            @Override
+            public void shutdown() {
+                // The last work already stands in the line, and the call of the page comes now.
+                isClosing.countDown();
+                waitUntilItStops(page.get());
+                super.shutdown();
+            }
+        };
+        page.set(new Thread(() -> {
+            try {
+                isClosing.await();
+            } catch (InterruptedException error) {
+                return;
+            }
+            line.execute(() -> done.add("open"), () -> done.add("refused"));
+        }));
+        page.get().start();
+        line.execute(() -> done.add("run"));
+        line.finish(() -> done.add("close"));
+        page.get().join();
+        waitForEnd(line);
+        check(!done.contains("open"), "A late call ran behind the last work: " + done);
+        check(done.contains("refused"), "The late call got no refusal: " + done);
+        check(done.indexOf("run") < done.indexOf("close"), "The line changed the order: " + done);
+    }
+
+    /** The thread ends when its call came through, and it blocks when the line holds it back. */
+    private static void waitUntilItStops(Thread page) {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (page.getState() != Thread.State.BLOCKED && page.getState() != Thread.State.TERMINATED) {
+            check(System.nanoTime() < end, "The call of the page did not come.");
+            Thread.onSpinWait();
+        }
+    }
+
     /** A question before the work leaves a gap, and the line can close in it. */
     private static void answersEachCallInARace() throws InterruptedException {
         for (int race = 0; race < RACES; race++) {
@@ -82,6 +123,7 @@ public final class WorkLineTest {
     public static void main(String[] args) throws InterruptedException {
         keepsTheOrder();
         refusesALateCall();
+        letsNoCallBehindTheLastWork();
         answersEachCallInARace();
         System.out.println("OK  A closed line refuses each late call and ends no thread");
     }
