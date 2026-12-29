@@ -35,6 +35,16 @@ function showAt(moment: Date, trip: TodayTrip = sample, phone = PHONE) {
   }
 }
 
+it('marks the dated stops when an older day has no date', () => {
+  const days = sample.days.map((day, index) =>
+    index === 0 ? { ...day, date: '' } : day,
+  )
+  const trip = { ...sample, days }
+  expect(show('2027-05-11', '07:00', trip).next).toBe('monastery')
+  expect(show('2027-05-08', '07:00', trip).phase).toBe('before')
+  expect(trip.days[0].date).toBe('')
+})
+
 describe('the states in section 1 of the design', () => {
   it('07:00: first timed stop, with the time until then', () => {
     expect(show('2027-05-11', '07:00')).toMatchObject({

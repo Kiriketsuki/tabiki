@@ -53,6 +53,18 @@ export const startApp = () => adb('am', 'start', '-n', ACTIVITY)
  */
 export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   adb('am', 'start', '-W', '-n', activity(id))
+  const page = await currentPage(phone, id)
+  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
+    timeout: START_LIMIT,
+  })
+  return page
+}
+
+/** Also works when a tap on a link started the app on the cover. */
+export async function currentPage(
+  phone: AndroidDevice,
+  id = APP,
+): Promise<Page> {
   // If another app started Tabiki just before, the command does not wait for the process.
   const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
   await expect.poll(processOfTheApp).toBeGreaterThan(0)
@@ -61,9 +73,6 @@ export async function openApp(phone: AndroidDevice, id = APP): Promise<Page> {
   await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
   const page = await find()!.page()
   page.setDefaultTimeout(START_LIMIT)
-  await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible({
-    timeout: START_LIMIT,
-  })
   return page
 }
 

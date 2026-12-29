@@ -31,6 +31,8 @@ def privacy(folder):
         check(field["NSPrivacyCollectedDataTypePurposes"],
               ["NSPrivacyCollectedDataTypePurposeAppFunctionality"], "purpose")
     info = read_plist(folder / "Info.plist")
+    check("CFBundleURLTypes" in info, False, "a custom URL scheme")
+    check("tabiki-check" in repr(info), False, "the simulator scheme")
     check("ITSAppUsesNonExemptEncryption" in info, False, "the owner's export decision")
     return info
 
@@ -38,6 +40,7 @@ def privacy(folder):
 def archive(path):
     app = path / "Products/Applications/App.app"
     info = privacy(app)
+    check(b"tabiki-check" in (app / "App").read_bytes(), False, "the simulator code")
     check(info["UIDeviceFamily"], [1], "iPhone only")
     check(info["MinimumOSVersion"], "16.4", "oldest iOS version")
     check(info["CFBundleSupportedPlatforms"], ["iPhoneOS"], "real phone")

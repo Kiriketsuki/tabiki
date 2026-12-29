@@ -13,9 +13,10 @@ on:
         description: One part of the phone tests, or all of them
         type: choice
         # The part "database" also looks at the copy of the phone, which needs its tickets.
-        options: [all, stores, database, walk, lost-page]
+        options: [all, stores, database, walk, lost-page, links]
         default: all
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ios/**
       - scripts/native-licences.mjs
@@ -25,6 +26,11 @@ on:
       - tests/app/iphone*.ts
       - tests/app/on-iphone.sh
       - tests/app/database/**
+      - tests/app/links/**
+      - scripts/app-links.mjs
+      - scripts/test-app-links.mjs
+      - src/app/phone-links.ts
+      - src/domains/sharing/views/OpenLinkView.vue
       - tests/app/stores/**
       - tests/app/walk/**
       - .github/workflows/iphone-app.yml
@@ -100,45 +106,70 @@ jobs:
           python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
           cmp "$app/public/web-licences.json" build/licences/web.json
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
+          test "$(jq -er '.ios.loggingBehavior // .loggingBehavior' "$app/capacitor.config.json")" = none
           if [ -n "$PROJECT" ]; then grep -rqF "$PROJECT" "$app/public/assets"; fi
 
       # These walks read the words of their test pages from the log. Keep a second
       # copy with the normal settings for checks that need a quiet phone.
       - name: Give the walks their own log on the virtual iPhone
+        id: phone
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && !github.event.pull_request.draft)
         run: |
           cd build/ios/Build/Products/Debug-iphonesimulator
           config=capacitor.config.json
           level() { jq -er '.ios.loggingBehavior // .loggingBehavior' "$1/$config"; }
-          test "$(level App.app)" = none
           cp -R App.app Quiet.app
           jq '.loggingBehavior = "debug"' "App.app/$config" > walk.json
           mv walk.json "App.app/$config"
           test "$(level App.app)" = debug
           test "$(level Quiet.app)" = none
 
+      - name: Open links with the log of a normal app
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "links"]'), inputs.part || '')
+        run: bash tests/app/on-iphone.sh tests/app/iphone-links.ts build/ios/Build/Products/Debug-iphonesimulator/Quiet.app
+
+      # Apple can check the paths of a local file without a team or a live site.
+      - name: Check the share paths with the Apple tool
+        if: ${{ !cancelled() && contains(fromJSON('["", "all", "links"]'), inputs.part || '') }}
+        run: |
+          root=$PWD
+          cd "$(mktemp -d)"
+          cp "$root/firebase.json" .
+          mkdir dist
+          node "$root/scripts/test-app-links.mjs"
+          file="$PWD/dist/.well-known/apple-app-site-association"
+          for host in tabiki.app tabiki.tetsuhiro.dev; do
+            for path in /s /s/; do
+              url="https://$host$path"
+              sudo -n swcutil verify -d "$host" -j "$file" -u "$url" 2>&1 | grep -F "Pattern \"$url\" matched."
+            done
+          done
+
       - name: Test the stores and open Tabiki
-        if: contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "stores"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Test the database
-        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         timeout-minutes: 80
         run: bash tests/app/on-iphone.sh tests/app/iphone-database.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Look at the copy of the phone
-        if: contains(fromJSON('["", "all", "database"]'), inputs.part || '')
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "database"]'), inputs.part || '')
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Open the trip without a signal
-        if: contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: End the page as the phone does
-        if: contains(fromJSON('["", "all", "lost-page"]'), inputs.part || '')
+        if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "lost-page"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-lost-page.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Keep the pictures and the results
-        if: always()
+        if: always() && steps.phone.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: iphone

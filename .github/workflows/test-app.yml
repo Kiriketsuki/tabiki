@@ -1,13 +1,19 @@
 name: Test App
 
-# Builds the test app "Tabiki Test" for Android, signs it with its fixed key and puts it
-# behind one link. docs/android-app.md explains how a person installs it.
+# Builds the test app "Tabiki Test" for Android, signs it with its fixed key and keeps it as
+# a file of the run. A second run gets the number of the first one, and it puts exactly that
+# file behind the link. So a person can test the update before anybody else gets it.
 #
 # The key is a secret of the environment "test-app", and only main can use that. So no
 # pull request can reach it. The job "sign" runs no code of our packages.
 
 on:
   workflow_dispatch:
+    inputs:
+      tested:
+        description: The number in the address of a good run. Its app goes behind the link. Leave this empty to build a new app.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -25,7 +31,7 @@ env:
 jobs:
   build:
     name: Build and start
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.tested == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -127,7 +133,7 @@ jobs:
     timeout-minutes: 10
     environment: test-app
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -153,20 +159,65 @@ jobs:
           "$tools/apksigner" verify --print-certs "$FILE" | tee certificate.txt
           grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate.txt
 
-      - name: Put the app behind its link
+      - name: Write the notes of this build
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          notes="Tabiki Test for Android. Version: $VERSION. Build $GITHUB_RUN_NUMBER.
+          printf '%s\n\n%s\n' \
+            "Tabiki Test for Android. Version: $VERSION. Build $GITHUB_RUN_NUMBER." \
+            "This is a test app. Keep a backup of each trip. How to install it: https://github.com/$GITHUB_REPOSITORY/blob/main/docs/android-app.md" \
+            > notes.md
+          { cat notes.md; echo; echo "Test the update first. Then run this workflow with \`tested\` = $GITHUB_RUN_ID."; } >> "$GITHUB_STEP_SUMMARY"
 
-          This is a test app. Keep a backup of each trip. How to install it: https://github.com/$GH_REPO/blob/main/docs/android-app.md"
+      - name: Keep the signed app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tabiki-test
+          path: |
+            ${{ env.FILE }}
+            notes.md
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    name: Put a tested app behind the link
+    if: github.ref == 'refs/heads/main' && inputs.tested != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the app from its run
+        env:
+          TESTED: ${{ inputs.tested }}
+        run: |
+          [[ "$TESTED" =~ ^[0-9]+$ ]] || { echo '::error::Give the number of a run.'; exit 1; }
+          run=$(gh api "repos/$GH_REPO/actions/runs/$TESTED" \
+            --jq '[.path, .head_branch, .event, .conclusion] | join(" ")')
+          if [ "$run" != '.github/workflows/test-app.yml main workflow_dispatch success' ]; then
+            echo "::error::This is no good run of this workflow on main: $run"
+            exit 1
+          fi
+          gh run download "$TESTED" --name tabiki-test
+
+      # The app must have the key of the older one, or no phone takes the update.
+      - name: Compare the certificate
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$FILE" | tee certificate.txt
+          grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate.txt
+
+      - name: Put the app behind its link
+        run: |
           if gh release view "$RELEASE" > /dev/null 2>&1; then
-            gh release edit "$RELEASE" --notes "$notes"
+            gh release edit "$RELEASE" --notes-file notes.md
           else
             gh release create "$RELEASE" --prerelease --latest=false \
-              --target "$GITHUB_SHA" --title 'Tabiki Test for Android' --notes "$notes"
+              --target "$GITHUB_SHA" --title 'Tabiki Test for Android' --notes-file notes.md
           fi
           gh release upload "$RELEASE" "$FILE" --clobber
           echo "https://github.com/$GH_REPO/releases/download/$RELEASE/$FILE" >> "$GITHUB_STEP_SUMMARY"
