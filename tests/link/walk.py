@@ -115,118 +115,130 @@ def look_for_a_crash():
     (OUT / "ends-of-the-app.txt").write_text(ends, encoding="utf-8")
     for line in ends.splitlines():
         if re.search(r"reason=|timestamp=|description=", line): print("END", line.strip()[:230])
-    if ours or re.search(r"reason=(4|5|6) ", ends): raise SystemExit("The app stopped by itself.")
-    print("OK   No crash of the app in the log of the phone")
+    if ours or re.search(r"reason=(4|5|6) ", ends): print("The app stopped by itself."); return True
+    print("OK   No crash of the app in the log of the phone"); return False
+
+def end_with(walk):
+    """The log must also come when a step fails."""
+    try:
+        walk()
+    finally:
+        stopped = look_for_a_crash()
+    if stopped: raise SystemExit("The app stopped by itself.")
+    print("DONE")
 
 older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
-adb("shell", "cmd", "uimode", "night", "no"); adb("logcat", "-G", "16M")
-adb("push", backup, "/sdcard/Download/tabiki-backup.zip")
 
-print("### The older app with a trip"); print(adb("install", older, limit=120))
-start(); need("No trips yet", 90)
-tap("^Open the backup$")
-if not find("tabiki-backup", 6): tap("Show roots"); tap("^Downloads")
-hit = [b for t, b in words() if t.startswith("tabiki-backup")]
-if not hit: show("fault"); raise SystemExit("The backup is not in the list.")
-b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
-need("All numbers are equal", 60); show("older-app-with-a-trip")
-if has_back:
-    print("### The older app saves the map")
-    tap("^Trips$"); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
-    tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
-    need("Ready for flight mode", 60); show("older-app-saved-the-map"); tap("^Close$")
-new = os.environ.get("NEW_APP", "")
-tap("^Settings$")
-if new:
-    # Build 7 shows a date here, but it saves no file. The newer app must forget that date.
-    tap("^Back up everything$"); need("^Last backup on this device", 60); show("older-app-shows-a-false-date")
-tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
+def walk():
+    adb("shell", "cmd", "uimode", "night", "no"); adb("logcat", "-G", "16M")
+    adb("push", backup, "/sdcard/Download/tabiki-backup.zip")
 
-if new:
-    # This app is not behind the link yet, so no browser can get it.
-    print("### The new app over the older one"); answer = adb("install", "-r", new, limit=120); print(answer)
-    if "Success" not in answer: raise SystemExit("Android refused the new app.")
-else:
-    print("### Firefox")
-    adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
-    adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
-    # The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
-    quiet = 0
-    while quiet < 3:
-        page = words(); names = [t.lower() for t, _ in page]
-        word = next((w for w in ("not now", "cancel", "skip", "continue") if w in names), None)
-        quiet = 0 if word else quiet + 1
-        if word: tap(f"^{word}$", 5, must=False)
-        time.sleep(2)
-    show("firefox-is-ready")
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
-    need("Download file", 90); show("firefox-asks")
-    tap("^Download$")
-    for turn in range(4): show(f"after-the-download-{turn}")
-    if not tap("^Open$|^OPEN$", 2, must=False):
-        tap("More options|^Menu"); tap("^Downloads"); show("downloads"); tap("tabiki-test.*apk")
-    time.sleep(3); show("android-asks")
-    if tap("^Settings$", 5, must=False):
-        show("allow"); tap("^Allow from this source"); time.sleep(3); show("back-from-the-switch")
-    if not find("^(Update|Install)$", 8): tap("tabiki-test.*apk"); time.sleep(3)
-    show("install-question"); tap("^(Update|Install)$"); need("App installed|App updated", 90); show("installed")
-print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package", APP))[:2])
+    print("### The older app with a trip"); print(adb("install", older, limit=120))
+    start(); need("No trips yet", 90)
+    tap("^Open the backup$")
+    if not find("tabiki-backup", 6): tap("Show roots"); tap("^Downloads")
+    hit = [b for t, b in words() if t.startswith("tabiki-backup")]
+    if not hit: show("fault"); raise SystemExit("The backup is not in the list.")
+    b = hit[-1]; adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+    need("All numbers are equal", 60); show("older-app-with-a-trip")
+    if has_back:
+        print("### The older app saves the map")
+        tap("^Trips$"); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+        tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
+        need("Ready for flight mode", 60); show("older-app-saved-the-map"); tap("^Close$")
+    new = os.environ.get("NEW_APP", "")
+    tap("^Settings$")
+    if new:
+        # Build 7 shows a date here, but it saves no file. The newer app must forget that date.
+        tap("^Back up everything$"); need("^Last backup on this device", 60); show("older-app-shows-a-false-date")
+    tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
 
-print("### The newer app keeps the trip")
-start() if new else tap("^Open$")
-need("Portugal Sample", 90); need_dark("newer-app")
-if new:
-    tap("^Settings$"); need("^No backup on this device yet"); show("newer-app-forgets-the-false-date")
-    if find("^Last backup on this device", 2): raise SystemExit("The newer app still shows the false date.")
-flight_mode("enable"); start()
-if has_back:
-    need("No signal. Tabiki saves everything on this device", 60)
-    came = gone("Loading the map", 90); time.sleep(3); show("list-in-flight-mode")
-    print("OK   The map of the list comes without a signal" if came else "THE MAP OF THE LIST NEVER CAME")
-tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
-if has_back:
-    need("No signal. You see your saved map", 60); time.sleep(15)
-    print("OK   The map from the older app is still saved")
-show("trip-in-flight-mode")
-tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
-adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); tap("Open UniJIS"); need("^1 of 1$", 60); show("ticket-in-flight-mode")
-if has_back:
-    print("### The back gesture")
-    back(); need("Open UniJIS|Flight to Lisbon")
-    for _ in range(4):
-        if find("^Your trips$", 2): break
-        back()
-    need("^Your trips$"); print("in front:", front()); back(); print("in front after the last back:", front())
-    if front(): raise SystemExit("The app did not go away.")
-    print("### What Tabiki knows, without a signal")
-    start(); tap("^Settings$", 90); scroll_to("What Tabiki knows about you"); tap("What Tabiki knows about you")
-    need("Tabiki never sends a report by itself" if new else "In short"); show("what-tabiki-knows")
-    # The list of words can leave out the first lines of the box, and the picture shows them.
-    adb("shell", "uiautomator", "dump", "/sdcard/s.xml", limit=30)
-    nodes = re.findall(r"<node [^>]*>", adb("shell", "cat", "/sdcard/s.xml"))
-    near = next((i for i, one in enumerate(nodes) if "never sends a report" in one), 0)
-    for one in nodes[max(0, near - 6):near + 2]: print("NODE", re.sub(r' (index|resource-id|package|checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|selected)="[^"]*"', "", one)[:400])
-    (OUT / "privacy-page.xml").write_text("\n".join(nodes), encoding="utf-8")
-    print("OK  ", scroll_to("^The backup of an Android phone")[0]); show("the-backup-of-the-phone")
-    back(); need("^Settings$"); print("OK   The back gesture goes back to Settings")
-flight_mode("disable")
-if has_back:
-    print("### The saved map")
-    time.sleep(15); start(); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
-    if not gone("without a signal\\.$", 60): raise SystemExit("The line about the signal stays.")
-    print("OK   The line goes away with the signal")
-    flight_mode("enable"); need("No signal. You see your saved map", 60)
-    start(); tap("Portugal Sample .*Europe", 90); need("No signal. You see your saved map", 60)
-    time.sleep(15); show("saved-map-in-flight-mode")
+    if new:
+        # This app is not behind the link yet, so no browser can get it.
+        print("### The new app over the older one"); answer = adb("install", "-r", new, limit=120); print(answer)
+        if "Success" not in answer: raise SystemExit("Android refused the new app.")
+    else:
+        print("### Firefox")
+        adb("shell", "pm", "grant", FIREFOX, "android.permission.POST_NOTIFICATIONS")
+        adb("shell", "am", "start", "-n", f"{FIREFOX}/.App")
+        # The welcome pages of a new Firefox. The phone at GitHub shows each of them slowly.
+        quiet = 0
+        while quiet < 3:
+            page = words(); names = [t.lower() for t, _ in page]
+            word = next((w for w in ("not now", "cancel", "skip", "continue") if w in names), None)
+            quiet = 0 if word else quiet + 1
+            if word: tap(f"^{word}$", 5, must=False)
+            time.sleep(2)
+        show("firefox-is-ready")
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", LINK, FIREFOX)
+        need("Download file", 90); show("firefox-asks")
+        tap("^Download$")
+        for turn in range(4): show(f"after-the-download-{turn}")
+        if not tap("^Open$|^OPEN$", 2, must=False):
+            tap("More options|^Menu"); tap("^Downloads"); show("downloads"); tap("tabiki-test.*apk")
+        time.sleep(3); show("android-asks")
+        if tap("^Settings$", 5, must=False):
+            show("allow"); tap("^Allow from this source"); time.sleep(3); show("back-from-the-switch")
+        if not find("^(Update|Install)$", 8): tap("tabiki-test.*apk"); time.sleep(3)
+        show("install-question"); tap("^(Update|Install)$"); need("App installed|App updated", 90); show("installed")
+    print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package", APP))[:2])
+
+    print("### The newer app keeps the trip")
+    start() if new else tap("^Open$")
+    need("Portugal Sample", 90); need_dark("newer-app")
+    if new:
+        tap("^Settings$"); need("^No backup on this device yet"); show("newer-app-forgets-the-false-date")
+        if find("^Last backup on this device", 2): raise SystemExit("The newer app still shows the false date.")
+    flight_mode("enable"); start()
+    if has_back:
+        need("No signal. Tabiki saves everything on this device", 60)
+        came = gone("Loading the map", 90); time.sleep(3); show("list-in-flight-mode")
+        print("OK   The map of the list comes without a signal" if came else "THE MAP OF THE LIST NEVER CAME")
+    tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+    if has_back:
+        need("No signal. You see your saved map", 60); time.sleep(15)
+        print("OK   The map from the older app is still saved")
+    show("trip-in-flight-mode")
+    tap("^Bookings"); tap("^Flight to Lisbon"); time.sleep(2)
+    adb("shell", "input", "swipe", "540", "1800", "540", "700", "300"); tap("Open UniJIS"); need("^1 of 1$", 60); show("ticket-in-flight-mode")
+    if has_back:
+        print("### The back gesture")
+        back(); need("Open UniJIS|Flight to Lisbon")
+        for _ in range(4):
+            # A slow phone needs some seconds for the list. One Back too much would leave the app.
+            if find("^Your trips$", 10): break
+            print("BACK from", [text[:40] for text, _ in words()][:4], "in front:", front(), "process:", adb("shell", "pidof", APP).strip()); back()
+        need("^Your trips$"); print("in front:", front()); back(); print("in front after the last back:", front())
+        if front(): raise SystemExit("The app did not go away.")
+        print("### What Tabiki knows, without a signal")
+        start(); tap("^Settings$", 90); scroll_to("What Tabiki knows about you"); tap("What Tabiki knows about you")
+        need("Tabiki never sends a report by itself" if new else "In short"); show("what-tabiki-knows")
+        # The list of words can leave out the first lines of the box, and the picture shows them.
+        adb("shell", "uiautomator", "dump", "/sdcard/s.xml", limit=30)
+        nodes = re.findall(r"<node [^>]*>", adb("shell", "cat", "/sdcard/s.xml"))
+        near = next((i for i, one in enumerate(nodes) if "never sends a report" in one), 0)
+        for one in nodes[max(0, near - 6):near + 2]: print("NODE", re.sub(r' (index|resource-id|package|checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|selected)="[^"]*"', "", one)[:400])
+        (OUT / "privacy-page.xml").write_text("\n".join(nodes), encoding="utf-8")
+        print("OK  ", scroll_to("^The backup of an Android phone")[0]); show("the-backup-of-the-phone")
+        back(); need("^Settings$"); print("OK   The back gesture goes back to Settings")
     flight_mode("disable")
-    if not gone("You see your saved map", 90): raise SystemExit("The line about the saved map stays.")
-    print("OK   The line about the saved map goes away with the signal"); show("signal-is-back")
+    if has_back:
+        print("### The saved map")
+        time.sleep(15); start(); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
+        if not gone("without a signal\\.$", 60): raise SystemExit("The line about the signal stays.")
+        print("OK   The line goes away with the signal")
+        flight_mode("enable"); need("No signal. You see your saved map", 60)
+        start(); tap("Portugal Sample .*Europe", 90); need("No signal. You see your saved map", 60)
+        time.sleep(15); show("saved-map-in-flight-mode")
+        flight_mode("disable")
+        if not gone("You see your saved map", 90): raise SystemExit("The line about the saved map stays.")
+        print("OK   The line about the saved map goes away with the signal"); show("signal-is-back")
 
-print("### The first start of a new person")
-adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
-bars("light paper")
-if tap("made-up trip", 8, must=False):
-    need("^Day 1 ", 90); time.sleep(4); show("made-up-trip")
-    tap("Add to this trip"); tap("^Add a stop$|^Stop$"); time.sleep(4); show("form-of-a-stop")
-look_for_a_crash()
-print("DONE")
+    print("### The first start of a new person")
+    adb("shell", "pm", "clear", APP); start(); need("No trips yet", 90); time.sleep(4); show("first-start")
+    bars("light paper")
+    if tap("made-up trip", 8, must=False):
+        need("^Day 1 ", 90); time.sleep(4); show("made-up-trip")
+        tap("Add to this trip"); tap("^Add a stop$|^Stop$"); time.sleep(4); show("form-of-a-stop")
+
+end_with(walk)
