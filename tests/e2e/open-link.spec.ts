@@ -983,11 +983,11 @@ test('a friend saves the map of a shared trip and uses it with no signal', async
       // The map draws its frame also without streets, so count the tiles that it
       // reads. The check of a saved map looks only at the headers.
       const page = Object.assign(window, { savedTiles: 0 })
-      const match = Cache.prototype.match
-      Cache.prototype.match = async function (key, options) {
+      const match = CacheStorage.prototype.match
+      CacheStorage.prototype.match = async function (key, options) {
         const found = await match.call(this, key, options)
         if (!found || typeof key !== 'string') return found
-        if (!key.includes('/__map/')) return found
+        if (!/\/__map\/\d+\/\d+\/\d+$/.test(key)) return found
         const read = found.arrayBuffer.bind(found)
         found.arrayBuffer = () => {
           page.savedTiles += 1

@@ -15,6 +15,7 @@ import {
   MapBusy,
   forgetTripMap,
   hasMapRecord,
+  hasSavedMap,
   withMapAccess,
 } from '@/domains/map/services/saved-map'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
@@ -35,7 +36,8 @@ const error = ref('')
 const removed = ref(false)
 const changed = 'This trip changed. Open it again and check the details.'
 const id = props.trip.trip.id
-const hasMap = hasMapRecord(id)
+const hasMap = ref(hasMapRecord(id))
+void hasSavedMap(id).then((answer) => (hasMap.value = answer))
 
 const link = shallowRef<LinkOfTrip | null>(null)
 
@@ -59,7 +61,7 @@ const contents = computed(() => {
     count(items.length, 'stop'),
     count(bookings?.length ?? 0, 'booking'),
     count(files?.length ?? 0, 'file'),
-    ...(hasMap ? ['the saved map'] : []),
+    ...(hasMap.value ? ['the saved map'] : []),
   ])
 })
 
@@ -106,7 +108,7 @@ async function remove() {
   try {
     await withMapAccess(id, async () => {
       if (!removed.value) {
-        if (!hasMap && hasMapRecord(id)) throw new Error(changed)
+        if (!hasMap.value && (await hasSavedMap(id))) throw new Error(changed)
         await trips.delete(id, requireUnchanged(props.trip, changed))
         removed.value = true
         link.value?.end()

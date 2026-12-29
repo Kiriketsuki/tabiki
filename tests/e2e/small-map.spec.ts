@@ -203,6 +203,31 @@ for (const loss of ['a tile before opening Today', 'the cache on return']) {
   })
 }
 
+test('Issue 681: Today finds a map again when localStorage lost its list', async ({
+  page,
+}) => {
+  const requests = await serveTiles(page)
+  await noSignal(page)
+  await checkIn(page)
+  await page.goto('/settings')
+  await saveTiles(page, TRIP, [PORTO_HOTEL])
+  const key = `tabiki:saved-map:${TRIP}`
+  const list = await page.evaluate((key) => {
+    const list = localStorage.getItem(key)
+    localStorage.removeItem(key)
+    return list
+  }, key)
+  expect(list).not.toBeNull()
+
+  await openToday(page)
+
+  await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
+    list,
+  )
+  expect(requests).toEqual([])
+})
+
 test('the signal goes away while Today checks a missing tile', async ({
   page,
 }) => {
@@ -211,11 +236,11 @@ test('the signal goes away while Today checks a missing tile', async ({
   await page.goto('/settings')
   await saveTiles(page, TRIP, [PORTO_HOTEL])
   await page.evaluate(() => {
-    const match = Cache.prototype.match
-    Cache.prototype.match = async function (key, options) {
-      if (typeof key !== 'string' || !key.includes('/__map/'))
+    const match = CacheStorage.prototype.match
+    CacheStorage.prototype.match = async function (key, options) {
+      if (typeof key !== 'string' || !/\/__map\/\d+\/\d+\/\d+$/.test(key))
         return match.call(this, key, options)
-      Cache.prototype.match = match
+      CacheStorage.prototype.match = match
       await new Promise<void>((resume) => {
         document.documentElement.dataset.checkingTile = 'yes'
         window.addEventListener('test:missing-tile', () => resume(), {

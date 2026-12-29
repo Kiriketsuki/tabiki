@@ -107,8 +107,17 @@ const RESTARTS = 'tabiki:restarts-after-delete'
 /** A phone can wake a window hours later. New trips can have their own notes then. */
 const LATE_NOTES_MS = 15_000
 
+let hasBegun = false
+
+/**
+ * True from the delete until this page starts again. A late part of the page must not write
+ * a note of an old trip then.
+ */
+export const isDeletingAll = () => hasBegun
+
 /** Call this before the delete. The other windows start again during it. */
 export function noteDelete(): void {
+  hasBegun = true
   try {
     localStorage.setItem(DELETED_AT, String(Date.now()))
   } catch {
