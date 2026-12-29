@@ -90,8 +90,9 @@ def check_zip(file):
     print("     records:", {k: len(v) for k, v in b.items() if isinstance(v, list)})
     different = [k for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k)]
     print("     parts that differ from the first backup:", different or "none")
-    for part in ("days", "items", "bookings", "booking_attachments", "destinations", "routes"):
-        if len(a[part]) != len(b[part]): fail(f"The backup lost a part of {part}.")
+    # An open trip gets more routes from the app. Every older one must stay.
+    if set(different) - {"routes"}: fail(f"The backup changed: {different}")
+    if any(route not in b["routes"] for route in a["routes"]): fail("The backup lost a route.")
     print("OK   The ZIP file is whole, with its trip and its ticket")
     return new_pdf[0]
 
