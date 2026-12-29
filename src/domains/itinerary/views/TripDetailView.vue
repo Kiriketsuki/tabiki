@@ -1373,6 +1373,7 @@ const handleEditSubmit = async ({
               isMapAway || (!isMapCardOpen && !stripSpace && isMapCovered),
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
+          :sheet-height-chosen="isHeightChosen || dragCurrentPx !== null"
           :shown-day-id="mapDayId"
           :read-day-id="mapReading.dayId"
           :near-stop-ids="mapReading.stopIds"

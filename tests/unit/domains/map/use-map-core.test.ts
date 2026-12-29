@@ -166,6 +166,7 @@ describe('useMapCoreStore', () => {
   it('starts the fit again when the sheet changes during the flight', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS)
+    store.endFirstFit()
     store.setBottomInset(330)
 
     expect(map.setPadding).toHaveBeenCalledWith({ bottom: 330 })
@@ -182,15 +183,14 @@ describe('useMapCoreStore', () => {
     expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(FLIGHT_MS)
   })
 
-  it('fits the first view again only while the page opens', () => {
-    vi.useFakeTimers()
+  it('fits the first view again until a person moves the sheet', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS, { atOnce: true })
     store.setBottomInset(330)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
     expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
 
-    vi.advanceTimersByTime(FLIGHT_MS)
+    store.endFirstFit()
     store.setBottomInset(200)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
   })

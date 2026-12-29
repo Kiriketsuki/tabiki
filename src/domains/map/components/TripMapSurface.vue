@@ -87,6 +87,8 @@ const props = withDefaults(
     emptyCopy?: string
     /** The trip sheet and the margin of the map cover this part. */
     sheetHeightPx?: number
+    /** A person moved the handle with a key or a drag. */
+    sheetHeightChosen?: boolean
     /** The open day of the list. The map shows its stops and its way. */
     shownDayId?: string | null
     /** The day that a person reads while several days are open. The map stays wide. */
@@ -266,7 +268,9 @@ const bottomInsetPx = ref(0)
 watch(
   [() => props.sheetHeightPx, isCardOpen, () => props.isHeld],
   ([sheetHeightPx, isOpen, isHeld]) => {
-    if (!isOpen && !isHeld) bottomInsetPx.value = sheetHeightPx
+    if (isOpen || isHeld) return
+    if (props.sheetHeightChosen) mapCore.endFirstFit()
+    bottomInsetPx.value = sheetHeightPx
   },
   { immediate: true },
 )

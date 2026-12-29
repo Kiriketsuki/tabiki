@@ -254,6 +254,11 @@ export const useMapCoreStore = defineStore('map-core', () => {
     }
   }
 
+  /** Moving the sheet by hand keeps the zoom. A flight to a day can finish. */
+  function endFirstFit(): void {
+    if (runningFit?.options.atOnce) runningFit = null
+  }
+
   /**
    * Keeps the visual centre of the map above the trip sheet. MapLibre stops a
    * flight when the padding changes, so a fit that runs starts again.
@@ -278,16 +283,15 @@ export const useMapCoreStore = defineStore('map-core', () => {
       canvas.clientWidth !== box.clientWidth
     const maxInsetPx = box.clientHeight * MAX_INSET_SHARE
     const bottom = Math.min(insetPx, maxInsetPx)
-    const previousBottom = instance.getPadding().bottom ?? 0
-    const changePadding = previousBottom !== bottom
+    const changePadding = instance.getPadding().bottom !== bottom
     if (!resize && !changePadding) return
 
-    // A notice changes the frame. After the first measurement, a change
-    // to the sheet alone must keep the zoom. Both calls below send moveend.
+    // The credits can wrap before a notice shortens the whole page.
+    // Keep the fit through both measurements. Both calls below send moveend.
     const fit = runningFit
     if (resize) instance.resize()
     if (changePadding) instance.setPadding({ bottom })
-    if (fit && (resize || previousBottom === 0 || !fit.options.atOnce)) {
+    if (fit) {
       fitToCoordinates(fit.coordinates, fit.options, instance)
     }
   }
@@ -391,6 +395,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
     forgetViewport,
     captureViewport,
     handleMoveEnd,
+    endFirstFit,
     setBottomInset,
     fitToCoordinates,
     startConnectivity,
