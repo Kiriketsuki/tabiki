@@ -120,7 +120,8 @@ export interface TileReader {
 
 /**
  * Reuses one cache handle and a constant-time length lookup across all tiles of a
- * map, instead of opening the cache again for each tile.
+ * map, while checking cache membership on each later read so a removed map never
+ * serves bytes from a stale handle.
  */
 export function openTileReader(map: SavedMap): TileReader {
   const lengths = new Map<string, number>(
@@ -139,17 +140,30 @@ export function openTileReader(map: SavedMap): TileReader {
     async read(key: string) {
       const size = lengths.get(key)
       if (size === undefined) return null
-      const store = await open()
-      if (!store) return null
-      return read(store, key, size)
+      if (!cache) {
+        const store = await open()
+        if (!store) {
+          cache = undefined
+          return null
+        }
+        return read(store, key, size)
+      }
+      const [exists, data] = await Promise.allSettled([
+        caches.has(map.cache),
+        open().then((store) => (store ? read(store, key, size) : null)),
+      ])
+      if (exists.status === 'rejected') {
+        cache = undefined
+        throw exists.reason
+      }
+      if (!exists.value) {
+        cache = undefined
+        return null
+      }
+      if (data.status === 'rejected') throw data.reason
+      return data.value
     },
   }
-}
-
-export async function readTile(map: SavedMap, key: string) {
-  const index = map.tiles.indexOf(key)
-  if (index < 0 || !(await caches.has(map.cache))) return null
-  return read(await caches.open(map.cache), key, map.lengths[index])
 }
 
 async function complete(
@@ -162,12 +176,25 @@ async function complete(
   const verify = check === 'headers' ? match : read
   let next = 0
   let ok = true
+  let stop = false
+  let failed: Error | undefined
   async function worker() {
-    while (ok && next < map.tiles.length) {
-      signal?.throwIfAborted()
+    while (!stop && next < map.tiles.length) {
+      if (signal?.aborted) {
+        stop = true
+        return
+      }
       const index = next++
-      if (!(await verify(cache, map.tiles[index], map.lengths[index]))) {
+      try {
+        if (!(await verify(cache, map.tiles[index], map.lengths[index]))) {
+          stop = true
+          ok = false
+          return
+        }
+      } catch (error) {
+        stop = true
         ok = false
+        failed ??= error instanceof Error ? error : new Error(String(error))
         return
       }
     }
@@ -176,6 +203,7 @@ async function complete(
     Array.from({ length: Math.min(VERIFY_AT_ONCE, map.tiles.length) }, worker),
   )
   signal?.throwIfAborted()
+  if (failed !== undefined) throw failed
   return ok && (await caches.has(map.cache))
 }
 

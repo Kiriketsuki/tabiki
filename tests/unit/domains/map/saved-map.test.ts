@@ -7,7 +7,6 @@ import {
   withMapAccess,
   MapBusy,
   restoreMap,
-  readTile,
   openTileReader,
   removeMap,
   tileKeyOf,
@@ -100,7 +99,9 @@ it('restores a verified manifest and clears readiness when a tile disappears', a
   request.mockClear()
   expect(await restoreMap(trip)).toEqual(manifest)
   expect(await restoreMap('different')).toBeNull()
-  expect((await readTile(manifest, area.tiles[0]))?.byteLength).toBe(3)
+  expect((await openTileReader(manifest).read(area.tiles[0]))?.byteLength).toBe(
+    3,
+  )
   const cache = stores.get(manifest.cache)!
   cache.delete([...cache.keys()][0])
   expect(await restoreMap(trip)).toBeNull()
@@ -196,7 +197,7 @@ it('distinguishes an empty tile from a missing one after restart', async () => {
         ? Promise.resolve(new Response(null, { status: 204 }))
         : request(url, init),
   })
-  expect((await readTile(map, key))?.byteLength).toBe(0)
+  expect((await openTileReader(map).read(key))?.byteLength).toBe(0)
   expect(await restoreMap(trip)).toEqual(map)
 })
 
@@ -348,8 +349,54 @@ describe('Issue 638: parallel tile verification and cached tile reader', () => {
     expect(first?.byteLength).toBe(3)
     expect(second?.byteLength).toBe(3)
     expect(unknown).toBeNull()
-    expect(has).toHaveBeenCalledTimes(1)
     expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns null after removeMap even when the browser keeps an old cache handle alive', async () => {
+    const map = await saveMap(trip, area, { request })
+    const reader = openTileReader(map)
+    expect((await reader.read(area.tiles[0]))?.byteLength).toBe(3)
+
+    // Chromium keeps an already-opened Cache handle readable after caches.delete().
+    await removeMap(map)
+    expect(await reader.read(area.tiles[1])).toBeNull()
+  })
+
+  it('stops parallel verification on the first error and waits for in-flight reads to settle', async () => {
+    const map = await saveMap(trip, area, { request })
+    const entries = stores.get(map.cache)!
+    const release: Array<() => void> = []
+    let calls = 0
+    vi.stubGlobal('caches', {
+      keys: () => Promise.resolve([...stores.keys()]),
+      has: (name: string) => Promise.resolve(stores.has(name)),
+      delete: (name: string) => Promise.resolve(stores.delete(name)),
+      open: () =>
+        Promise.resolve({
+          match: (key: string) => {
+            calls++
+            if (calls === 1)
+              return Promise.reject(new Error('Cache read failed'))
+            return new Promise<Response | undefined>((resolve) => {
+              release.push(() => resolve(entries.get(key)?.clone()))
+            })
+          },
+        }),
+    })
+
+    let settled = false
+    const pending = restoreMap(trip, 'bodies').then((result) => {
+      settled = true
+      return result
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(release.length).toBe(15)
+    expect(settled).toBe(false)
+
+    for (const done of release) done()
+    expect(await pending).toBeNull()
+    expect(calls).toBe(16)
   })
 
   it('returns null without creating a cache when the saved cache is gone', async () => {
