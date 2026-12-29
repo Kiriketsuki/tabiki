@@ -444,12 +444,27 @@ try {
         res: 'com.android.camera2:id/shutter_button',
         enabled: true,
       }
+      // The native answer also reaches a web view that has no cancel event.
+      await page.evaluate(() => {
+        window.addEventListener(
+          'tabikiFileCancelled',
+          () => {
+            document.documentElement.dataset.fileCancelled = 'yes'
+          },
+          { once: true },
+        )
+      })
       await takePhoto.click()
       await phone.wait(shutter, limit)
       await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
       await picture('9-camera')
       adb('input', 'keyevent', 'KEYCODE_BACK')
       await phone.wait({ pkg: APP }, limit)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-file-cancelled',
+        'yes',
+        limit,
+      )
       await expect.poll(pictures, limit).toBe('')
       await expect(files).toHaveCount(2, limit)
       await expect(

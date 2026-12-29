@@ -19,9 +19,9 @@ it('keeps the first view that belongs to the running app after a restart', async
   const answers = ['91', '', '93', '94']
   vi.mocked(execFileSync).mockImplementation(() => answers.shift() ?? '')
   const page = { setDefaultTimeout: vi.fn() }
-  const view = { pid: () => 94, page: () => page }
+  const view = { pid: (): number => 94, page: () => page }
   // Android can still list an old page and have no number for the new process.
-  const webViews = vi.fn(() => [view, { pid: () => 91 }])
+  const webViews = vi.fn(() => [view, { pid: (): number => 91 }])
   webViews.mockReturnValueOnce([])
   const phone = { webViews } as unknown as AndroidDevice
   await expect(currentPage(phone)).resolves.toBe(page)

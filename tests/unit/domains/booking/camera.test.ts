@@ -84,6 +84,61 @@ it('clears a cancelled photo without touching another open choice', async () => 
   second.view.unmount()
 })
 
+it('takes the next photo after a file picker closes without a browser event', async () => {
+  const file = choose(false)
+  const photo = choose(true)
+  await file.open()
+  await photo.open()
+  await photo.pick()
+  expect(photo.save).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(clearCamera).toHaveBeenCalledOnce())
+  file.view.unmount()
+  photo.view.unmount()
+})
+
+it('hears Android cancel even when the browser says nothing', async () => {
+  const photo = choose(true)
+  await photo.open()
+  window.dispatchEvent(new Event('tabikiFileCancelled'))
+  await vi.waitFor(() => expect(clearCamera).toHaveBeenCalledOnce())
+  // A newer browser can tell us too.
+  await photo.cancel()
+  await flushPromises()
+  expect(photo.save).not.toHaveBeenCalled()
+  expect(clearCamera).toHaveBeenCalledOnce()
+  photo.view.unmount()
+})
+
+it('keeps both pickers closed until the phone finishes removing a photo', async () => {
+  let finish!: () => void
+  clearCamera.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve
+    }),
+  )
+  const file = choose(false)
+  const photo = choose(true)
+  await photo.open()
+  await photo.pick()
+  await vi.waitFor(() => expect(clearCamera).toHaveBeenCalledOnce())
+  const buttons = [file, photo].map(({ view }) => view.get('button').element)
+  const blocked = buttons.map((button) => button.disabled)
+  const click = vi.spyOn(photo.view.get('input').element, 'click')
+  await photo.open()
+  const attempts = click.mock.calls.length
+  finish()
+  await flushPromises()
+  expect(buttons.every((button) => !button.disabled)).toBe(true)
+  await photo.open()
+  await photo.cancel()
+  await flushPromises()
+  photo.view.unmount()
+  file.view.unmount()
+  expect(blocked).toEqual([true, true])
+  expect(attempts).toBe(0)
+  expect(click).toHaveBeenCalledTimes(1)
+})
+
 it('releases a choice if the booking closes before the camera returns', async () => {
   const picker = choose(true)
   await picker.open()
@@ -104,6 +159,12 @@ it('finishes a save after leaving the booking before it removes the file', async
   await picker.open()
   await picker.pick()
   picker.view.unmount()
+  // Another save can finish first. It must leave the first file alone.
+  const other = choose(false)
+  await other.open()
+  await other.pick()
+  expect(other.save).toHaveBeenCalledOnce()
+  other.view.unmount()
   await flushPromises()
   expect(clearCamera).not.toHaveBeenCalled()
   finish()
