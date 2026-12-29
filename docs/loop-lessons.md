@@ -16,3 +16,10 @@ In [#592](https://github.com/Kiriketsuki/tabiki/pull/592), WebKit reached flight
 [One run](https://github.com/Kiriketsuki/tabiki/actions/runs/52375479806) had all six step names but only 73 of 96 saves.
 Wait for all 32 saves and both map loads in each sample. Match the name and ID of each span with the local file.
 [The next check](https://github.com/Kiriketsuki/tabiki/actions/runs/52379214982) found 96 saves in each browser.
+
+## Check that a drill took the step
+
+In [the slow step drill for #580](https://github.com/Kiriketsuki/tabiki/actions/runs/52412642066), the test put Continue outside the form panel.
+A tap there can dismiss the form. Playwright finished in four seconds, too soon for the limit of five seconds.
+Keep the button inside the form. Check the tap and the busy state before accepting the result.
+[The next check](https://github.com/Kiriketsuki/tabiki/actions/runs/52413958009) repeated all seven faults and passed after each repair.
