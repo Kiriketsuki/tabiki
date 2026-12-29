@@ -427,6 +427,105 @@ try {
     await page.getByRole('button', { name: 'Back to Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   })
+
+  await step(
+    'Cancel a photo and keep the next one after a restart',
+    async () => {
+      await openBooking(page)
+      const files = page.locator('[data-file-row]')
+      const takePhoto = page.getByRole('button', { name: 'Take photo' })
+      const limit = { timeout: START_LIMIT }
+      const folder = `/sdcard/Android/data/${APP}/files/Pictures`
+      const pictures = () => adb('su', '0', 'ls', '-1', folder).trim()
+      // The flight already has the Japanese ticket and the file from an email.
+      await expect(files).toHaveCount(2, limit)
+      // The camera has its own window. Wait for its buttons on the phone.
+      const shutter = {
+        res: 'com.android.camera2:id/shutter_button',
+        enabled: true,
+      }
+      // The native answer also reaches a web view that has no cancel event.
+      await page.evaluate(() => {
+        window.addEventListener(
+          'tabikiFileCancelled',
+          () => {
+            document.documentElement.dataset.fileCancelled = 'yes'
+          },
+          { once: true },
+        )
+      })
+      await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
+      await picture('9-camera')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+      await phone.wait({ pkg: APP }, limit)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-file-cancelled',
+        'yes',
+        limit,
+      )
+      await expect.poll(pictures, limit).toBe('')
+      await expect(files).toHaveCount(2, limit)
+      await expect(
+        page.getByText('Tabiki could not save the file'),
+      ).toHaveCount(0)
+
+      await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
+      await phone.tap(shutter, limit)
+      await phone.tap(
+        { res: 'com.android.camera2:id/done_button', enabled: true },
+        limit,
+      )
+      await expect(files).toHaveCount(3, limit)
+      await expect.poll(pictures, limit).toBe('')
+      // The row can join the name and the size as "photo.jpg42 KB".
+      // The button has the name alone, even before the small picture loads.
+      const row = files.filter({
+        has: page.getByRole('button', { name: /^Open .+\.jpe?g$/i }),
+      })
+      await expect(row).toHaveCount(1, limit)
+      await row.scrollIntoViewIfNeeded()
+      const filename = await row
+        .getByRole('img')
+        .evaluate(async (image: HTMLImageElement) => {
+          await image.decode()
+          return image.alt
+        })
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-booking-photo')
+
+      stopApp()
+      // A stop during the save can leave a camera file. Leave the other picture alone.
+      adb(
+        'su',
+        '0',
+        'touch',
+        folder + '/JPEG_20270101_120000_123.jpg',
+        folder + '/keep.jpg',
+      )
+      page = await openApp(phone)
+      await expect.poll(pictures, limit).toBe('keep.jpg')
+      await openBooking(page)
+      await page
+        .getByRole('button', { name: `Open ${filename}`, exact: true })
+        .click()
+      const photo = page
+        .getByRole('dialog')
+        .getByRole('img', { name: filename })
+      await photo.evaluate((image: HTMLImageElement) => image.decode())
+      await expect(photo).toBeVisible(limit)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-photo-after-restart')
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.getByRole('link', { name: 'Settings' }).click()
+      await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible(
+        limit,
+      )
+    },
+  )
 } catch (error) {
   await picture('fault').catch(() => undefined)
   throw error

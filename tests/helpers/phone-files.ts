@@ -42,6 +42,7 @@ export function fakeTripFiles() {
         return { found: files.delete(path) }
       }),
     list: () => inLine(() => ({ paths: [...files.keys()] })),
+    clearCamera: () => Promise.resolve(),
     deleteAll: () =>
       inLine(() => {
         waiting.clear()

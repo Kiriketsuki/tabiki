@@ -4,6 +4,7 @@ import {
   _android as android,
   expect as baseExpect,
   type AndroidDevice,
+  type AndroidWebView,
   type Page,
 } from '@playwright/test'
 import config from '../../capacitor.config'
@@ -65,13 +66,21 @@ export async function currentPage(
   phone: AndroidDevice,
   id = APP,
 ): Promise<Page> {
-  // If another app started Tabiki just before, the command does not wait for the process.
-  const processOfTheApp = () => Number(adb(`pidof ${id} || true`))
-  await expect.poll(processOfTheApp).toBeGreaterThan(0)
-  const app = processOfTheApp()
-  const find = () => phone.webViews().find((view) => view.pid() === app)
-  await expect.poll(() => find()?.pid(), { timeout: START_LIMIT }).toBe(app)
-  const page = await find()!.page()
+  // Android can still show the old page while the new process starts.
+  let last = 0
+  let view: AndroidWebView | undefined
+  await expect
+    .poll(() => {
+      const app = Number(adb(`pidof ${id} || true`))
+      if (!(app > 0)) return false
+      if (last && last !== app)
+        console.warn(`Android changed the app process from ${last} to ${app}.`)
+      last = app
+      view = phone.webViews().find((candidate) => candidate.pid() === app)
+      return !!view
+    })
+    .toBe(true)
+  const page = await view!.page()
   page.setDefaultTimeout(START_LIMIT)
   return page
 }

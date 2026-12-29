@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -198,7 +199,19 @@ await startPhone()
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
+// A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
+const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+const camera = join(data, 'tmp', 'WKWebFileUpload-1234ABcd')
+mkdirSync(camera)
+writeFileSync(join(camera, 'image.jpg'), 'a photo')
+writeFileSync(join(camera, 'keep.jpg'), 'another picture')
 await walk('14-after-a-complete-stop', 'open')
+if (
+  existsSync(join(camera, 'image.jpg')) ||
+  !existsSync(join(camera, 'keep.jpg'))
+)
+  throw new Error('The app must remove only the temporary camera photo.')
+console.log('OK  The next start removes the temporary camera photo')
 
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
