@@ -400,6 +400,33 @@ try {
       await picture(`7-settings-${theme.toLowerCase()}`)
     }
   })
+
+  await step('Read the licences in flight mode', async () => {
+    await expect(
+      page.getByText('No signal. Tabiki saves everything on this device.'),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'Open source licences' }).click()
+    const rows = page.locator('summary')
+    await expect(rows.filter({ hasText: '@vue/runtime-dom' })).toHaveCount(1, {
+      timeout: START_LIMIT,
+    })
+    await expect(rows.filter({ hasText: '@capacitor/android' })).toHaveCount(1)
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('8-licences')
+    // The web copy of SQLite can have a different version.
+    await page.getByRole('searchbox').fill('3.50.1')
+    await closeKeyboard(page)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText('SQLite')
+    await expect(rows).toContainText('3.50.1')
+    await expect(rows).toContainText('Public domain')
+    await rows.click()
+    await expect(page.getByText(/The authors of SQLite/)).toBeVisible()
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('8-licence-open')
+    await page.getByRole('button', { name: 'Back to Settings' }).click()
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  })
 } catch (error) {
   await picture('fault').catch(() => undefined)
   throw error

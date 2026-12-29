@@ -123,6 +123,34 @@ The server can be [Valhalla of FOSSGIS](https://github.com/valhalla/valhalla), w
 
 The terms allow all phones together 10 requests in a minute. Each phone waits 6.5 seconds between two requests, but it cannot see the other phones. If the group of users grows, run an own server.
 
+## Open a shared trip in a phone app
+
+Both addresses need the same files. Keep the old address for links in old chats. The app takes only `/s` and `/s/`.
+
+The owner decides when these files go online. Leave `PUBLISH_APP_LINKS` and `PUBLISH_APPLE_LINKS` empty until then. A normal build puts no file in `.well-known`.
+
+Android needs all three store fingerprints first. After the owner says yes, set the repository variable `PUBLISH_APP_LINKS` to `true` and run `Publish`. The last job makes the files after it gets the site. The build archive leaves out hidden folders.
+
+- **Android test app.** The script already has the public SHA-256 fingerprint of the [signed APK](https://github.com/Kiriketsuki/tabiki/releases/tag/test-app) for `app.tabiki.test`. To check a new one, run `apksigner verify --print-certs tabiki-test.apk` and compare the SHA-256 line with `scripts/app-links.mjs`.
+- **Android store app.** In Google Play, open **App signing** for `app.tabiki`. Copy the SHA-256 fingerprint of each **app signing key certificate** into `PLAY_APP_SHA256`. Keep the colons and separate the fingerprints with commas. [Google Play](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) gives new apps two certificates for Android 17 and later and one for older phones. The upload key signs a different file.
+- **iPhone, once the owner has an Apple account.** Turn on **Associated Domains** for both app IDs and sign the apps with the new profiles. Put their ten-character App ID prefix in `APPLE_APP_ID_PREFIX`. This usually matches the team ID. Check the prefix in the signed `application-identifier`. First [check both HTTPS links and the phone log](iphone-app.md#a-link-from-a-chat) on a real iPhone. Only after that check passes and the owner agrees, set `PUBLISH_APPLE_LINKS` to `true` and run `Publish` again.
+
+On **both** `tabiki.app` and `tabiki.tetsuhiro.dev`, check the following paths over HTTPS. Each file must give status 200 and `application/json` directly. A redirect or the HTML page breaks the check.
+
+| Path                                      | What to check                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `/.well-known/assetlinks.json`            | The Android names and their public fingerprints                    |
+| `/.well-known/apple-app-site-association` | The two Apple app IDs and the two paths, only after the Apple step |
+| `/s`                                      | The cover still opens without the app                              |
+
+To check Android, install the signed app. Run `adb shell pm verify-app-links --re-verify app.tabiki.test`. After a few minutes, `adb shell pm get-app-links app.tabiki.test` must say `verified` for both names.
+
+See [Android App Links](https://developer.android.com/training/app-links/verify-applinks) and [Apple Universal Links](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). A chat can keep the page in its own browser. Safari can also keep a link to the same site.
+
+After a first visit on the web, tap the same chat link again. Or tap **Copy link** on the trip, then **Open a shared trip** in the app and paste it. Both ways find the same trip. The web copy stays in the browser.
+
+After you open a shared trip, the phone can include its link secret in a normal backup at Apple or Google.
+
 ## Move to a new address
 
 A browser ties all trips to the web address, so each person moves their own trips with a backup. The repository variable `VITE_NEW_ADDRESS` starts the move. While it is empty, nothing changes. `publish.yml` gives it to the build.
@@ -151,6 +179,7 @@ Both addresses show the same build. The app compares its own address with the va
 
 4. Run the `Publish` workflow. A wrong form of the address stops the build.
 5. Move a made-up trip on a phone from the old address to the new one.
+6. Check the [phone files](#open-a-shared-trip-in-a-phone-app) at both addresses when the owner turns them on.
 
 ### End the move
 

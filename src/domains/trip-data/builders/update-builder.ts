@@ -38,6 +38,7 @@ import {
   readTags,
 } from '@/domains/trip-data/mappers/readable-blocks'
 import {
+  keepSkipped,
   mergeBody,
   mergeBooking,
   mergeDay,
@@ -398,6 +399,8 @@ function pinStatements({
         : ((date && idByDate.get(date)) ?? old?.day_id)
     const merged: PersistedPin = {
       ...pin,
+      // The pin mapper builds a new location. Only the file knows what it skipped.
+      location: keepSkipped(old?.location, pin.location, [], source.location),
       day_id: dayId && liveIds.has(dayId) ? dayId : null,
       sort_order:
         source.sort_order === undefined
