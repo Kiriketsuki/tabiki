@@ -60,9 +60,9 @@ jobs:
           case "$BRANCH" in
             '' | saved-files) keep_now ;;
             # A build of test-app.yml that is not behind the link yet.
-            new:*)
+            new:* | saves:*)
               keep_now
-              gh run download "${BRANCH#new:}" -n tabiki-test -D "$RUNNER_TEMP/new"
+              gh run download "${BRANCH#*:}" -n tabiki-test -D "$RUNNER_TEMP/new"
               echo "NEW_APP=$RUNNER_TEMP/new/tabiki-test.apk" >> "$GITHUB_ENV" ;;
             # An older app that stands beside the link for a short time.
             asset:*) gh release download test-app -p "${BRANCH#asset:}" -O "$RUNNER_TEMP/older.apk"
@@ -106,8 +106,8 @@ jobs:
             printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=306\n' >> ~/.android/avd/test.avd/config.ini
           script: |
             timeout 180 adb shell am wait-for-broadcast-idle
-            [ "$BRANCH" = saved-files ] || adb install -r "$RUNNER_TEMP/firefox.apk"
-            if [ "$BRANCH" = saved-files ]; then python3 -u tests/link/saved_files.py "$RUNNER_TEMP/now.apk" tests/link/backup.zip; else python3 -u tests/link/walk.py "$RUNNER_TEMP/older/tabiki-test.apk" tests/link/backup.zip "${BRANCH:+yes}"; fi
+            case "$BRANCH" in saved-files | saves:* | new:*) ;; *) adb install -r "$RUNNER_TEMP/firefox.apk" ;; esac
+            if [ "${BRANCH%%:*}" = saves ]; then python3 -u tests/link/new_saves.py "$RUNNER_TEMP/older/tabiki-test.apk" "$NEW_APP" tests/link/backup.zip; elif [ "$BRANCH" = saved-files ]; then python3 -u tests/link/saved_files.py "$RUNNER_TEMP/now.apk" tests/link/backup.zip; else python3 -u tests/link/walk.py "$RUNNER_TEMP/older/tabiki-test.apk" tests/link/backup.zip "${BRANCH:+yes}"; fi
 
       - name: Keep the pictures
         if: always()

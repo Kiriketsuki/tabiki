@@ -115,9 +115,13 @@ if has_back:
     tap("^Trips$"); tap("Portugal Sample .*Europe", 90); need("^Day 1 ")
     tap("^Find a place$"); tap("^Save map$"); time.sleep(3); tap("^Save map$"); need("^Map saved", 240)
     need("Ready for flight mode", 60); show("older-app-saved-the-map"); tap("^Close$")
-tap("^Settings$"); tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
-
 new = os.environ.get("NEW_APP", "")
+tap("^Settings$")
+if new:
+    # Build 7 shows a date here, but it saves no file. The newer app must forget that date.
+    tap("^Back up everything$"); need("^Last backup on this device", 60); show("older-app-shows-a-false-date")
+tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
+
 if new:
     # This app is not behind the link yet, so no browser can get it.
     print("### The new app over the older one"); answer = adb("install", "-r", new, limit=120); print(answer)
@@ -151,6 +155,9 @@ print(re.findall(r"version(?:Code|Name)=\S+", adb("shell", "dumpsys", "package",
 print("### The newer app keeps the trip")
 start() if new else tap("^Open$")
 need("Portugal Sample", 90); need_dark("newer-app")
+if new:
+    tap("^Settings$"); need("^No backup on this device yet"); show("newer-app-forgets-the-false-date")
+    if find("^Last backup on this device", 2): raise SystemExit("The newer app still shows the false date.")
 flight_mode("enable"); start()
 if has_back:
     need("No signal. Tabiki saves everything on this device", 60)
