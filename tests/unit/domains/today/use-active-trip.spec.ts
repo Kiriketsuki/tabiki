@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AppShell from '@/app/layouts/AppShell.vue'
+// The store loads this file later. Load it first, so that no test waits for a file.
+import '@/domains/today/active-trip'
 import * as trips from '@/domains/today/near-trips'
 import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
