@@ -2,13 +2,11 @@
  * Walks through the test app on a virtual Android phone.
  * Install the app first, then run: npx tsx tests/app/android.ts
  */
-import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
 import { closeWithDriver } from './android-driver'
 import {
-  ACTIVITY,
   adb,
   APP,
   connect,
@@ -21,6 +19,7 @@ import {
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
 import { checkSaves } from './android-save'
+import { NOTE_MS, share, TICKET_FROM_AN_APP } from './android-share'
 import { takePicture } from './android-windows'
 import { checkReportCleanup } from './database/report-cleanup'
 import { checkExportCleanup } from './walk/export'
@@ -34,11 +33,6 @@ const SCREEN_MS = 5000
 const MAP_MS = 15_000
 /** A slow virtual phone needed two seconds until its keyboard was gone. */
 const KEYBOARD_MS = 4000
-/**
- * The default delay until a note is on the disk is five seconds. A batch of notes can
- * reach the disk earlier or later.
- */
-const NOTE_MS = 10_000
 
 mkdirSync(OUT, { recursive: true })
 // A slow virtual phone shows a warning about its own start screen on each picture.
@@ -290,31 +284,6 @@ try {
     await expect.poll(isInFront).toBe(false)
   })
 
-  const TICKET_FROM_AN_APP = 'from-an-email.pdf'
-  /** Gives the file to Tabiki as another app does. */
-  const share = (name = TICKET_FROM_AN_APP) => {
-    const files = 'content://media/external/file'
-    execFileSync('adb', [
-      'push',
-      'tests/fixtures/ticket.pdf',
-      `/sdcard/Download/${name}`,
-    ])
-    adb(
-      'content call --method scan_volume --uri content://media --arg external_primary',
-    )
-    const found = adb(
-      `content query --uri ${files} --projection _id --where "_display_name='${name}'"`,
-    )
-    const id = /_id=(\d+)/.exec(found)?.[1]
-    expect(id, found).toBeDefined()
-    adb(
-      // A real app gives the right to read with the shared file. This command gives it
-      // only for the address after -d.
-      `am start -a android.intent.action.SEND -t application/pdf ` +
-        `-d ${files}/${id} --eu android.intent.extra.STREAM ${files}/${id} ` +
-        `--grant-read-uri-permission -n ${ACTIVITY}`,
-    )
-  }
   /** Android ends an app in the background and brings it back with its first intent. */
   const endInTheBackground = async () => {
     adb('input', 'keyevent', 'KEYCODE_HOME')
