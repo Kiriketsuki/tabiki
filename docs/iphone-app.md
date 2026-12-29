@@ -50,7 +50,7 @@ The test `tests/app/iphone-walk.ts` saves the map of a trip. Then it opens the t
 ## Save a file
 
 Tabiki checks the size of its private copy before it opens Files. Files confirms a save with one address.
-[Apple describes the export](https://developer.apple.com/documentation/uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentat:)) as a copy outside the app.
+[Apple describes the export](<https://developer.apple.com/documentation/uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentat:)>) as a copy outside the app.
 The address confirms the save. It gives the app no right to read the new file or check its size again.
 
 The test opens Files and compares the trip and ticket in the private copy. It then ends the app and checks the next start.
