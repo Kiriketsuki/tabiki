@@ -114,6 +114,14 @@
   font: var(--paper-title);
   color: inherit;
 }
+/* A title on its own can still double at 320 px without splitting Settings. */
+.paper-title > div:only-child {
+  container-type: inline-size;
+}
+.paper-title > div:only-child h1 {
+  font-size: min(2rem, 24cqi);
+  line-height: 1.25;
+}
 .paper-page .tabiki-hand,
 .paper-window .tabiki-hand {
   font-family: var(--paper-hand);
