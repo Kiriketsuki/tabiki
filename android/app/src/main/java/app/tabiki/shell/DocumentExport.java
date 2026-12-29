@@ -78,9 +78,6 @@ final class DocumentExport extends WebViewListener {
             // Record only the unfinished write. Do not keep a permission for this address.
             try (FileOutputStream file = new FileOutputStream(destination);
                  DataOutputStream marker = new DataOutputStream(file)) {
-                // ExportCopy checks the destination before open. Only a new file may be removed.
-                marker.writeUTF("empty");
-                marker.writeLong(size);
                 marker.writeUTF(uri.toString());
                 marker.flush();
                 file.getFD().sync();
@@ -116,7 +113,7 @@ final class DocumentExport extends WebViewListener {
     }
 
     private static final String INTERRUPTED = "Tabiki closed. The save did not finish. Please save the file again.";
-    private static final String INCOMPLETE = "The save failed. Delete the incomplete file in the folder you chose.";
+    private static final String CHECK_FOLDER = "Tabiki closed during a save. Check the folder before you save again.";
     private static final String CLEANUP = "Tabiki could not remove its private copy. Open the app again to retry.";
 
     private static void delete(File file) throws IOException {
@@ -138,21 +135,17 @@ final class DocumentExport extends WebViewListener {
         delete(folder);
     }
 
-    /** While copying, keep just enough to recognise a short file if the process dies. */
+    /** A person can replace the file while the app is closed. Keep anything with data. */
     private void restart() {
         if (!folder.exists()) return;
         String message = INTERRUPTED;
         if (destination.isFile()) {
             try (DataInputStream input = new DataInputStream(new FileInputStream(destination))) {
-                if (!"empty".equals(input.readUTF())) throw new IOException();
-                long expected = input.readLong();
                 Uri uri = Uri.parse(input.readUTF());
                 if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw new IOException();
-                Document document = new Document(uri);
-                long stored = ExportCopy.sizeOf(document);
-                if (stored < expected && !document.delete()) message = INCOMPLETE;
+                if (!ExportCopy.removeEmpty(new Document(uri))) message = CHECK_FOLDER;
             } catch (Exception ignored) {
-                message = "Tabiki could not check the file. Check the folder and save again with a new name.";
+                message = CHECK_FOLDER;
             }
         }
         try {
@@ -276,7 +269,7 @@ final class DocumentExport extends WebViewListener {
         Document document = new Document(uri);
         if (pending == null) {
             // Android created a new document for a page that no longer exists.
-            if (ExportCopy.isEmpty(document) && !document.delete()) warn(INCOMPLETE);
+            if (!ExportCopy.removeEmpty(document)) warn(CHECK_FOLDER);
             // A full phone may have removed the cache before the restart.
             else if (!warnedOnRestart) warn(INTERRUPTED);
             return;

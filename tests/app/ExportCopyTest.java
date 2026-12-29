@@ -16,6 +16,7 @@ public final class ExportCopyTest {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         private boolean closed;
         private boolean deleted;
+        private boolean checkedEmpty;
         private boolean read;
         private boolean opened;
 
@@ -42,7 +43,7 @@ public final class ExportCopyTest {
         public long size() throws IOException {
             if (!opened) {
                 if (fault.equals("unreadable")) throw new IOException();
-                if (fault.equals("old zero")) return 0;
+                if (fault.equals("old zero") || fault.equals("no stream")) return 0;
                 return fault.equals("old pipe") ? -1 : bytes.size();
             }
             if (!closed) throw new AssertionError("Size came before close");
@@ -52,8 +53,12 @@ public final class ExportCopyTest {
             return bytes.size();
         }
 
-        public InputStream read() {
-            if (!opened) return new ByteArrayInputStream(bytes.toByteArray());
+        public InputStream read() throws IOException {
+            if (!opened) {
+                checkedEmpty = true;
+                if (fault.equals("no stream")) throw new IOException();
+                return new ByteArrayInputStream(bytes.toByteArray());
+            }
             read = true;
             return new ByteArrayInputStream(bytes.toByteArray(), 0, bytes.size() - (fault.equals("short read") ? 1 : 0));
         }
@@ -64,7 +69,32 @@ public final class ExportCopyTest {
         }
     }
 
+    // The person can replace the document while Tabiki is closed.
+    private static void checkRestart() throws IOException {
+        for (String kind : new String[]{"size", "old zero", "old pipe", "unreadable", "no stream"}) {
+            for (int length : new int[]{9, 21}) {
+                Folder target = new Folder(kind);
+                byte[] otherFile = new byte[length];
+                Arrays.fill(otherFile, (byte) 7);
+                target.bytes.write(otherFile);
+                if (ExportCopy.removeEmpty(target) || target.deleted || target.opened
+                    || !Arrays.equals(otherFile, target.bytes.toByteArray()))
+                    throw new AssertionError("Restart touched a file with " + length + " bytes: " + kind);
+            }
+        }
+        for (String kind : new String[]{"size", "old pipe", "old zero", "no stream", "refuse delete"}) {
+            Folder empty = new Folder(kind);
+            boolean removed = ExportCopy.removeEmpty(empty);
+            boolean canRead = !kind.equals("no stream");
+            boolean canRemove = canRead && !kind.equals("refuse delete");
+            if (empty.opened || !empty.checkedEmpty || empty.deleted != canRead || removed != canRemove)
+                throw new AssertionError("Wrong cleanup of an empty file: " + kind);
+        }
+        System.out.println("OK  After a restart Android removes only a file it can read as empty");
+    }
+
     public static void main(String[] args) throws IOException {
+        checkRestart();
         for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
         for (String kind : new String[]{"old", "old pipe", "old zero", "unreadable"}) {
             Folder target = new Folder(kind);

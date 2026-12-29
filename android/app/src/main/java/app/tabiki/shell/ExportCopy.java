@@ -31,7 +31,7 @@ final class ExportCopy {
         return total;
     }
 
-    static long sizeOf(Document document) throws IOException {
+    private static long sizeOf(Document document) throws IOException {
         long size = document.size();
         if (size >= 0) return size;
         try (InputStream input = document.read()) {
@@ -40,7 +40,7 @@ final class ExportCopy {
     }
 
     /** Some folders return an old document. Never open it for writing or remove it. */
-    static boolean isEmpty(Document document) {
+    private static boolean isEmpty(Document document) {
         try {
             if (document.size() > 0) return false;
             // Require an empty stream even when the size says zero.
@@ -50,6 +50,11 @@ final class ExportCopy {
         } catch (IOException | RuntimeException ignored) {
             return false;
         }
+    }
+
+    /** After a restart a different file can occupy the same address. */
+    static boolean removeEmpty(Document document) {
+        return isEmpty(document) && document.delete();
     }
 
     static void write(Source source, long expected, Document document) throws IOException {
