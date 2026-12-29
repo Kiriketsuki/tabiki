@@ -209,25 +209,42 @@ async function walk(name: string, phase: Phase): Promise<void> {
   console.log(`OK  ${name}`)
 }
 
+function offlinePage(source: string) {
+  const offline = source
+    .replace(WEB, '')
+    .replace(BOOT, '<script src="/no-signal.js"></script>$&')
+  if (source.replace(WEB, '') === source || !offline.includes('no-signal.js'))
+    throw new Error('The page has a new content rule.')
+  return offline
+}
+
 const copy = join(OUT, 'Walk.app')
 mkdirSync(OUT, { recursive: true })
 cpSync(built, copy, { recursive: true })
 const page = join(copy, 'public', 'index.html')
 const html = readFileSync(page, 'utf8')
 if (!BOOT.test(html)) throw new Error('The page does not load boot.js.')
+
+// Run the real dialog before adding the script, tickets or backups of the walk.
+await startPhone()
+simctl('uninstall', PHONE, APP)
+writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
+writeFileSync(page, offlinePage(html))
+simctl('install', PHONE, copy)
+chooseFiles()
+simctl('uninstall', PHONE, APP)
+simctl('uninstall', PHONE, 'app.tabiki.samples')
+
 const script = '<script src="/walk.js" defer></script></body>'
 writeFileSync(page, html.replace('</body>', script))
 writeFileSync(
   join(copy, 'public', 'walk.js'),
   await bundlePage('tests/app/walk/page.ts'),
 )
-writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
 writeFileSync(
   join(copy, 'public', 'walk-backup.zip'),
   await backupBeforeATrip(),
 )
-await startPhone()
-simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
 // A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
@@ -246,12 +263,7 @@ console.log('OK  The next start removes the temporary camera photo')
 
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
-const online = readFileSync(installed, 'utf8')
-const offline = online
-  .replace(WEB, '')
-  .replace(BOOT, '<script src="/no-signal.js"></script>$&')
-if (online.replace(WEB, '') === online || !offline.includes('no-signal.js'))
-  throw new Error('The page has a new content rule.')
+const offline = offlinePage(readFileSync(installed, 'utf8'))
 writeFileSync(installed, offline)
 await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
@@ -280,12 +292,4 @@ writeFileSync(join(copy, 'public', 'walk-edited.zip'), edited)
 simctl('install', PHONE, copy)
 await walk('19-restore-choices', 'restore')
 await walk('20-after-restore', 'restored')
-simctl('uninstall', PHONE, APP)
-
-// Start empty. Keep the page offline but remove the walk script. XCTest does the taps.
-if (!offline.includes(script))
-  throw new Error('Cannot remove the walk from the picker test.')
-writeFileSync(page, offline.replace(script, '</body>'))
-simctl('install', PHONE, copy)
-chooseFiles()
 simctl('uninstall', PHONE, APP)

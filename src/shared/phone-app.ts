@@ -3,6 +3,11 @@ const WEB_ADDRESS = 'https://tabiki.tetsuhiro.dev'
 
 interface Shell {
   isNativePlatform?(): boolean
+  getPlatform?(): string
+}
+
+function shell() {
+  return (globalThis as { Capacitor?: Shell }).Capacitor
 }
 
 /**
@@ -10,8 +15,11 @@ interface Shell {
  * page before the first script, so the web app needs no code of Capacitor.
  */
 export function isPhoneApp(): boolean {
-  const shell = (globalThis as { Capacitor?: Shell }).Capacitor
-  return shell?.isNativePlatform?.() === true
+  return shell()?.isNativePlatform?.() === true
+}
+
+export function isAndroidApp(): boolean {
+  return isPhoneApp() && shell()?.getPlatform?.() === 'android'
 }
 
 /** The first part of a link that a person sends to somebody else. */

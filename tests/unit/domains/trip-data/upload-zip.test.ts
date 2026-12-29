@@ -37,18 +37,29 @@ describe('trip files in the phone dialog', () => {
     vi.unstubAllGlobals()
   })
 
-  it('keeps the web filter and lets the phone offer files with unknown extensions', () => {
+  const phone = (platform: string, native = true) =>
+    vi.stubGlobal('Capacitor', {
+      isNativePlatform: () => native,
+      getPlatform: () => platform,
+    })
+
+  it('omits the file filter only in the Android app', () => {
     const accept = () =>
       mount(UploadTab).get('input[type="file"]').attributes('accept')
-    expect(accept()).toBe('.trkip,.trkip.md,.zip')
-    vi.stubGlobal('Capacitor', { isNativePlatform: () => false })
-    expect(accept()).toBe('.trkip,.trkip.md,.zip')
+    const filter = '.trkip,.trkip.md,.zip'
+    expect(accept()).toBe(filter)
+    phone('android', false)
+    expect(accept()).toBe(filter)
+    phone('ios')
+    expect(accept()).toBe(filter)
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    expect(accept()).toBe(filter)
+    phone('android')
     expect(accept()).toBeUndefined()
   })
 
   it('reads each loose trip suffix in the app', async () => {
-    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    phone('android')
     const trip = readFileSync(resolve(SAMPLE_DIR, 'trip.trkip'))
     for (const name of ['trip.trkip', 'trip.trkip.md']) {
       const { data } = await choose(name, trip)
@@ -57,7 +68,7 @@ describe('trip files in the phone dialog', () => {
   })
 
   it('refuses other files before reading any bytes', async () => {
-    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    phone('android')
     const text = vi.spyOn(FileReader.prototype, 'readAsText')
     const bytes = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer')
     try {

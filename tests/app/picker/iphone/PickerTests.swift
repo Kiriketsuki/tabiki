@@ -46,7 +46,10 @@ final class PickerTests: XCTestCase {
             // A field that also accepts pictures can offer the camera and photo library first.
             let list = ["Choose File", "Choose Files", "Choose from Files", "Choose a File"]
             let menu = app.buttons.matching(NSPredicate(format: "label IN %@", list)).firstMatch
-            if menu.waitForExistence(timeout: 5) { menu.tap() }
+            if menu.waitForExistence(timeout: 5) {
+                XCTAssertEqual(action, "Add a file", "Trip import must open Files directly")
+                menu.tap()
+            }
             XCTAssertTrue(close.waitForExistence(timeout: limit), "Files did not open")
         }
 
@@ -87,8 +90,7 @@ final class PickerTests: XCTestCase {
             tap(starts(web, "Flight to Lisbon"), "Flight to Lisbon")
         }
 
-        button("New trip or import")
-        button("Import a trip")
+        tap(web.links["Import"], "Import on the empty trip list")
         choose("trip", from: "Choose a file", without: "Portugal Sample")
         XCTAssertTrue(web.buttons["Import"].isEnabled)
         button("Back")
