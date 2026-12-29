@@ -4,8 +4,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { expectNoFault } from '@test/helpers/accessibility'
 import { booking, fillPhone, flight, trip } from '@test/helpers/filled-trip'
+import { twoCodes } from '@test/helpers/import-values'
 import {
   importSample,
+  previewSample,
   stubNetwork,
   zipSample,
 } from '@test/helpers/real-database'
@@ -356,6 +358,37 @@ test('a stop opens, keeps the focus and closes with the keyboard', async ({
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(row).toBeFocused()
+})
+
+test('the import warning stays in sight as the text grows and the phone turns', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await stubNetwork(page)
+  await previewSample(page, twoCodes)
+  const warning = page.getByRole('button', { name: '1 thing to check' })
+  await expect(
+    page.getByRole('button', { name: 'Import', exact: true }),
+  ).toBeEnabled()
+  await warning.press('Enter')
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'line 28' }),
+  ).toContainText('Tabiki will skip the price of a booking on line 28.')
+  for (const size of [200, 312]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = percent + '%'
+    }, size)
+    await expect(warning).toBeFocused()
+    await expectMiddleInSight(warning)
+  }
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(warning).toBeFocused()
+  await expectMiddleInSight(warning)
+  await page.keyboard.press('Tab')
+  const firstDay = page.getByRole('button', { name: /Open Day 1\b/ })
+  await expect(firstDay).toBeFocused()
+  await expectMiddleInSight(firstDay)
 })
 
 test('a trip file goes in and a stop changes with the keyboard', async ({

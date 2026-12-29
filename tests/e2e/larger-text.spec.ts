@@ -331,6 +331,8 @@ test('a day and its times stay in whole words in the import preview', async ({
   const day = preview.locator('.paper-row').first()
   await expect(day).toContainText('Arrive in Lisbon')
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect(preview.getByText('Everything is fine')).toBeVisible()
+  expect.soft(await badWords(preview, '.answer strong')).toEqual([])
   expect.soft(await badWords(day, 'strong, bdi')).toEqual([])
   await day.press('Enter')
   await expect(preview.locator('.stop-row__time').first()).toContainText(
