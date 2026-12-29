@@ -69,6 +69,17 @@ export function stayInCard(event: KeyboardEvent): void {
     event.preventDefault()
     const next = (event.shiftKey ? last : first) ?? card
     next.focus()
+    // WebKit can still use the last click for the first Tab in the card.
+    if (next.matches(':focus:not(:focus-visible, [data-tab-focus])')) {
+      next.setAttribute('data-tab-focus', '')
+      next.addEventListener(
+        'blur',
+        () => next.removeAttribute('data-tab-focus'),
+        {
+          once: true,
+        },
+      )
+    }
   }
 }
 
