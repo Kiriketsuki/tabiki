@@ -152,5 +152,19 @@ test('each screen has names and enough contrast by day and by night', async ({
   await page.goBack()
   await expect(licences).toBeFocused()
 
+  // On the iPhone the backup note can arrive after a tap on Back.
+  // It adds more than a screen of text above the link at the largest size.
+  await licences.tap()
+  await back.tap()
+  await expect(licences).toBeFocused()
+  await page.locator('main').evaluate((main) => {
+    main.style.setProperty('overflow-anchor', 'none')
+  })
+  await page.locator('#backup-title').evaluate((title) => {
+    title.style.paddingBlockEnd = '120vh'
+  })
+  await expect(licences).toBeInViewport({ ratio: 1 })
+  await expect(licences).toBeFocused()
+
   expect(faults).toEqual([])
 })
