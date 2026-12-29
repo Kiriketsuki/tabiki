@@ -14,9 +14,9 @@ async function scan(page: Page, contrastOnly = false) {
     return (await new AxeBuilder({ page }).options(options).analyze())
       .violations
 
-  // Send axe once per document. Each tab and each theme needs a fresh scan.
-  if (!(await page.evaluate(() => 'axe' in window)))
-    await page.evaluate(axe.source)
+  // A second run with the same copy of axe can still see the previous ink.
+  // Start a fresh check in the page, even when only the theme changed.
+  await page.evaluate(axe.source)
   return page.evaluate(async (options) => {
     if (!('axe' in window)) throw new Error('The page could not load axe.')
     const checker = window.axe as typeof axe
