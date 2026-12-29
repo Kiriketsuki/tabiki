@@ -58,7 +58,7 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/now.apk" https://github.com/Kiriketsuki/tabiki/releases/download/test-app/tabiki-test.apk
           keep_now() { mkdir "$RUNNER_TEMP/older"; cp "$RUNNER_TEMP/now.apk" "$RUNNER_TEMP/older/tabiki-test.apk"; }
           case "$BRANCH" in
-            '') keep_now ;;
+            '' | saved-files) keep_now ;;
             # A build of test-app.yml that is not behind the link yet.
             new:*)
               keep_now
@@ -106,8 +106,8 @@ jobs:
             printf 'hw.lcd.width=1080\nhw.lcd.height=2370\nhw.lcd.density=306\n' >> ~/.android/avd/test.avd/config.ini
           script: |
             timeout 180 adb shell am wait-for-broadcast-idle
-            adb install -r "$RUNNER_TEMP/firefox.apk"
-            python3 -u tests/link/walk.py "$RUNNER_TEMP/older/tabiki-test.apk" tests/link/backup.zip "${BRANCH:+yes}"
+            [ "$BRANCH" = saved-files ] || adb install -r "$RUNNER_TEMP/firefox.apk"
+            if [ "$BRANCH" = saved-files ]; then python3 -u tests/link/saved_files.py "$RUNNER_TEMP/now.apk" tests/link/backup.zip; else python3 -u tests/link/walk.py "$RUNNER_TEMP/older/tabiki-test.apk" tests/link/backup.zip "${BRANCH:+yes}"; fi
 
       - name: Keep the pictures
         if: always()
