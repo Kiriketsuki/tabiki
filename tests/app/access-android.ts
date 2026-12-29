@@ -36,32 +36,31 @@ try {
     })
     const state = await page.evaluate(() => {
       const target = document.activeElement as HTMLElement
-      const measure = (el: Element) => {
-        const b = el.getBoundingClientRect()
-        const hit = (y: number) =>
-          el.contains(document.elementFromPoint(b.left + b.width / 2, y))
-        return {
-          top: b.top,
-          bottom: b.bottom,
-          middle: hit(b.y + b.height / 2),
-          head: hit(b.top + 1),
-          foot: hit(b.bottom - 1),
-        }
-      }
-      const bar = [
+      const [active, ...bar] = [
+        target,
         ...document.querySelectorAll(
           '.paper-bar > a,.paper-bar > button,.paper-bar .radial-fab > button',
         ),
-      ]
+      ].map((el) => {
+        const b = el.getBoundingClientRect()
+        const x = b.left + b.width / 2
+        return {
+          top: b.top,
+          bottom: b.bottom,
+          middle: el.contains(document.elementFromPoint(x, b.y + b.height / 2)),
+          head: el.contains(document.elementFromPoint(x, b.top + 1)),
+          foot: el.contains(document.elementFromPoint(x, b.bottom - 1)),
+        }
+      })
       return {
         width: innerWidth,
         height: innerHeight,
         size: getComputedStyle(document.querySelector('main')!).fontSize,
         focus: target.tagName,
-        active: measure(target),
+        active,
         label:
           target.getAttribute('aria-label') ?? target.innerText?.slice(0, 32),
-        bar: bar.map(measure),
+        bar,
         wide:
           document.querySelector('main')!.scrollWidth -
           document.querySelector('main')!.clientWidth,
