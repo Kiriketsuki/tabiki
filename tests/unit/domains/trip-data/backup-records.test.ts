@@ -128,6 +128,17 @@ describe('The records of a backup', () => {
     const source = await device()
     const result = await importService(source.db).importTrip(files)
     expect(result.status).toBe('success')
+    // Older imports kept this text. New ones name the line and skip it.
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({
+        file: 'day-1.trkip',
+        line: 15,
+        code: 'UNREADABLE_FIELD',
+      }),
+    )
+    source.sql.exec(
+      "UPDATE items SET duration = '2h' WHERE id = 'arrive-lisbon'",
+    )
     const before = await source.snapshot()
     const { bookings, days, destinations, items, trips }: Rows = before.records
     const extra = (row: Record<string, unknown>) =>

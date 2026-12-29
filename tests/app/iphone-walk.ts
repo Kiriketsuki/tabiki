@@ -42,7 +42,7 @@ const MAP_MS = 20_000
 const COLOURS = 250
 /** Where the small map of a day stands, as parts of the screen. */
 const DAY_MAP = { left: 0.06, right: 0.36, top: 0.4, bottom: 0.7 }
-const LINE = /WALK (OPEN|MAP|DAY|STEP|END|FAULT) (.*)/g
+const LINE = /WALK (OPEN|LICENCES|MAP|DAY|STEP|END|FAULT) (.*)/g
 const WEB = / https:\/\/[^\s;"]+/g
 const BOOT = /<script\s+src="\/boot\.js">/
 const NO_SIGNAL = `Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false })`
@@ -90,7 +90,7 @@ const fileForThePage = (name: string): string => {
 
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string, phase: Phase): Promise<void> {
-  for (const part of ['map', 'day'])
+  for (const part of ['licences', 'map', 'day'])
     rmSync(fileForThePage(`seen-${part}`), { force: true })
   writeFileSync(fileForThePage('walk-phase'), phase)
   const app = launch()
@@ -105,6 +105,13 @@ async function walk(name: string, phase: Phase): Promise<void> {
     const path = join(OUT, `${name}-${part}.png`)
     simctl('io', PHONE, 'screenshot', path)
     return path
+  }
+  if (phase === 'offline') {
+    await until(/WALK (LICENCES|MAP|END|FAULT)/)
+    if (/WALK LICENCES/.test(log)) {
+      picture('licences')
+      writeFileSync(fileForThePage('seen-licences'), 'licences')
+    }
   }
   await until(/WALK (MAP|END|FAULT)/)
   if (/WALK MAP/.test(log)) {

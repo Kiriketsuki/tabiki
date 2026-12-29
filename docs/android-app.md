@@ -20,7 +20,9 @@ The test app starts empty, and the trips in the web app stay where they are. To 
 ## Make a new test app
 
 1. Open **Actions**, then **Test App**, and tap **Run workflow** on `main`.
-2. The run builds the app, starts it on a virtual phone, signs it and puts it behind the link.
+2. The run builds the app, starts it on a virtual phone and signs it. It keeps the app as the file `tabiki-test`. The link does not change.
+3. [Test the update](phone-tests.md#the-test-app-behind-the-link) over the app that stands behind the link.
+4. Run **Test App** again. Write the number of the first run into the field. This run puts exactly the tested app behind the link.
 
 Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
 
@@ -100,6 +102,12 @@ Android can copy the trips to the Google account of the person, about once in a 
 
 After a restore, the list of trips says that the trips are back. It also names each missing ticket. A person can open a backup file there, and the app takes only the missing tickets from it. A normal restore would also bring back the older trips. The file `TripBackupAgent.java` leaves a mark for that. The test `tests/app/android-backup.ts` makes a copy, removes the app and installs it again.
 
+## A link from a chat
+
+Android opens `LinkActivity` for the two [share addresses](hosting.md#open-a-shared-trip-in-a-phone-app). This short screen stays out of recent tasks. It gives the link to the app in memory and opens the normal screen without the address. The cover waits for **Open trip**. With a form open, finish writing first and tap **Open shared trip**.
+
+The `links` check gives the virtual phone local approval for the debug app. It checks the two addresses and sends a VIEW intent. Only the server in memory answers. The check reads the database, all log buffers, recent tasks and the crash report of the test app. It keeps no copy of the log. The signed app still needs the check at both sites.
+
 ## The back button
 
 The back button closes the top window in the same way as its own button, so a form asks before it drops words. With no window open, it goes one page back. From the list of trips, it leaves the app. `src/shared/top-part.ts` finds the top part, and `src/app/step-back.ts` uses the same rule in the browser.
@@ -133,7 +141,7 @@ The clock and the signs follow the colours of the page, also when Settings has a
 
 [The tests on the virtual phones](phone-tests.md) says how to run one part alone, and which traps wait there.
 
-GitHub runs five parts at the same time, and each part has its own new phone. The parts are the walk, the database, the copy of the phone, the two apps and the trip in flight mode.
+GitHub runs six parts at the same time, and each part has its own new phone. They cover the walk, the database, the copy of the phone, the two apps, flight mode and links from a chat.
 
 The virtual phone itself can end. The run then says "The virtual phone ended", and that part starts one time again on a new phone. A test that fails while the phone still runs never starts again. `tests/app/phone-result.sh` decides this.
 

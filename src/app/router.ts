@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+} from 'vue-router'
+import { isPhoneApp } from '@/shared/phone-app'
 import { closeBeforeLeavingTabiki } from './first-page-back'
 import { closeBeforeStepBack } from './step-back'
 
@@ -21,6 +26,9 @@ const OpenLinkView = () => import('@/domains/sharing/views/OpenLinkView.vue')
 const ShareView = () => import('@/domains/sharing/views/ShareView.vue')
 const TodayView = () => import('@/domains/today/views/TodayView.vue')
 const ImportView = () => import('@/domains/trip-data/views/ImportView.vue')
+
+const showLicences = (to: RouteLocationNormalized) =>
+  to.name === 'settings' && to.query['show'] === 'licences' && isPhoneApp()
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -69,6 +77,7 @@ export const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: SettingsView,
+      props: (to) => ({ licences: showLicences(to) }),
       meta: { tabIndex: 2 },
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
@@ -90,7 +99,10 @@ const TITLES: Record<string, string> = {
   share: 'Share',
 }
 
-router.afterEach((to) => {
-  const title = TITLES[String(to.name)]
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+  const title = showLicences(to)
+    ? 'Open source licences'
+    : TITLES[String(to.name)]
   document.title = title ? `${title} - Tabiki` : 'Tabiki'
 })

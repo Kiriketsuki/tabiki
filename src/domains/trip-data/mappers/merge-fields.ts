@@ -2,6 +2,7 @@ import type { PersistedDay } from '@/domains/trip/models/persisted'
 import type { PersistedItem } from '@/domains/itinerary/models/persisted'
 import type { PersistedBooking } from '@/domains/booking/models/persisted'
 import type { Booking } from '@/lib/trkip-format/types/booking'
+import { skippedFields } from '@/lib/trkip-format/parser/field-values'
 
 /** Fields that only make sense together, such as an amount and its currency. */
 type Group = readonly string[]
@@ -14,6 +15,26 @@ const DETAIL_GROUPS: readonly Group[] = [
   ['departure_time', 'arrival_time'],
   ['check_in_time', 'check_out_time'],
 ]
+const COORDINATES = ['lat', 'lng']
+
+/** A skipped field is no request to clear a value or change half of a pair. */
+export function keepSkipped<T extends object>(
+  saved: T | undefined,
+  incoming: T,
+  groups: readonly Group[],
+  source: object = incoming,
+): T {
+  const names = skippedFields(source)
+  if (!saved || !names.length) return incoming
+  const result = { ...incoming }
+  const pairs = groups.filter((group) =>
+    group.some((key) => names.includes(key)),
+  )
+  for (const key of [...names, ...pairs.flat()]) {
+    result[key as keyof T] = saved[key as keyof T]
+  }
+  return result
+}
 
 /**
  * Puts the fields of a file over the saved fields. A field that the file does
@@ -27,7 +48,8 @@ export function mergeFields<T extends object>(
   groups: readonly Group[] = [],
 ): T {
   if (!saved) return incoming
-  const present = Object.entries(incoming).filter(
+  const values = keepSkipped(saved, incoming, [...groups, COORDINATES])
+  const present = Object.entries(values).filter(
     ([, value]) => value !== undefined,
   )
   const held = new Set(present.map(([key]) => key))
@@ -51,11 +73,17 @@ export function mergeItem(
   saved: PersistedItem | undefined,
   incoming: PersistedItem,
 ): PersistedItem {
+  if (!saved) return incoming
+  const stop = keepSkipped(saved, incoming, [['time_start', 'time_end']])
+  if (stop.location) {
+    const location = keepSkipped(saved.location, stop.location, [COORDINATES])
+    return location === stop.location ? stop : { ...stop, location }
+  }
   const keepsPlace =
-    incoming.location === undefined &&
-    incoming.name === saved?.name &&
-    incoming.day_id === saved.day_id
-  return keepsPlace ? { ...incoming, location: saved.location } : incoming
+    stop.location === undefined &&
+    stop.name === saved.name &&
+    stop.day_id === saved.day_id
+  return keepsPlace ? { ...stop, location: saved.location } : stop
 }
 
 /** A text without content looks the same as no text, so the saved text stays. */

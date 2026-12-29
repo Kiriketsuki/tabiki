@@ -7,6 +7,9 @@ on:
       - '.github/workflows/ci-publish.yml'
       - '.github/workflows/publish.yml'
       - 'firebase.json'
+      - 'scripts/app-links.mjs'
+      - 'scripts/test-app-links.mjs'
+      - 'tests/share/phone-sites.ts'
 
 permissions:
   contents: read
@@ -25,6 +28,9 @@ jobs:
         with:
           sparse-checkout: |
             /firebase.json
+            /scripts/app-links.mjs
+            /scripts/test-app-links.mjs
+            /tests/share/phone-sites.ts
             /.github/tools/firebase/package.json
             /.github/tools/firebase/package-lock.json
           sparse-checkout-cone-mode: false
@@ -46,3 +52,10 @@ jobs:
           echo Tabiki > dist/index.html
           "$tool" emulators:exec --only hosting --project demo-tabiki \
             'curl --fail --silent --show-error http://127.0.0.1:5000/ | grep -Fx Tabiki'
+
+      - name: Serve both phone files and the web page in the Hosting emulator
+        run: |
+          node scripts/test-app-links.mjs
+          jq '.emulators = {hosting: {host:"127.0.0.1", port:5000}, ui:{enabled:false}}' firebase.json > sites.json
+          .github/tools/firebase/node_modules/.bin/firebase emulators:exec \
+            --config sites.json --only hosting --project demo-tabiki 'node tests/share/phone-sites.ts'
