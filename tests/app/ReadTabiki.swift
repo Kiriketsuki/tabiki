@@ -24,10 +24,30 @@ final class ReadTabiki: XCTestCase {
             XCTFail("Settings did not appear.")
             return
         }
-        home.tap()
+        // The bar can appear before the first page finishes loading.
+        let intro = find("Look at a made-up trip")
+        _ = intro.waitForExistence(timeout: 40)
+        sleep(2)
+        photo("trips-ready")
+        let restore = app.buttons["Restore"]
+        for _ in 0..<3 {
+            if restore.exists { break }
+            guard home.isHittable else { break }
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if restore.waitForExistence(timeout: 15) { break }
+        }
+        photo("settings-start")
+        guard restore.exists else {
+            XCTFail("The tap on Settings did not open the page.")
+            return
+        }
         let licences = app.links["Open source licences"]
-        _ = licences.waitForExistence(timeout: 20)
-        for _ in 0..<12 {
+        guard licences.waitForExistence(timeout: 30) else {
+            photo("no-licences")
+            XCTFail("Settings has no link to the licences.")
+            return
+        }
+        for _ in 0..<18 {
             if licences.isHittable { break }
             app.swipeUp()
             sleep(1)
