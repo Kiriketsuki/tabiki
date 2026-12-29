@@ -10,7 +10,8 @@ export const routesToNoPlaceMigration: Migration = {
   version: 12,
   name: 'routes_to_no_place',
 
-  async up(db) {
+  async up(db, options) {
+    if (options?.empty) return
     await db.execute(
       `UPDATE routes SET stale = 1
        WHERE from_item_id IN (${STOPS_WITHOUT_PLACE})

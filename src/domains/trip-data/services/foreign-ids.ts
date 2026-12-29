@@ -1,6 +1,7 @@
 import type {
   ISqliteAdapter,
   SqliteAdapterRow,
+  SqliteReader,
 } from '@/shared/db/SqliteAdapter'
 import type { Day, Trip, TripFolder } from '@/lib/trkip-format'
 import type { FileCopy } from '@/domains/trip-data/types/import-types'
@@ -82,11 +83,11 @@ function chooseIds(
 }
 
 async function readNewIds(
-  db: ISqliteAdapter,
+  db: SqliteReader,
   folder: TripFolder,
+  inFile: Record<Kind, string[]>,
 ): Promise<NewIds> {
   const { slug } = folder.trip
-  const inFile = entryIds(folder)
   const read = async (
     kind: Kind,
     linked: readonly string[] = [],
@@ -120,7 +121,7 @@ type SavedPaths = ReadonlyMap<string, SqliteAdapterRow>
 
 /** The attached files that the trip already has. */
 async function readSavedPaths(
-  db: ISqliteAdapter,
+  db: SqliteReader,
   { trip }: TripFolder,
 ): Promise<SavedPaths> {
   const rows = await db.execute(
@@ -182,8 +183,34 @@ export async function withOwnIds(
   db: ISqliteAdapter,
   folder: TripFolder,
 ): Promise<OwnFolder> {
-  const newIds = await readNewIds(db, folder)
-  const savedPaths = await readSavedPaths(db, folder)
+  const inFile = entryIds(folder)
+  const needsAnyRead =
+    inFile.items.length +
+      linkedIds(folder).length +
+      inFile.bookings.length +
+      inFile.attachments.length +
+      inFile.pins.length >
+    0
+  const readAll = async (reader: SqliteReader) => ({
+    newIds: await readNewIds(reader, folder, inFile),
+    savedPaths:
+      inFile.attachments.length > 0
+        ? await readSavedPaths(reader, folder)
+        : new Map<string, SqliteAdapterRow>(),
+  })
+  const { newIds, savedPaths } = needsAnyRead
+    ? db.transaction
+      ? await db.transaction(readAll)
+      : await readAll(db)
+    : {
+        newIds: {
+          items: new Map<string, string>(),
+          bookings: new Map<string, string>(),
+          attachments: new Map<string, string>(),
+          pins: new Map<string, string>(),
+        },
+        savedPaths: new Map<string, SqliteAdapterRow>(),
+      }
   const idOf = (kind: Kind, id: string | number): string =>
     newIds[kind].get(String(id)) ?? (typeof id === 'number' ? String(id) : id)
   const { fileCopies, place } = createFilePlaces(savedPaths)
