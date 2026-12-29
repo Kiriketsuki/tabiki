@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
@@ -23,12 +23,14 @@ const STOPS: [number, number][] = [
 ]
 
 const FLIGHT_MS = 700
-vi.mock('@/shared/motion', () => ({ cameraDuration: () => FLIGHT_MS }))
 
 /** Like MapLibre: each camera call stops the flight before it and fires moveend. */
 function fakeMap(height: number) {
   const state = {
     easing: false,
+    dragging: false,
+    height,
+    canvasHeight: height,
     padding: 0,
     bearing: 0,
     center: { lng: -8.9, lat: 39.9 },
@@ -42,13 +44,19 @@ function fakeMap(height: number) {
   const map = {
     state,
     stop,
-    getContainer: () => ({ clientHeight: height }),
+    getContainer: () => ({ clientHeight: state.height }),
+    getCanvas: () => ({ clientHeight: state.canvasHeight }),
+    resize: vi.fn(() => {
+      state.canvasHeight = state.height
+      store.handleMoveEnd({ type: 'moveend' })
+    }),
     getPadding: () => ({ bottom: state.padding }),
     getCenter: () => state.center,
     getZoom: () => 6,
     getBearing: () => state.bearing,
     getPitch: () => 0,
     isEasing: () => state.easing,
+    isMoving: () => state.easing || state.dragging,
     setPadding: vi.fn(({ bottom }: { bottom: number }) => {
       stop()
       state.padding = bottom
@@ -72,6 +80,16 @@ describe('useMapCoreStore', () => {
     setActivePinia(createPinia())
     storage.clear()
     vi.clearAllMocks()
+    document.documentElement.style.setProperty(
+      '--motion-camera-travel',
+      `${FLIGHT_MS}ms`,
+    )
+  })
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--motion-camera-travel')
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('persists and restores map viewport state per trip', () => {
@@ -148,6 +166,7 @@ describe('useMapCoreStore', () => {
   it('starts the fit again when the sheet changes during the flight', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS)
+    store.endFirstFit()
     store.setBottomInset(330)
 
     expect(map.setPadding).toHaveBeenCalledWith({ bottom: 330 })
@@ -164,18 +183,144 @@ describe('useMapCoreStore', () => {
     expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(FLIGHT_MS)
   })
 
-  it('fits the first view again only while the page opens', () => {
-    vi.useFakeTimers()
+  it('fits the first view again until a person moves the sheet', () => {
     const { map, store } = fakeMap(600)
     store.fitToCoordinates(STOPS, { atOnce: true })
     store.setBottomInset(330)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
     expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
 
-    vi.advanceTimersByTime(FLIGHT_MS)
+    store.endFirstFit()
     store.setBottomInset(200)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
+  })
+
+  it.each([false, true])(
+    'fits the stops to the space left by a late notice with reduced motion set to %s',
+    (reduce) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduce && query === '(prefers-reduced-motion: reduce)',
+      }))
+      const { map, store } = fakeMap(520)
+      store.setBottomInset(308)
+      store.fitToCoordinates(STOPS, { atOnce: true })
+      vi.advanceTimersByTime(120)
+      // The page already has its new height when the map still has the old one.
+      map.state.height = 479
+      const spaces: number[] = []
+      map.fitBounds.mockImplementationOnce(() => {
+        spaces.push(map.state.canvasHeight - map.state.padding)
+      })
+      store.setBottomInset(285)
+      expect(spaces).toEqual([194])
+      expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
+
+  it.each([false, true])(
+    'keeps the first view through a slow map and a later notice with reduced motion set to %s',
+    (reduce) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('matchMedia', () => ({ matches: reduce }))
+      const { map, store } = fakeMap(520)
+      const instance = map as unknown as MapLibreMap
+      store.detachMap()
+      store.setBottomInset(308, instance)
+      store.fitToCoordinates(STOPS, { atOnce: true }, instance)
+
+      // The map fits the trip before the style loads.
+      vi.advanceTimersByTime(5000)
+      store.attachMap(instance)
+      map.state.height = 479
+      store.setBottomInset(285)
+      expect(map.fitBounds).toHaveBeenCalledTimes(2)
+      expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
+
+      // The notice can leave long after the camera comes to rest.
+      vi.advanceTimersByTime(60000)
+      map.state.height = 520
+      store.setBottomInset(308)
+      expect(map.fitBounds).toHaveBeenCalledTimes(3)
+      expect(map.fitBounds.mock.calls[2]?.[1].duration).toBe(0)
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
+
+  it.each(['before', 'after'])(
+    'fits the first sheet measurement %s the map loads and then a notice',
+    (when) => {
+      const { map, store } = fakeMap(520)
+      const instance = map as unknown as MapLibreMap
+      store.detachMap()
+      store.setBottomInset(248, instance)
+      store.fitToCoordinates(STOPS, { atOnce: true }, instance)
+      if (when === 'after') store.attachMap(instance)
+      store.setBottomInset(308, instance)
+      if (when === 'before') store.attachMap(instance)
+      expect(map.fitBounds).toHaveBeenCalledTimes(2)
+      map.state.height = 479
+      store.setBottomInset(285)
+      expect(map.fitBounds).toHaveBeenCalledTimes(3)
+      expect(map.fitBounds.mock.calls.map(([, fit]) => fit.duration)).toEqual([
+        0, 0, 0,
+      ])
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
+
+  it('fits the last measurement when the frame changes before the sheet', () => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    map.state.height = 479
+    store.setBottomInset(308)
+    store.setBottomInset(285)
+    expect(map.fitBounds).toHaveBeenCalledTimes(3)
+
+    map.state.height = 520
+    store.setBottomInset(308)
+    expect(map.fitBounds).toHaveBeenCalledTimes(4)
+    expect(store.hasSavedViewport()).toBe(false)
+  })
+
+  it.each([
+    ['a drag', { originalEvent: {} }],
+    ['a zoom button', PERSON_MOVE],
+  ] as const)('keeps the chosen view when a notice follows %s', (_, event) => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    store.handleMoveEnd(event)
+    const chosen = store.getSavedViewport()
+    expect(chosen).not.toBeNull()
+    map.state.height = 479
+    store.setBottomInset(285)
+    expect(map.fitBounds).toHaveBeenCalledOnce()
+    expect(store.getSavedViewport()).toEqual(chosen)
+    expect(mockLocalStorage.setItem).toHaveBeenCalledOnce()
+  })
+
+  it('finishes a drag before it makes room for a notice', () => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    map.state.dragging = true
+    map.state.height = 479
+    store.setBottomInset(300)
+    store.setBottomInset(285)
+    expect(map.state.canvasHeight).toBe(520)
+    expect(map.state.padding).toBe(308)
+    expect(store.hasSavedViewport()).toBe(false)
+
+    map.state.center.lng = -10.8
+    map.state.dragging = false
+    store.handleMoveEnd({ originalEvent: {} })
+    expect(store.getSavedViewport()?.center[0]).toBe(-10.8)
+    expect(map.state.canvasHeight).toBe(479)
+    expect(map.state.padding).toBe(285)
+    expect(map.fitBounds).toHaveBeenCalledOnce()
   })
 
   it('does not move the map to the stops when the sheet changes later', () => {

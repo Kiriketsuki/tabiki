@@ -294,6 +294,7 @@ function onMapReady(instance: MapLibreMap) {
     :split="!cannotDrawMaps && (isEmpty || pins.length > 0)"
   >
     <PaperTitle
+      class="paper-title--wrap"
       title="Your trips"
       :detail="
         filtered.length < trips.length
@@ -370,7 +371,7 @@ function onMapReady(instance: MapLibreMap) {
                     'trips-pin--lead': pin.when,
                   },
                 ]"
-                :aria-label="`${pin.trip.name} on the map`"
+                :aria-label="`${pin.number}. ${pin.trip.name} on the map`"
                 @click="reveal(pin.trip.id)"
               >
                 <span>{{ pin.number }}</span>
@@ -549,8 +550,8 @@ function onMapReady(instance: MapLibreMap) {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--paper-hit);
-  height: var(--paper-hit);
+  width: max(var(--paper-hit), var(--paper-number));
+  height: max(var(--paper-hit), var(--paper-number));
   cursor: pointer;
 }
 
@@ -588,7 +589,7 @@ function onMapReady(instance: MapLibreMap) {
 .trips-pin--active::before {
   content: '';
   position: absolute;
-  inset: calc((var(--paper-hit) - 5 / 3 * var(--paper-number)) / 2);
+  inset: calc((100% - 5 / 3 * var(--paper-number)) / 2);
   background: var(--paper-pen);
   /* Chrome before version 120 knows only this name. */
   -webkit-mask: url('@/assets/pen/ring.svg') center / contain no-repeat;

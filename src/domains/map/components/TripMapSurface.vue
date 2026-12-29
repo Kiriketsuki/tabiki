@@ -68,6 +68,7 @@ import { CITY_ZOOM, comeCloser, isNear } from '@/domains/map/utils/come-closer'
 import { isPersonMove, PERSON_MOVE } from '@/domains/map/utils/person-move'
 import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapLayerControl from '@/domains/map/components/MapLayerControl.vue'
+import MapStops from './MapStops.vue'
 import { createSteppedZoom } from '@/domains/map/composables/use-stepped-zoom'
 import MapMargin from '@/domains/map/components/MapMargin.vue'
 import { stripCamera } from '@/domains/map/utils/strip-camera'
@@ -86,6 +87,8 @@ const props = withDefaults(
     emptyCopy?: string
     /** The trip sheet and the margin of the map cover this part. */
     sheetHeightPx?: number
+    /** A person moved the handle with a key or a drag. */
+    sheetHeightChosen?: boolean
     /** The open day of the list. The map shows its stops and its way. */
     shownDayId?: string | null
     /** The day that a person reads while several days are open. The map stays wide. */
@@ -265,7 +268,9 @@ const bottomInsetPx = ref(0)
 watch(
   [() => props.sheetHeightPx, isCardOpen, () => props.isHeld],
   ([sheetHeightPx, isOpen, isHeld]) => {
-    if (!isOpen && !isHeld) bottomInsetPx.value = sheetHeightPx
+    if (isOpen || isHeld) return
+    if (props.sheetHeightChosen) mapCore.endFirstFit()
+    bottomInsetPx.value = sheetHeightPx
   },
   { immediate: true },
 )
@@ -1039,7 +1044,7 @@ watch(streetLevelEnabled, (enabled) => {
   }
 })
 
-useRouteLayer({
+const { dataset } = useRouteLayer({
   map: mapInstance,
   routes: computed(() => routeLayer.routes),
   gaps: computed(() => routeLayer.gaps),
@@ -1060,7 +1065,7 @@ const nextItemId = computed(() =>
     ? markStops(context.fullTrip, now.value, phoneTimeZone()).nextId
     : undefined,
 )
-useMarkerLayer({
+const { markerCollection } = useMarkerLayer({
   map: mapInstance,
   nextItemId,
   nearItemIds: () => (activeDayId.value ? props.nearStopIds : undefined),
@@ -1073,6 +1078,12 @@ useMarkerLayer({
     showItemCard(item, day)
   },
 })
+
+const hasStops = computed(
+  () =>
+    markerCollection.value.features.length > 0 ||
+    dataset.value.tooltipByRouteId.size > 0,
+)
 
 usePoiLayer({
   map: mapInstance,
@@ -1094,6 +1105,11 @@ usePoiLayer({
       :bottom-inset-px="bottomInsetPx"
       :style="heldStyle"
       aria-label="Map of the trip"
+      :description="
+        hasStops
+          ? 'Find a place lists the stops and ways, including each stop in a group.'
+          : undefined
+      "
       @paper="emit('paper', $event)"
       @ready="handleMapReady"
     />
@@ -1189,7 +1205,14 @@ usePoiLayer({
           @select-result="handleSelectResult"
           @zoom-in="handleZoomStep(1)"
           @zoom-out="handleZoomStep(-1)"
-        />
+        >
+          <MapStops
+            v-if="hasStops"
+            :markers="markerCollection.features"
+            :dataset="dataset"
+            :items="context.items"
+          />
+        </MapLayerControl>
       </div>
     </Teleport>
 
@@ -1197,7 +1220,7 @@ usePoiLayer({
     <div
       ref="cardAreaRef"
       class="trip-map-surface__cards"
-      :style="{ bottom: `${props.sheetHeightPx + 16}px` }"
+      :style="{ '--above-sheet': `${props.sheetHeightPx + 16}px` }"
     >
       <PinBottomSheet
         :visible="openCard === 'place'"
@@ -1290,6 +1313,13 @@ usePoiLayer({
   border-color: var(--paper-quiet);
 }
 
+/* The edge of the canvas lies under the frame. Draw the focus on the paper. */
+.trip-map-surface:has(canvas:focus-visible) .trip-map-surface__frame {
+  box-shadow: inset 0 0 0 var(--paper-gap) var(--paper-bg);
+  outline: var(--paper-focus);
+  outline-offset: calc(-1 * var(--paper-gap));
+}
+
 .trip-map-surface__frame--covered {
   visibility: hidden;
 }
@@ -1338,7 +1368,8 @@ usePoiLayer({
    The top keeps a strip of the map in view. */
 .trip-map-surface__cards {
   position: absolute;
-  inset-block-start: 30%;
+  inset-block-start: var(--map-card-start, 30%);
+  inset-block-end: var(--map-card-end, var(--above-sheet));
   inset-inline: var(--paper-margin);
   z-index: 20;
   display: grid;

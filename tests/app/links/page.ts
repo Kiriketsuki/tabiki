@@ -165,7 +165,7 @@ async function walk() {
   const rows = () => document.querySelectorAll('[data-trip-id^="shared-"]')
   await until(() => location.pathname === '/' && rows().length)
   if (rows().length !== 1) throw new Error()
-  await tap('New trip or import')
+  await tap('Add. New trip or import')
   await tap('Start a new trip')
   const draft = () =>
     document.querySelector<HTMLInputElement>(

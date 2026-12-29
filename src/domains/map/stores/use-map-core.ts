@@ -146,6 +146,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
 
   let connectivityUsers = 0
   let runningFit: Fit | null = null
+  let waitingInsetPx: number | null = null
 
   function handleOnline(): void {
     isOnline.value = true
@@ -196,6 +197,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
   function detachMap(): void {
     map.value = null
     runningFit = null
+    waitingInsetPx = null
     ready.value = false
     booting.value = false
   }
@@ -239,12 +241,22 @@ export const useMapCoreStore = defineStore('map-core', () => {
 
   function handleMoveEnd(event: object): void {
     runningFit = null
-    if (!isPersonMove(event)) return
+    const viewport = isPersonMove(event) ? captureViewport() : null
+    if (viewport) {
+      const snapsToNorth = Math.abs(viewport.bearing) < BEARING_SNAP_DEG
+      saveViewport(snapsToNorth ? { ...viewport, bearing: 0 } : viewport)
+    }
+    // A resize sends its own moveend. Take the last size only once.
+    if (waitingInsetPx !== null) {
+      const inset = waitingInsetPx
+      waitingInsetPx = null
+      setBottomInset(inset)
+    }
+  }
 
-    const viewport = captureViewport()
-    if (!viewport) return
-    const snapsToNorth = Math.abs(viewport.bearing) < BEARING_SNAP_DEG
-    saveViewport(snapsToNorth ? { ...viewport, bearing: 0 } : viewport)
+  /** Moving the sheet by hand keeps the zoom. A flight to a day can finish. */
+  function endFirstFit(): void {
+    if (runningFit?.options.atOnce) runningFit = null
   }
 
   /**
@@ -257,30 +269,37 @@ export const useMapCoreStore = defineStore('map-core', () => {
   ): void {
     if (!instance) return
 
-    const maxInsetPx = instance.getContainer().clientHeight * MAX_INSET_SHARE
-    const bottom = Math.min(insetPx, maxInsetPx)
-    if (instance.getPadding().bottom === bottom) return
+    // A change of padding can end a drag before the map reports its position.
+    // Only a flight to the stops can start again. The first view has no flight.
+    if (instance.isMoving() && (!runningFit || runningFit.options.atOnce)) {
+      waitingInsetPx = insetPx
+      return
+    }
 
-    const stoppedFit = runningFit
-    instance.setPadding({ bottom })
-    if (stoppedFit) {
-      fitToCoordinates(stoppedFit.coordinates, stoppedFit.options, instance)
+    const box = instance.getContainer()
+    const canvas = instance.getCanvas()
+    const resize =
+      canvas.clientHeight !== box.clientHeight ||
+      canvas.clientWidth !== box.clientWidth
+    const maxInsetPx = box.clientHeight * MAX_INSET_SHARE
+    const bottom = Math.min(insetPx, maxInsetPx)
+    const changePadding = instance.getPadding().bottom !== bottom
+    if (!resize && !changePadding) return
+
+    // The credits can wrap before a notice shortens the whole page.
+    // Keep the fit through both measurements. Both calls below send moveend.
+    const fit = runningFit
+    if (resize) instance.resize()
+    if (changePadding) instance.setPadding({ bottom })
+    if (fit) {
+      fitToCoordinates(fit.coordinates, fit.options, instance)
     }
   }
 
-  /**
-   * The trip sheet can still change its height while the page opens. So a view
-   * without a flight counts as running for as long as the flight would take.
-   */
+  // The first view follows the frame until another move ends it. A later
+  // flight follows the sheet only while the camera is still moving.
   function rememberFit(instance: MapLibreMap, fit: Fit): void {
-    if (!fit.options.atOnce) {
-      runningFit = instance.isEasing() ? fit : null
-      return
-    }
-    runningFit = fit
-    setTimeout(() => {
-      if (runningFit === fit) runningFit = null
-    }, cameraDuration('travel'))
+    runningFit = fit.options.atOnce || instance.isEasing() ? fit : null
   }
 
   function fitToCoordinates(
@@ -376,6 +395,7 @@ export const useMapCoreStore = defineStore('map-core', () => {
     forgetViewport,
     captureViewport,
     handleMoveEnd,
+    endFirstFit,
     setBottomInset,
     fitToCoordinates,
     startConnectivity,

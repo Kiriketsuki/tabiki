@@ -178,6 +178,28 @@ test('with all days open the map follows the list, and the page stays', async ({
   await expect.poll(async () => (await days()).length).toBe(14)
 })
 
+test('the keys keep the button for all days in sight as the list grows', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  const start = page.getByRole('button', { name: 'Open all days' })
+  const end = page.getByRole('button', { name: 'Close all days' })
+  await page.getByTestId('add-day').focus()
+  await page.keyboard.press('Tab')
+  await expect(start).toBeFocused()
+  await expect(start).toBeInViewport({ ratio: 1 })
+
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.open-day')).toHaveCount(14)
+  await expect(end).toBeFocused()
+  await expect(end).toBeInViewport({ ratio: 1 })
+
+  await page.keyboard.press('Space')
+  await expect(start).toBeFocused()
+  await expect(start).toBeInViewport({ ratio: 1 })
+})
+
 test('all days open around the reader, who stays at one place', async ({
   page,
 }) => {

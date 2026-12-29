@@ -4,7 +4,7 @@ import ImportFlow from '../components/ImportFlow.vue'
 </script>
 
 <template>
-  <PaperSheet class="import-view">
+  <PaperSheet class="import-view" follow-focus>
     <PaperTitle title="Import trip" />
     <ImportFlow />
   </PaperSheet>

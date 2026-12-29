@@ -18,6 +18,8 @@ interface OpenAllDays {
   readonly finish: () => void
   /** Leaves the days closed that still wait. */
   readonly cancel: () => void
+  /** Keeps the keyboard on the same button when the days close. */
+  readonly showButton: () => void
 }
 
 /** A trip of 200 stops needs long to build, and a person waits for no hidden day. */
@@ -44,18 +46,32 @@ export function useOpenAllDays(
       ? entries().find((day) => bottomInPage(day, page) > EDGE_PX)
       : undefined
 
+  const focusedButton = () =>
+    root.value?.querySelector<HTMLElement>('.day-list__all:focus-visible')
+
+  /** The map can take back the top of the list. Its bottom stays above the bar. */
+  function showButton(): void {
+    focusedButton()?.scrollIntoView({ block: 'end', behavior: 'instant' })
+  }
+
   /** The days above the reader grow too, and the reader must stay at one place. */
   async function keepPlace(change: () => Promise<void>): Promise<void> {
     const page = pageOfList()
-    const day = firstInSight(page)
-    if (!page || !day) return change()
-    const before = topInPage(day, page)
+    if (!page) return change()
+    if (focusedButton()) {
+      await change()
+      showButton()
+      return
+    }
+    const place = firstInSight(page)
+    if (!place) return change()
+    const before = topInPage(place, page)
     // The browser must not move the list for the same reason a second time.
     page.style.setProperty('overflow-anchor', 'none')
     await change()
     // The list scrolls slowly for a person, and here nobody may see a move.
     page.scrollBy({
-      top: topInPage(day, page) - before,
+      top: topInPage(place, page) - before,
       behavior: 'instant',
     })
     page.style.removeProperty('overflow-anchor')
@@ -101,5 +117,5 @@ export function useOpenAllDays(
 
   // Another tab keeps the open days, so none of them may get lost.
   onBeforeUnmount(finish)
-  return { open, finish, cancel }
+  return { open, finish, cancel, showButton }
 }

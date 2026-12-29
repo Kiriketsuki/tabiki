@@ -21,6 +21,26 @@ test('an address without a booking says so once and leads to the bookings', asyn
   await expect(page.getByText('Flight to Lisbon')).toBeVisible()
 })
 
+test('a missing booking has a title even at the largest size of text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await installSeededDb(page, seedOf(sampleTrip()))
+  await page.goto('/trips/portugal-sample/bookings/unknown')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '312%'
+  })
+  const title = page.getByRole('heading', { name: 'Booking not found' })
+  await expect(title).toBeVisible()
+  const size = await title.evaluate((el) =>
+    parseFloat(getComputedStyle(el).fontSize),
+  )
+  expect(size).toBeGreaterThanOrEqual(64)
+  await expect(
+    page.getByRole('link', { name: 'See all bookings' }),
+  ).toBeVisible()
+})
+
 test('a booking of an unknown trip opens the page of the missing trip', async ({
   emptyPage: page,
 }) => {

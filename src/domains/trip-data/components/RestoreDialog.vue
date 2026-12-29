@@ -63,7 +63,7 @@ function toggle(line: ComparisonLine) {
         </header>
 
         <div
-          class="restore-dialog__body"
+          class="restore-dialog__body paper-window__body"
           tabindex="0"
           role="region"
           aria-label="Backup comparison"
@@ -178,6 +178,7 @@ function toggle(line: ComparisonLine) {
 
 .restore-dialog__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--paper-margin);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -212,7 +213,6 @@ function toggle(line: ComparisonLine) {
 }
 
 .restore-dialog__more {
-  white-space: nowrap;
   text-decoration: underline;
 }
 
@@ -221,7 +221,9 @@ function toggle(line: ComparisonLine) {
 }
 
 .restore-dialog footer button {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .restore-dialog footer .restore-dialog__replace {

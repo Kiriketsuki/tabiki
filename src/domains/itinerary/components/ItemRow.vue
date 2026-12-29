@@ -146,8 +146,8 @@ li:not(:last-child) > .stop::before {
 .stop__ring {
   position: absolute;
   z-index: 1;
-  width: calc(var(--paper-number) * 5 / 3);
-  height: calc(var(--paper-number) * 5 / 3);
+  width: var(--disc);
+  height: var(--disc);
   color: var(--paper-pen);
 }
 
@@ -158,6 +158,7 @@ li:not(:last-child) > .stop::before {
 
 .stop__words {
   min-width: 0;
+  container-type: inline-size;
 }
 
 .stop__when {
@@ -201,7 +202,11 @@ li:not(:last-child) > .stop::before {
 }
 
 .stop[data-mark='next'] {
-  --disc: calc(var(--paper-number) * 5 / 3);
+  /* At large sizes the ring must end before the first figure of the time. */
+  --disc: min(
+    calc(var(--paper-number) * 5 / 3),
+    calc(var(--column) + var(--paper-gap))
+  );
   --disc-middle: calc(var(--paper-unit) + var(--disc) / 2);
 }
 
@@ -210,7 +215,7 @@ li:not(:last-child) > .stop::before {
 }
 
 .stop[data-mark='next'] .stop__start {
-  font: var(--paper-title);
+  font: var(--paper-fit-time);
 }
 
 .stop[data-mark='next'] .stop__name {

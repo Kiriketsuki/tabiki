@@ -30,7 +30,7 @@ onUnmounted(() => {
 <template>
   <Dialog :open="true" class="today-sheet" @close="emit('close')">
     <div class="today-sheet__scrim" aria-hidden="true" />
-    <div class="paper-window__frame" :style="free">
+    <div class="paper-window__frame paper-window__frame--scroll" :style="free">
       <DialogPanel class="paper-window paper-window--placed">
         <header>
           <DialogTitle>
@@ -45,7 +45,7 @@ onUnmounted(() => {
             <FieldIcon name="close" />
           </PaperButton>
         </header>
-        <div class="today-sheet__body"><slot /></div>
+        <div class="today-sheet__body paper-window__body"><slot /></div>
       </DialogPanel>
     </div>
   </Dialog>

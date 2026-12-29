@@ -160,10 +160,12 @@ function openAllDays(dayIds: string[]): void {
   })
 }
 
-function closeAllDays(): void {
+async function closeAllDays(): Promise<void> {
   allDays.cancel()
   collapseAll()
-  void showDay(null)
+  await showDay(null)
+  // WebKit can scroll past the button when the last stops leave the list.
+  allDays.showButton()
 }
 
 /** The heading of the day stays at the top, so the next stop fits below it. */
@@ -366,10 +368,15 @@ const focusedDay = computed(() => {
     <div
       ref="choice"
       class="plan-tab__scrubber"
-      :class="{ 'plan-tab__scrubber--away': zoom !== 'day' }"
+      :class="{ 'paper-list__tools': zoom !== 'day' }"
     >
       <p :id="viewLabel" class="plan-tab__view-label">Show the plan</p>
-      <PaperChoice v-model="zoom" :items="VIEWS" :aria-labelledby="viewLabel" />
+      <PaperChoice
+        v-model="zoom"
+        class="paper-choice--wrap"
+        :items="VIEWS"
+        :aria-labelledby="viewLabel"
+      />
     </div>
   </section>
 </template>
@@ -397,15 +404,8 @@ const focusedDay = computed(() => {
   background: var(--paper-bg);
 }
 
-/* The way back to the index stays in reach under a long view. */
-.plan-tab__scrubber--away {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 1;
-}
-
 /* The words leave their line to the long view. They still name the group. */
-.plan-tab__scrubber--away > .plan-tab__view-label {
+.paper-list__tools > .plan-tab__view-label {
   display: none;
 }
 

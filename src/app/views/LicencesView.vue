@@ -30,6 +30,7 @@ function backToSettings() {
 
 onMounted(async () => {
   top.value?.scrollIntoView?.()
+  top.value?.querySelector('button')?.focus({ preventScroll: true })
   try {
     parts.value = await phoneLicences()
   } catch {
@@ -39,7 +40,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PaperSheet class="licences">
+  <PaperSheet class="licences" follow-focus>
     <div ref="top">
       <PaperButton kind="quiet" @click="backToSettings">
         <FieldIcon name="back" /> Back to Settings

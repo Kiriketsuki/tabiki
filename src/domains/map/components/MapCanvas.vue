@@ -4,7 +4,7 @@ import { measure } from '@/shared/measure' // @measure
 import { recordTime } from '@/shared/report-log'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
   useMapCoreStore,
@@ -19,12 +19,14 @@ import { loadMapFont, savedStyle } from '@/domains/map/services/saved-style'
 import { watchMemory } from '@/domains/map/utils/drawing-memory'
 import { PaperButton } from '@/shared/ui/paper'
 
+const descriptionId = useId()
 const props = withDefaults(
   defineProps<{
     tripKey?: string | null
     savedMap?: SavedMap | null
     fitCoordinates?: readonly [number, number][]
     ariaLabel?: string
+    description?: string
     /** Height of the panel that covers the bottom of the map. */
     bottomInsetPx?: number
     /** The part that the trip banner covers, from the top left. */
@@ -53,6 +55,7 @@ const mapCore = useMapCoreStore()
 
 let mapInstance: MapLibreMap | null = null
 let resizeObserver: ResizeObserver | null = null
+let resizeFrame = 0
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
 const showingPaper = ref(false)
@@ -62,6 +65,7 @@ let lastPlace: MapViewportState | null = null
 let stopTheme: (() => void) | undefined
 
 function releaseMap() {
+  cancelAnimationFrame(resizeFrame)
   generation++
   showingPaper.value = false
   showsTrip = false
@@ -152,6 +156,8 @@ async function mountMap(
     containerRef.value.replaceChildren()
     mapInstance = new maplibre.Map({
       container: containerRef.value,
+      // One observer handles the size and the sheet together, after a drag.
+      trackResize: typeof ResizeObserver === 'undefined',
       style:
         local?.style ??
         (paper
@@ -269,8 +275,13 @@ onMounted(() => {
 
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      mapInstance?.resize()
-      mapCore.setBottomInset(props.bottomInsetPx)
+      if (!mapInstance) return
+      // The sheet also measures this frame. Let its new height arrive first.
+      // If the height stays the same, the map still needs the new size.
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        mapCore.setBottomInset(props.bottomInsetPx, mapInstance)
+      })
     })
     resizeObserver.observe(containerRef.value)
   }
@@ -306,7 +317,7 @@ watch(
 
 watch(
   () => props.bottomInsetPx,
-  (insetPx) => mapCore.setBottomInset(insetPx),
+  (insetPx) => mapCore.setBottomInset(insetPx, mapInstance),
 )
 
 onUnmounted(() => {
@@ -326,7 +337,9 @@ onUnmounted(() => {
       :data-paper="showingPaper || undefined"
       role="group"
       :aria-label="ariaLabel"
+      :aria-describedby="description ? descriptionId : undefined"
     />
+    <span v-if="description" :id="descriptionId" hidden>{{ description }}</span>
 
     <p v-if="mapCore.booting" class="map-message map-message--whole">
       Loading the map…

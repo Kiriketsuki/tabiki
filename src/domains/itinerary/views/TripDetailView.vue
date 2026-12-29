@@ -15,6 +15,7 @@ import { afterPaint } from '@/shared/after-paint'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { prefersReducedMotion } from '@/shared/motion'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { tabByKey } from '@/shared/ui/paper/tab-keys'
 import {
   computed,
   defineAsyncComponent,
@@ -316,6 +317,21 @@ const setTab = async (tab: SheetTab) => {
   // The form of the budget can ask first, and the person stays there.
   if (isNavigationFailure(failure, NavigationFailureType.aborted)) return
   activeTab.value = tab
+}
+
+async function moveTab(event: KeyboardEvent): Promise<void> {
+  const parts = tabs.value
+  const index = tabByKey(event, parts.indexOf(activeTab.value), parts.length)
+  if (index === undefined || parts[index] === activeTab.value) return
+  const group = event.currentTarget as HTMLElement
+  await setTab(parts[index])
+  await nextTick()
+  // A question about unsaved words takes the focus before the tab can change.
+  if (
+    activeTab.value === parts[index] &&
+    group.contains(document.activeElement)
+  )
+    group.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
 }
 
 function openBooking(bookingId: string): void {
@@ -1250,15 +1266,7 @@ const handleEditSubmit = async ({
     }"
   >
     <div v-if="context.trip" class="trip-detail__banner">
-      <header
-        :class="{ 'trip-detail__banner--tappable': !context.readOnly }"
-        :aria-label="context.readOnly ? undefined : `Edit ${tripTitle}`"
-        :tabindex="context.readOnly ? undefined : 0"
-        :role="context.readOnly ? undefined : 'button'"
-        @click="openEditModal"
-        @keydown.enter.prevent="openEditModal"
-        @keydown.space.prevent="openEditModal"
-      >
+      <header>
         <h1 class="trip-detail__banner-title tabiki-hand">
           <bdi dir="auto">{{ tripTitle }}</bdi>
         </h1>
@@ -1271,6 +1279,13 @@ const handleEditSubmit = async ({
         <p v-if="tripRangeLabel" class="trip-detail__banner-range">
           {{ tripRangeLabel }}
         </p>
+        <button
+          v-if="!context.readOnly"
+          type="button"
+          class="trip-detail__banner--tappable"
+          :aria-label="`Edit ${tripTitle}`"
+          @click="openEditModal"
+        />
       </header>
       <TripMapSave
         v-if="context.fullTrip"
@@ -1330,7 +1345,7 @@ const handleEditSubmit = async ({
 
     <div
       ref="stageEl"
-      class="trip-detail__stage"
+      class="trip-detail__stage paper-stage"
       :data-closes-on-back="closesOnBack || undefined"
     >
       <!-- Full-viewport map -->
@@ -1353,10 +1368,12 @@ const handleEditSubmit = async ({
           :destinations="context.destinations"
           :class="{
             'trip-detail__map--strip': mapSpace,
+            'paper-stage__card': isMapCardOpen,
             'trip-detail__map--away':
-              isMapAway || (!stripSpace && isMapCovered),
+              isMapAway || (!isMapCardOpen && !stripSpace && isMapCovered),
           }"
           :sheet-height-px="isStrip ? 0 : sheetHeightPx + marginPx"
+          :sheet-height-chosen="isHeightChosen || dragCurrentPx !== null"
           :shown-day-id="mapDayId"
           :read-day-id="mapReading.dayId"
           :near-stop-ids="mapReading.stopIds"
@@ -1439,6 +1456,7 @@ const handleEditSubmit = async ({
           class="trip-detail__tabs paper-choice paper-signs"
           role="tablist"
           aria-label="Parts of the trip"
+          @keydown="moveTab"
         >
           <button
             v-for="tab in tabs"
@@ -1447,7 +1465,7 @@ const handleEditSubmit = async ({
             type="button"
             role="tab"
             :aria-selected="activeTab === tab"
-            :aria-controls="`sheet-panel-${tab}`"
+            aria-controls="sheet-panel"
             :tabindex="activeTab === tab ? 0 : -1"
             class="trip-detail__tab"
             @click="setTab(tab)"
@@ -1462,9 +1480,9 @@ const handleEditSubmit = async ({
         </nav>
 
         <div
-          :id="`sheet-panel-${activeTab}`"
+          id="sheet-panel"
           ref="sheetBodyRef"
-          class="trip-detail__body"
+          class="trip-detail__body paper-list"
           role="tabpanel"
           :aria-labelledby="`sheet-tab-${activeTab}`"
         >
@@ -1587,7 +1605,8 @@ const handleEditSubmit = async ({
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  /* On a short screen, focus can scroll a hidden margin and take the whole plan off the page. */
+  overflow: clip;
   background: var(--paper-bg);
   color: var(--paper-ink);
 }
@@ -1607,11 +1626,15 @@ const handleEditSubmit = async ({
 
 .trip-detail__banner > header {
   /* A long name takes its two lines beside the search, not a row of its own. */
+  position: relative;
   flex: 1 1 0;
   min-width: calc(3 * var(--paper-hit));
 }
 
 .trip-detail__banner--tappable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   min-height: var(--paper-hit);
   cursor: pointer;
 }
@@ -1640,6 +1663,17 @@ const handleEditSubmit = async ({
 .trip-detail--low .trip-detail__banner-title > bdi {
   -webkit-line-clamp: 1;
   line-clamp: 1;
+}
+
+/* The name, dates and tabs can fill a short phone. Keep room for the list. */
+.trip-detail--low {
+  overflow-y: auto;
+}
+
+.trip-detail--low .trip-detail__stage {
+  min-height: var(--paper-list-room);
+  /* A hidden map margin can reach below the list. Stop the page at its edge. */
+  overflow: clip;
 }
 
 .trip-detail__banner-eyebrow,
@@ -1674,7 +1708,7 @@ const handleEditSubmit = async ({
   position: absolute;
   inset-block: 0;
   inset-inline: var(--paper-margin);
-  z-index: 0;
+  z-index: var(--paper-card-layer, 0);
 }
 
 .trip-detail__map--strip {
@@ -1780,5 +1814,11 @@ const handleEditSubmit = async ({
   scroll-behavior: smooth;
   /* A stop with the focus stays clear of the heading of its day. */
   scroll-padding-block-start: calc(2 * var(--paper-hit));
+}
+
+.trip-detail__body:has(.paper-list__tools) {
+  scroll-padding-block-start: 0;
+  /* All the controls of the list can pass under the choice of the view. */
+  scroll-padding-block-end: calc(var(--paper-hit) + 3 * var(--paper-gap));
 }
 </style>

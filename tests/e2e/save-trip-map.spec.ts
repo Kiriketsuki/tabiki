@@ -81,10 +81,11 @@ test('offers a smaller map, saves on request and keeps that map after a lost sig
     saved!,
   )
   await panel.getByRole('button', { name: 'Close' }).click()
+  const line = page.locator('.map-margin__note').getByRole('status')
+  await expect(line).toBeEmpty()
   await context.setOffline(true)
-  await expect(
-    page.getByText('No signal. You see your saved map.'),
-  ).toBeVisible()
+  await expect(line).toHaveText('No signal. You see your saved map.')
+  await expect(line).toBeVisible()
   await expect(page.getByTestId('destination-marker').first()).toBeVisible()
   await expect(
     page.getByText('Your stops stay on the map', { exact: false }),

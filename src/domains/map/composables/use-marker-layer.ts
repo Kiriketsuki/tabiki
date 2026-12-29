@@ -53,7 +53,7 @@ export interface MarkerLayerOptions {
   readonly onSelect?: (selection: MarkerLayerSelection) => void
 }
 
-interface MarkerFeatureProperties {
+export interface MarkerFeatureProperties {
   readonly itemId: string
   readonly dayId: string
   readonly dayNumber: number

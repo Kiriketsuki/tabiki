@@ -87,4 +87,14 @@ function onNext() {
   gap: var(--paper-margin);
   min-inline-size: 0;
 }
+
+.input-step :deep(.paper-choice) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.input-step :deep(.paper-choice button) {
+  flex: 1 0 0;
+  min-inline-size: max-content;
+}
 </style>

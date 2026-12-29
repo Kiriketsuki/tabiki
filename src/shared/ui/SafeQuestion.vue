@@ -79,7 +79,7 @@ onUnmounted(() => clearTimeout(timer))
     <p v-if="isFinal">You cannot undo this.</p>
     <!-- A way to save something first, or a problem. -->
     <slot name="help" />
-    <div class="safe-question__answers">
+    <div class="safe-question__answers paper-actions">
       <PaperButton
         ref="safe"
         kind="primary"
@@ -103,15 +103,13 @@ onUnmounted(() => clearTimeout(timer))
 /* A section can place its parts at the start. The answers still share its width. */
 .safe-question {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   inline-size: 100%;
   gap: var(--paper-unit);
   overflow-wrap: anywhere;
 }
 
 .safe-question__answers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--paper-gap);
   margin-block-start: var(--paper-gap);
 }
 

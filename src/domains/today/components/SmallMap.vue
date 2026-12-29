@@ -185,65 +185,74 @@ const anchor = (side: number): 'start' | 'end' => (side < 0 ? 'end' : 'start')
     </small>
   </template>
   <PaperMap v-else-if="plan" class="today-map">
-    <RouterLink
-      class="today-map__link"
-      :to="{ name: 'trip-detail', params: { slug }, query: { stop: next.id } }"
-      :aria-label="
-        [`Show ${next.name} on the map of the trip`, paperNote]
-          .filter(Boolean)
-          .join('. ')
-      "
-      draggable="false"
-    >
-      <span ref="box" class="today-map__box" aria-hidden="true">
-        <span
-          ref="canvas"
-          class="today-map__canvas"
-          :class="{ 'today-map__canvas--drawn': state === 'drawn' }"
-        />
-        <svg
-          class="today-map__pins"
-          :viewBox="`${-size.width / 2} ${-size.height / 2} ${size.width} ${size.height}`"
-        >
-          <template v-if="plan.view.now">
-            <path
-              class="today-map__line"
-              :d="`M${plan.view.now.x} ${plan.view.now.y}L${plan.view.next.x} ${plan.view.next.y}`"
-            />
-            <g :transform="at(plan.view.now)">
-              <circle class="today-map__dot" r="8" />
-              <text :x="20 * nowSide" y="6" :text-anchor="anchor(nowSide)">
-                Now
-              </text>
-            </g>
-          </template>
-          <g :transform="at(plan.view.next)">
-            <circle class="today-map__pin" r="12" />
-            <FieldIcon
-              :name="next.kind"
-              x="-8"
-              y="-8"
-              width="16"
-              height="16"
-              class="today-map__kind"
-            />
-            <path
-              class="today-map__ring"
-              transform="translate(-20 -20)"
-              :d="loop"
-            />
-            <text
-              v-if="plan.view.now"
-              :x="-26 * nowSide"
-              y="6"
-              :text-anchor="anchor(-nowSide)"
-            >
-              Next
+    <span ref="box" class="today-map__box">
+      <span
+        ref="canvas"
+        class="today-map__canvas"
+        aria-hidden="true"
+        :class="{ 'today-map__canvas--drawn': state === 'drawn' }"
+      />
+      <svg
+        class="today-map__pins"
+        aria-hidden="true"
+        :viewBox="`${-size.width / 2} ${-size.height / 2} ${size.width} ${size.height}`"
+      >
+        <template v-if="plan.view.now">
+          <path
+            class="today-map__line"
+            :d="`M${plan.view.now.x} ${plan.view.now.y}L${plan.view.next.x} ${plan.view.next.y}`"
+          />
+          <g :transform="at(plan.view.now)">
+            <circle class="today-map__dot" r="8" />
+            <text :x="20 * nowSide" y="6" :text-anchor="anchor(nowSide)">
+              Now
             </text>
           </g>
-        </svg>
-      </span>
-    </RouterLink>
+        </template>
+        <g :transform="at(plan.view.next)">
+          <circle class="today-map__pin" r="12" />
+          <FieldIcon
+            :name="next.kind"
+            x="-8"
+            y="-8"
+            width="16"
+            height="16"
+            class="today-map__kind"
+          />
+          <path
+            class="today-map__ring"
+            transform="translate(-20 -20)"
+            :d="loop"
+          />
+          <text
+            v-if="plan.view.now"
+            :x="-26 * nowSide"
+            y="6"
+            :text-anchor="anchor(-nowSide)"
+          >
+            Next
+          </text>
+        </g>
+      </svg>
+      <RouterLink
+        class="today-map__link"
+        :to="{
+          name: 'trip-detail',
+          params: { slug },
+          query: { stop: next.id },
+        }"
+        :aria-label="
+          [
+            `Show ${next.name} on the map of the trip`,
+            paperNote,
+            plan.view.now && current && `Now at ${current.name}`,
+          ]
+            .filter(Boolean)
+            .join('. ')
+        "
+        draggable="false"
+      />
+    </span>
     <template #margin>
       <span v-if="paperNote">{{ paperNote }}</span>
       <span v-else-if="state === 'failed'">The map did not load.</span>

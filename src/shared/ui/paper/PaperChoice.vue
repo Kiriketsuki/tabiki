@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { tabByKey } from './tab-keys'
 
 const props = defineProps<{
   tabs?: boolean
@@ -17,17 +18,8 @@ const current = computed(
 function move(event: KeyboardEvent) {
   if (!props.tabs) return
   const items = enabled.value
-  const index = items.indexOf(current.value)
-  const right = getComputedStyle(group.value!).direction === 'rtl' ? -1 : 1
-  const keys: Record<string, number> = {
-    ArrowRight: index + right,
-    ArrowLeft: index - right,
-    Home: 0,
-    End: items.length - 1,
-  }
-  if (!Object.hasOwn(keys, event.key) || !items.length) return
-  event.preventDefault()
-  const next = (keys[event.key] + items.length) % items.length
+  const next = tabByKey(event, items.indexOf(current.value), items.length)
+  if (next === undefined) return
   selected.value = items[next].value
   group.value
     ?.querySelectorAll<HTMLButtonElement>('button:enabled')

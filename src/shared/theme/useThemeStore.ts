@@ -8,7 +8,17 @@ export type ThemeChoice = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'trkip:theme'
+const LETTERS_KEY = 'trkip:plain-letters'
 const DATA_ATTR = 'data-theme'
+
+/** Each device keeps its own choice, even for a shared trip. */
+function readPlainLetters(): boolean {
+  try {
+    return localStorage.getItem(LETTERS_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
 
 /**
  * Reads the user's saved theme preference from localStorage.
@@ -89,6 +99,26 @@ export const useThemeStore = defineStore('theme', () => {
   const storedTheme = readStoredTheme()
   const currentTheme = ref<ThemeChoice>(storedTheme ?? 'system')
   const systemThemeSignal = ref<ResolvedTheme>(getSystemTheme())
+  const plainLetters = ref(readPlainLetters())
+
+  function setPlainLetters(on: boolean): void {
+    plainLetters.value = on
+    try {
+      if (on) localStorage.setItem(LETTERS_KEY, 'on')
+      else localStorage.removeItem(LETTERS_KEY)
+    } catch {
+      // The choice still works for this visit.
+    }
+  }
+
+  watchEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.toggleAttribute(
+        'data-plain-letters',
+        plainLetters.value,
+      )
+    }
+  })
 
   /** The theme that is actually rendered — resolves 'system' to the OS preference */
   const resolvedTheme = computed<ResolvedTheme>(() => {
@@ -136,6 +166,8 @@ export const useThemeStore = defineStore('theme', () => {
 
   return {
     currentTheme,
+    plainLetters,
+    setPlainLetters,
     resolvedTheme,
     toggleTheme,
     setTheme,

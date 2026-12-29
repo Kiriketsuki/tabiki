@@ -25,11 +25,11 @@ defineProps<{
 .paper-missing {
   display: grid;
   align-content: start;
-  justify-items: start;
   gap: var(--paper-gap);
 }
 
 .paper-missing > a {
+  justify-self: start;
   margin-block-start: var(--paper-gap);
 }
 </style>

@@ -81,7 +81,7 @@ const destinations = computed(
         </p>
       </header>
 
-      <div class="paper-index">
+      <div class="paper-index paper-index--days">
         <template v-for="(day, index) in folder.days" :key="day.date ?? index">
           <DayTimelineCard
             :day="day"

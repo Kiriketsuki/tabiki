@@ -11,7 +11,7 @@ import StreetLevelViewerPanel from '../StreetLevelViewerPanel.vue'
 
 // Mock the composable to avoid document-level side effects in tests
 vi.mock('@/domains/map/composables/use-dismissible-overlay', () => ({
-  useDismissibleOverlay: vi.fn(),
+  useMapCard: vi.fn(),
 }))
 
 function mountPanel(props: Record<string, unknown> = {}) {

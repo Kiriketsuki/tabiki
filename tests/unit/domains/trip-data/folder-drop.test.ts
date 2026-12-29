@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import * as reading from '@/domains/trip-data/adapters/read-drop'
 import DropTab from '@/domains/trip-data/components/DropTab.vue'
 
 // jsdom has no drag and drop entries, so these stand in for the browser's.
@@ -42,6 +43,90 @@ async function drop(wrapper: ReturnType<typeof mount>, entry: FileSystemEntry) {
 }
 
 const TWO_COPIES = folder('trip', file('day-1.trkip'), file('day-1.trkip.md'))
+
+function chosen(webkitRelativePath: string, content = 'trip') {
+  const file = new File([content], webkitRelativePath.split('/').at(-1)!)
+  Object.defineProperty(file, 'webkitRelativePath', {
+    value: webkitRelativePath,
+  })
+  return file
+}
+
+describe('a folder from the file picker', () => {
+  it('keeps folders inside the chosen folder and reads only trip files', async () => {
+    const wrapper = mount(DropTab)
+    const input = wrapper.get('input[type="file"][webkitdirectory]')
+    const reader = vi.spyOn(FileReader.prototype, 'readAsText')
+    try {
+      Object.defineProperty(input.element, 'files', {
+        value: [
+          chosen('sample/trip.trkip'),
+          chosen('sample/days/day-1.trkip.md'),
+          chosen('sample/photo.jpg'),
+          chosen('sample/__MACOSX/trip.trkip'),
+        ],
+      })
+      await input.trigger('change')
+      await vi.waitFor(() =>
+        expect(wrapper.emitted('data')?.at(-1)?.[0]).toEqual(
+          new Map([
+            ['trip.trkip', 'trip'],
+            ['days/day-1.trkip', 'trip'],
+          ]),
+        ),
+      )
+      expect(reader).toHaveBeenCalledTimes(2)
+    } finally {
+      reader.mockRestore()
+    }
+  })
+
+  it('checks the size of a chosen folder before reading the first file', async () => {
+    const wrapper = mount(DropTab)
+    const input = wrapper.get('input[type="file"][webkitdirectory]')
+    const trip = chosen('sample/trip.trkip')
+    Object.defineProperty(trip, 'size', { value: 20_000_000 })
+    Object.defineProperty(input.element, 'files', {
+      value: [trip, chosen('sample/days/day-1.trkip')],
+    })
+    const reader = vi.spyOn(FileReader.prototype, 'readAsText')
+    try {
+      await input.trigger('change')
+      await vi.waitFor(() =>
+        expect(wrapper.get('[role="alert"]').text()).toContain('20 MB'),
+      )
+      expect(reader).not.toHaveBeenCalled()
+      expect(wrapper.emitted('data')).toEqual([[null]])
+    } finally {
+      reader.mockRestore()
+    }
+  })
+
+  it('keeps the last choice when the first folder takes longer', async () => {
+    const wrapper = mount(DropTab)
+    const input = wrapper.get('input[type="file"][webkitdirectory]')
+    let finish!: (data: Map<string, string>) => void
+    const pending = new Promise<Map<string, string>>((resolve) => {
+      finish = resolve
+    })
+    const reader = vi.spyOn(reading, 'readFolder').mockReturnValueOnce(pending)
+    try {
+      const files = [chosen('first/trip.trkip', 'first')]
+      Object.defineProperty(input.element, 'files', { value: files })
+      await input.trigger('change')
+      files[0] = chosen('last/trip.trkip')
+      await input.trigger('change')
+      await vi.waitFor(() => expect(wrapper.emitted('data')).toHaveLength(1))
+      finish(new Map([['trip.trkip', 'first']]))
+      await flushPromises()
+      expect(wrapper.emitted('data')).toEqual([
+        [new Map([['trip.trkip', 'trip']])],
+      ])
+    } finally {
+      reader.mockRestore()
+    }
+  })
+})
 
 describe('folder drop', () => {
   it('warns about the same path in two dropped folders', async () => {

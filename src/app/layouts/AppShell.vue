@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
+import {
+  PaperBar,
+  PaperButton,
+  PaperNotices,
+  PaperPage,
+} from '@/shared/ui/paper'
 import { computed, inject, nextTick, provide, ref } from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
@@ -149,8 +154,10 @@ async function onModalSubmit(payload: {
 <template>
   <PaperPage class="app-shell" main-class="app-shell__content">
     <template #notice>
-      <TestDay />
-      <slot name="notice" />
+      <PaperNotices label="Notices">
+        <TestDay />
+        <slot name="notice" />
+      </PaperNotices>
     </template>
 
     <!-- The new page comes at once, and only CSS moves it in. A transition that
@@ -165,8 +172,10 @@ async function onModalSubmit(payload: {
     </RouterView>
 
     <template #navigation>
-      <slot name="prompt" />
-      <PageNotice />
+      <PaperNotices label="Updates and installation">
+        <slot name="prompt" />
+        <PageNotice />
+      </PaperNotices>
 
       <PaperBar class="tab-bar" :class="{ 'tab-bar--today': todayTab }">
         <RouterLink
@@ -223,6 +232,11 @@ async function onModalSubmit(payload: {
 <style>
 .app-shell__content {
   position: relative;
+}
+
+/* The names of incoming tickets already scroll. Leave room for the answer below them. */
+.paper-notices:has(.waiting-file__words) {
+  max-block-size: var(--paper-notices-max);
 }
 
 .tab-bar .tab-action {

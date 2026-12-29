@@ -12,6 +12,11 @@
   --paper-title: 700 2rem/2.5rem var(--font-body);
   /* A long word fits its container, so the container limits the size. */
   --paper-fit-title: min(2rem, 14cqi);
+  --paper-fit-time: 700 min(2rem, 42cqi) / 1.25 var(--font-body);
+  /* Three rows of choices and two lines of the list below them. */
+  --paper-list-room: 9rem;
+  /* Two actions at the foot can each have text taller than a button. */
+  --paper-actions-room: max(2 * var(--paper-hit), 3rem);
   --paper-text: 400 1.0625rem/1.5rem var(--font-body);
   --paper-small: 400 0.8125rem/1.25rem var(--font-body);
   --paper-hand: 'Tabiki Hand', var(--font-body);
@@ -21,6 +26,10 @@
   --paper-words: 10rem;
   /* A long notice scrolls, so that the page below it stays on a short phone. */
   --paper-notice: min(3 * var(--paper-hit), 25dvh);
+  /* Even with more than one message, leave half the screen for the page and bar. */
+  --paper-notices-max: 50dvh;
+  /* Keep each maker of the map on one line as the small print grows. */
+  --paper-credit: max(calc(3.75 * var(--paper-hit)), 7em);
 
   --paper-radius: var(--paper-unit);
   --paper-press: var(--motion-feedback);
@@ -32,6 +41,10 @@
   --paper-ticket-stamp: #145244;
   --paper-tape: #e8d79f;
   --paper-tape-ink: #213529;
+}
+
+:root[data-plain-letters] {
+  --paper-hand: var(--font-body);
 }
 
 :root,
@@ -67,6 +80,15 @@
 @media (min-width: 960px) {
   :root {
     --paper-columns: 12;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme] {
+    --paper-quiet: var(--paper-ink);
+    --paper-rule: color-mix(in srgb, var(--paper-ink) 65%, var(--paper-bg));
+    --paper-focus: 3px solid var(--paper-pen);
   }
 }
 

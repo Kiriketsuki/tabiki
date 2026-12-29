@@ -1,3 +1,11 @@
+/* On an iPhone one em of this font follows the size in Settings. */
+.paper-system-size {
+  position: fixed;
+  visibility: hidden;
+  width: 1em;
+  font: -apple-system-body;
+}
+
 /* The page owns the top and sides. Only the navigation strip pads the bottom. */
 .paper-page,
 .paper-window {
@@ -20,6 +28,37 @@
   flex: 1;
   overflow: auto;
   scroll-padding-block: var(--paper-gap);
+}
+/* Notices can come together above and below the page. Keep the bar in reach. */
+.paper-notices {
+  flex: none;
+  max-block-size: 30dvh;
+  overflow: auto;
+  scroll-padding-block: var(--paper-gap);
+}
+/* A lost page and a failed start can give two warnings together.
+   Use up to half a tall page before the words need to scroll. */
+.paper-notices:has(> div > [role='alert'] ~ [role='alert']) {
+  max-block-size: clamp(30dvh, 100dvh - 18rem, var(--paper-notices-max));
+}
+.paper-page .paper-notices:focus-visible {
+  outline-offset: calc(-1 * var(--paper-unit));
+}
+/* A long message can scroll under its answers. On a phone on its side,
+   the answers need to scroll too so they leave room for the words. */
+.paper-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  background: var(--paper-bg);
+}
+@media (min-height: 480px) {
+  .paper-notices[tabindex] .paper-notice-actions {
+    position: sticky;
+    inset-block-end: 0;
+    padding-block: var(--paper-unit);
+    flex: auto;
+  }
 }
 .paper-sheet {
   display: grid;
@@ -67,11 +106,29 @@
   flex: 1;
   min-width: 0;
 }
+/* Leave whole words in the title when the action needs its own line. */
+.paper-title--wrap {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+@container (width < 9rem) {
+  .paper-title--wrap > div {
+    flex-basis: 100%;
+  }
+}
 .paper-title h1,
 .paper-window h2,
 .paper-ticket code {
   font: var(--paper-title);
   color: inherit;
+}
+/* A title on its own can still double at 320 px without splitting Settings. */
+.paper-title > div:only-child {
+  container-type: inline-size;
+}
+.paper-title > div:only-child h1 {
+  font-size: min(2rem, 24cqi);
+  line-height: 1.25;
 }
 .paper-page .tabiki-hand,
 .paper-window .tabiki-hand {
@@ -179,7 +236,8 @@
   color: var(--paper-quiet);
   background: var(--paper-panel);
 }
-:is(.paper-page, .paper-window) :focus-visible {
+:is(.paper-page, .paper-window) :focus-visible,
+:is(.paper-page, .paper-window) [data-tab-focus]:focus {
   outline: var(--paper-focus);
   outline-offset: 2px;
   border-radius: 0;
@@ -330,9 +388,100 @@ select:disabled {
   font-weight: 700;
   color: var(--paper-quiet);
 }
+/* When a card cannot fit above the list, give it the whole space. */
+.paper-stage {
+  container: paper-stage / size;
+}
+@container paper-stage (height < 15rem) {
+  .paper-stage__card {
+    --paper-card-layer: 4;
+    --map-card-start: 0px;
+    --map-card-end: 0px;
+  }
+}
+.paper-list {
+  container: paper-list / size;
+}
+/* Keep the tools in reach unless they would cover the list. */
+.paper-list__tools {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+}
+@container paper-list (height < 9rem) {
+  .paper-list__tools {
+    position: static;
+  }
+}
+.paper-hours {
+  height: var(--hours-height);
+}
+.paper-hours > [aria-hidden] {
+  display: flex;
+}
+.paper-hours > button {
+  position: absolute;
+  height: var(--stop-height);
+}
+/* A short time on the graph cannot hold several lines. Give each stop a row
+   with its own start and end. The date or price can go below a name too. */
+@container paper-list (width < 19rem) {
+  .paper-list__pair,
+  .paper-hours {
+    --paper-name-wrap: normal;
+  }
+  .paper-hours {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--paper-gap);
+  }
+  .paper-hours > [aria-hidden] {
+    display: none;
+  }
+  .paper-hours > button {
+    position: static;
+    height: auto;
+  }
+  .paper-list__pair {
+    flex-wrap: wrap;
+  }
+  .paper-list__pair > :first-child {
+    flex-basis: 100%;
+  }
+  /* The tilted edge of the stamp extends past the end of its line. */
+  .paper-list__pair:has(> .tabiki-stamp) {
+    padding-inline-end: 0.25em;
+  }
+}
+@container paper-list (width < 9rem) {
+  .paper-button.paper-edge {
+    inline-size: var(--paper-hit);
+    padding-inline: 0;
+  }
+  .paper-button.paper-edge svg {
+    max-inline-size: 100%;
+  }
+  .paper-choice--wrap {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  }
+}
+@container paper-window (width < 9rem) {
+  .paper-choice {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.25rem), 1fr));
+  }
+}
 .paper-choice :is([aria-selected='true'], [aria-pressed='true']) {
   color: var(--paper-ink);
   box-shadow: inset 0 -2px currentColor;
+}
+/* Forced colours remove the shadow that marks the current choice. */
+@media (forced-colors: active) {
+  .paper-choice :is([aria-selected='true'], [aria-pressed='true']) {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
 }
 /* Three words with larger text need the whole line, so their signs go first. */
 .paper-signs {
@@ -344,6 +493,9 @@ select:disabled {
   }
 }
 .paper-bar {
+  /* Four names fit in one line at double size and grow on a wider phone. */
+  --paper-small: 400 min(0.8125rem, max(26px, 8.125vw)) /
+    min(1.25rem, max(40px, 12.5vw)) var(--font-body);
   --tail: 0px;
   flex: none;
   position: relative;
@@ -465,6 +617,51 @@ select:disabled {
 .paper-message[data-kind='test'] {
   padding-inline: var(--paper-margin);
 }
+/* On a short screen the largest letters need the space beside OK. */
+@media (height < 480px) {
+  .paper-message--short-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+/* A sign, a short answer and an optional choice to show the details. */
+.paper-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  color: var(--paper-pen);
+  text-align: start;
+}
+.paper-summary > strong {
+  flex: 1;
+  font: var(--paper-title);
+}
+.paper-summary > small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-unit);
+}
+/* When Show needs the space of a word, put it on the next line. */
+@container (width < 15.5rem) {
+  .paper-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .paper-summary > strong {
+    font-size: min(2rem, 24cqi);
+    line-height: 1.25;
+  }
+  /* The longer answer, Everything is fine, has no choice below it. */
+  .paper-summary > strong:last-child {
+    font-size: min(2rem, 18cqi);
+  }
+  .paper-summary > small {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
 .paper-tag.tabiki-stamp {
   color: var(--paper-stamp);
   font-weight: 700;
@@ -530,6 +727,36 @@ select:disabled {
   gap: var(--paper-gap);
   padding-block: var(--paper-unit);
 }
+.paper-index--days {
+  container: paper-days / inline-size;
+}
+/* At large sizes the day, its name and the price need a line each.
+   Give the time its own line in the list of stops too. */
+@container paper-days (width < 17rem) {
+  .paper-index--days > .paper-row {
+    grid-template-columns: minmax(0, 1fr) var(--paper-margin);
+  }
+  .paper-index--days > .paper-row > :not(svg) {
+    grid-column: 1;
+  }
+  .paper-index--days > .paper-row > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--paper-gap);
+  }
+  .paper-index--days > .paper-row > .paper-meta {
+    justify-content: start;
+  }
+  .paper-index--days > .paper-row > svg {
+    grid-area: 1 / 2;
+  }
+  .paper-index--days > ol {
+    --paper-stop-columns: var(--paper-section) minmax(0, 1fr);
+    --paper-time-span: 1 / -1;
+    --paper-gap-columns: minmax(0, 1fr);
+  }
+}
 .paper-note {
   background: var(--paper-tape);
   color: var(--paper-tape-ink);
@@ -557,7 +784,11 @@ select:disabled {
   );
   border: var(--paper-line);
   padding: calc(var(--paper-gap) - 1px) calc(var(--paper-margin) - 1px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--paper-gap);
+  container: paper-leaf / inline-size;
 }
 .paper-window[open] {
   display: flex;
@@ -587,7 +818,11 @@ select:disabled {
 /* Cancel stands left and the main action right, in each window and on each page. */
 .paper-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Two equal parts, or one full line when even Cancel would lose a letter. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max((100% - var(--paper-gap)) / 2, 3.75rem)), 1fr)
+  );
   gap: var(--paper-gap);
   flex: 1;
   min-width: 0;
@@ -648,6 +883,24 @@ select:disabled {
   padding-block: calc(var(--paper-margin) + env(safe-area-inset-top, 0px))
     calc(var(--paper-margin) + var(--safe-bottom, 0px));
 }
+/* A long warning can fill a short window. Let the whole window scroll. */
+.paper-window__frame--scroll {
+  container: paper-window / size;
+}
+@container paper-window (width < 14rem) or (height < 20rem) {
+  .paper-window__frame--scroll .paper-window {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--paper-gap);
+  }
+  .paper-window__frame--scroll .paper-window__body {
+    flex: none;
+    overflow: visible;
+  }
+  .paper-window__frame--scroll .paper-actions--sticky {
+    position: static;
+  }
+}
 /* A ticket needs all the width of the phone, so it has a heading and no frame. */
 .paper-viewer {
   display: flex;
@@ -659,6 +912,8 @@ select:disabled {
 .paper-viewer > header {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
+  container-type: inline-size;
   align-items: center;
   gap: var(--paper-gap);
   padding: var(--paper-gap) var(--paper-margin);
@@ -673,6 +928,11 @@ select:disabled {
   font: var(--paper-text);
   font-weight: 700;
 }
+@container (width < 14rem) {
+  .paper-viewer > header > h2 {
+    flex-basis: 100%;
+  }
+}
 .paper-body {
   display: grid;
   gap: var(--paper-section);
@@ -681,6 +941,40 @@ select:disabled {
   scroll-padding-block: var(--paper-unit);
   padding: var(--paper-unit);
   margin: calc(-1 * var(--paper-unit));
+}
+/* Leave room for a field even while a phone changes the size of its text. */
+.paper-window[open] > .paper-body {
+  min-block-size: 3em;
+}
+/* A count such as 1 of 2 can go below a long question. */
+@container paper-leaf (width < 9em) {
+  .paper-window header:has(> span) {
+    flex-wrap: wrap;
+  }
+  .paper-window header:has(> span) > h2 {
+    font: var(--paper-text);
+    font-weight: 700;
+  }
+}
+/* Use the letters of the window itself. They can grow while it stays open.
+   At the largest size the title and answers scroll with the fields. */
+@container paper-leaf (width < 6.5em) {
+  .paper-window > form,
+  .paper-window :is(.paper-body, .paper-window__body) {
+    flex: none;
+    overflow: visible;
+  }
+  .paper-window header > h2 {
+    font: var(--paper-text);
+    font-weight: 700;
+  }
+  .paper-window header > span {
+    flex: none;
+  }
+  /* At this size the name of a stop kind needs the width of its sign. */
+  .paper-window .paper-choice button > svg {
+    display: none;
+  }
 }
 /* From one field to the next: 20 for the label, 4, 48 for the value and 16. */
 .paper-fields {

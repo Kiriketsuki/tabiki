@@ -11,6 +11,13 @@ export async function readDrop(
     const entry = item.webkitGetAsEntry?.()
     return entry?.isDirectory ? entry : (item.getAsFile?.() ?? entry)
   })
+  return readFolder(roots)
+}
+
+/** A drop and a choice in the file picker have the same limits and names. */
+export async function readFolder(
+  roots: readonly (File | FileSystemEntry | null)[],
+): Promise<Map<string, string>> {
   const total = new TripSize()
   const files: [string, File][] = []
 
@@ -41,8 +48,14 @@ export async function readDrop(
 
   for (const root of roots) {
     if (!root) continue
-    const folder = !(root instanceof File) && root.isDirectory
-    await collect(root, folder ? '' : root.name)
+    // A drop starts inside the folder. A choice includes the folder name.
+    const path =
+      root instanceof File
+        ? root.webkitRelativePath?.replace(/^[^/]+\//, '') || root.name
+        : root.isDirectory
+          ? ''
+          : root.name
+    await collect(root, path)
   }
 
   // Check for duplicate paths before reading the first file.

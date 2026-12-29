@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
+import { useFocusInView } from '@/shared/ui/use-focus-in-view'
 import './map-tools.css'
-import { computed, nextTick, ref, useId } from 'vue'
-import { useDismissibleOverlay } from '@/domains/map/composables/use-dismissible-overlay'
+import { computed, nextTick, ref, useId, watch } from 'vue'
+import {
+  stayInCard,
+  useDismissibleOverlay,
+} from '@/domains/map/composables/use-dismissible-overlay'
 
 const SESSION_KEY = 'trkip:map-layer-control:expanded'
 
@@ -61,8 +65,8 @@ const props = withDefaults(
     readonly selectedCategory: string
     readonly categories?: readonly MapLayerCategory[]
     readonly disabled?: boolean
-    /** Shows only the button while a map card needs the space. */
     readonly saveLabel?: string
+    /** Shows only the button while a map card needs the space. */
     readonly suspended?: boolean
     readonly results?: readonly {
       readonly id: string
@@ -180,7 +184,50 @@ const searchProblem = computed(() => {
   return null
 })
 
+const showResults = computed(
+  () =>
+    !searchProblem.value &&
+    (props.resultsLoading ||
+      props.results.length > 0 ||
+      (props.hasSearched && props.lastSearchState === 'empty')),
+)
+
 const isPanelOpen = computed(() => expanded.value && !props.suspended)
+
+useFocusInView(panelRef)
+
+// The place card takes the space of the search, including its buttons.
+let chosenPlace: string | undefined
+function selectPlace(id: string): void {
+  chosenPlace = id
+  emit('select-result', id)
+}
+
+watch(
+  () => props.suspended,
+  async (suspended) => {
+    if (suspended || !chosenPlace) return
+    const id = chosenPlace
+    chosenPlace = undefined
+    await nextTick()
+    const panel = panelRef.value
+    if (!panel) return
+    // The card can still have the focus while it fades out.
+    const active = document.activeElement
+    if (
+      active &&
+      active !== document.body &&
+      !active.closest('[data-map-card]')
+    )
+      return
+    const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-place-id]')
+    const previous = [...buttons].find(
+      (button) => button.dataset.placeId === id,
+    )
+    const target = previous ?? panel
+    target.focus()
+  },
+)
 
 function expandPanel(): void {
   emit('expand')
@@ -233,6 +280,7 @@ useDismissibleOverlay({
     aria-label="Find a place"
     tabindex="-1"
     data-testid="map-layer-control"
+    @keydown="stayInCard"
   >
     <header>
       <div>
@@ -310,33 +358,19 @@ useDismissibleOverlay({
       </PaperButton>
     </div>
 
-    <div
-      v-else-if="
-        results.length > 0 ||
-        resultsLoading ||
-        (hasSearched && lastSearchState === 'empty')
-      "
-      class="map-part"
-      role="status"
-      aria-live="polite"
-      aria-atomic="false"
-    >
-      <strong>Results</strong>
-      <p v-if="resultsLoading && results.length === 0">Searching…</p>
-      <p
-        v-else-if="
-          !resultsLoading && results.length === 0 && lastSearchState === 'empty'
-        "
-        data-testid="map-layer-control-empty-state"
+    <div class="map-part" :class="{ 'map-tools-panel__idle': !showResults }">
+      <strong v-if="showResults">Results</strong>
+      <ul
+        v-if="showResults && !resultsLoading && results.length"
+        class="paper-results"
+        role="list"
       >
-        No places found.
-      </p>
-      <ul v-else class="paper-results" role="list">
         <li v-for="result in results" :key="result.id" role="listitem">
           <button
             type="button"
             data-testid="map-layer-control-result-row"
-            @click="emit('select-result', result.id)"
+            :data-place-id="result.id"
+            @click="selectPlace(result.id)"
           >
             <strong>{{ result.name }}</strong>
             <small>
@@ -346,10 +380,19 @@ useDismissibleOverlay({
           </button>
         </li>
       </ul>
-      <small v-if="results.length > 0">
-        {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
-      </small>
-      <small v-if="!resultsLoading">
+      <p role="status" aria-atomic="true">
+        <template v-if="resultsLoading">Searching…</template>
+        <small v-else-if="showResults && results.length">
+          {{ results.length }} {{ results.length === 1 ? 'place' : 'places' }}
+        </small>
+        <span
+          v-else-if="showResults"
+          data-testid="map-layer-control-empty-state"
+        >
+          No places found.
+        </span>
+      </p>
+      <small v-if="showResults && !resultsLoading">
         Places:
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -445,6 +488,8 @@ useDismissibleOverlay({
       </div>
     </div>
 
+    <slot />
+
     <div v-if="saveLabel" class="map-part">
       <strong>Without a signal</strong>
       <PaperButton @click="openSave">
@@ -466,8 +511,14 @@ useDismissibleOverlay({
   overflow-y: auto;
 }
 
+/* The live line must exist before the first search. */
+.map-tools-panel__idle {
+  position: absolute;
+}
+
 .map-tools-panel__search {
-  flex: 1;
+  /* Let Clear move to the next line before it covers the word Search. */
+  flex: 1 1 auto;
 }
 
 .map-tools-panel__choice {

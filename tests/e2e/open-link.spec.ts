@@ -27,7 +27,12 @@ const EDIT =
   /\b(add|edit|delete|remove|skip|later|longer|put back|undo|unlink|link|attach|assign|save|set up|move|rename|new booking|share with)\b/i
 const SAVE_MAP = 'Save the map for use without a signal'
 /** These change only what this phone keeps, so everybody can use them. */
-const ALLOWED = ['Copy link', SAVE_MAP, 'Remove this trip from my phone']
+const ALLOWED = [
+  'Copy link',
+  SAVE_MAP,
+  'Remove this trip from my phone',
+  'Add. New trip or import',
+]
 
 let site = ''
 
