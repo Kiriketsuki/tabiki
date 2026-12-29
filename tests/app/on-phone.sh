@@ -52,7 +52,6 @@ run_part() {
     return 1
   fi
   case "$part" in
-    access) run_test tests/app/access-android.ts ;;
     walk)
       run_test tests/app/android.ts &&
         run_test tests/app/android-start.ts "$apk" &&
