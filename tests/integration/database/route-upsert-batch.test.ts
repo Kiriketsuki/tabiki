@@ -41,6 +41,8 @@ describe('Issue 638: RouteRepository single-SQL upsert and batched upsertMany', 
   let dayId: string
   let itemIds: string[]
 
+  let itemCoords: Map<string, { lat: number | null; lng: number | null }>
+
   beforeEach(async () => {
     phone = await sampleDevice()
     phone.sql.exec('DELETE FROM routes')
@@ -52,10 +54,25 @@ describe('Issue 638: RouteRepository single-SQL upsert and batched upsertMany', 
     )
     dayId = String(day['id'])
     const items = await phone.db.execute(
-      'SELECT id FROM items WHERE day_id = ? ORDER BY sort_order',
+      'SELECT id, location_lat, location_lng FROM items WHERE day_id = ? ORDER BY sort_order',
       [dayId],
     )
     itemIds = items.map((row) => String(row['id']))
+    itemCoords = new Map(
+      items.map((row) => [
+        String(row['id']),
+        {
+          lat: (row['location_lat'] as number | null) ?? null,
+          lng: (row['location_lng'] as number | null) ?? null,
+        },
+      ]),
+    )
+  })
+
+  const guarded = (route: PersistedRoute) => ({
+    route,
+    from: itemCoords.get(route.from_item_id) ?? { lat: null, lng: null },
+    to: itemCoords.get(route.to_item_id) ?? { lat: null, lng: null },
   })
 
   it('upserts and keeps original created_at in both SQLite and returned entity', async () => {
@@ -87,7 +104,11 @@ describe('Issue 638: RouteRepository single-SQL upsert and batched upsertMany', 
     const missingStop = routeBetween(tripId, dayId, itemIds[0], 'deleted-stop')
     const secondValid = routeBetween(tripId, dayId, itemIds[1], itemIds[2])
 
-    await repo.upsertMany([valid, missingStop, secondValid])
+    await repo.upsertMany([
+      guarded(valid),
+      guarded(missingStop),
+      guarded(secondValid),
+    ])
 
     expect(batchSpy).toHaveBeenCalledTimes(1)
     const saved = await repo.findByTripId(tripId)
@@ -111,11 +132,46 @@ describe('Issue 638: RouteRepository single-SQL upsert and batched upsertMany', 
       distance_m: 999,
       stale: false,
     })
-    await repo.upsertMany([computed])
+    await repo.upsertMany([guarded(computed)])
 
     const saved = await repo.findById(chosen.id)
     expect(saved?.mode).toBe('cycle')
     expect(saved?.mode_override).toBe(true)
     expect(saved?.distance_m).toBe(850)
+  })
+
+  it('does not overwrite a same-mode route when another window moved a stop', async () => {
+    const repo = new RouteRepository(phone.db)
+    const oldCoords = itemCoords.get(itemIds[0])!
+    const movedLat = (oldCoords.lat ?? 38.095) - 0.001
+
+    // Window 1 computed A->B from oldCoords while B->C waited.
+    const staleAB = routeBetween(tripId, dayId, itemIds[0], itemIds[1], {
+      mode: 'walk',
+      distance_m: 850,
+    })
+    const validBC = routeBetween(tripId, dayId, itemIds[1], itemIds[2], {
+      mode: 'walk',
+      distance_m: 600,
+    })
+
+    // Window 2 moves A and saves the new same-mode walk route A->B (1050 m).
+    await phone.db.execute('UPDATE items SET location_lat = ? WHERE id = ?', [
+      movedLat,
+      itemIds[0],
+    ])
+    const newerAB = routeBetween(tripId, dayId, itemIds[0], itemIds[1], {
+      mode: 'walk',
+      distance_m: 1050,
+    })
+    await repo.upsert(newerAB)
+
+    // Window 1 flushes its batch with oldCoords for A and unchanged coords for B/C.
+    await repo.upsertMany([guarded(staleAB), guarded(validBC)])
+
+    const savedAB = await repo.findById(staleAB.id)
+    const savedBC = await repo.findById(validBC.id)
+    expect(savedAB?.distance_m).toBe(1050)
+    expect(savedBC?.distance_m).toBe(600)
   })
 })

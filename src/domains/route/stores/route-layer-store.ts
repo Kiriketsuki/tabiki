@@ -3,6 +3,7 @@ import { routeStop } from '@/domains/route/services/route-stop'
 import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { saveError } from '@/shared/db/storage-full'
 import { logger } from '@/shared/logger'
+import { withoutNoPlace } from '@/shared/point'
 import { computed, ref, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
@@ -12,7 +13,10 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
 import type { PersistedRoute, RouteGap } from '@/domains/route/models/persisted'
 import { makeRouteId } from '@/domains/route/models/persisted'
-import { RouteRepository } from '@/domains/route/repositories/RouteRepository'
+import {
+  RouteRepository,
+  type GuardedRouteUpsert,
+} from '@/domains/route/repositories/RouteRepository'
 import {
   RouteComputeService,
   type RouteCandidate,
@@ -29,7 +33,7 @@ interface RouteRepositoryContract {
   saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
-  upsertMany?(routes: readonly PersistedRoute[]): Promise<void>
+  upsertMany?(routes: readonly GuardedRouteUpsert[]): Promise<void>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
   deleteMany(ids: readonly string[]): Promise<void>
 }
@@ -253,6 +257,17 @@ function isNewerInStore(
   return hasOtherChoice || stored.updated_at > line.updated_at
 }
 
+function storedStopCoords(item: PersistedItem): {
+  readonly lat: number | null
+  readonly lng: number | null
+} {
+  const location = item.location && withoutNoPlace(item.location)
+  return {
+    lat: location?.lat ?? null,
+    lng: location?.lng ?? null,
+  }
+}
+
 export const useRouteLayerStore = defineStore('route-layer', () => {
   const context = useTripContextStore()
 
@@ -281,7 +296,20 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   let timer: ReturnType<typeof setTimeout> | null = null
 
   /** Flushes buffered routes during slow network runs so completed lines survive. */
-  const BATCH_FLUSH_MS = 2000
+  const BATCH_FLUSH_MS = 250
+
+  function onPageHide(): void {
+    void flushActiveBatch?.()
+  }
+
+  function onVisibilityChange(): void {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'hidden'
+    ) {
+      void flushActiveBatch?.()
+    }
+  }
 
   function clearTimer(): void {
     if (timer) {
@@ -455,50 +483,73 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     const errors: string[] = []
     const resolved = new Map<string, PersistedItem>()
     const pendingUpserts: Array<{
-      readonly route: PersistedRoute
+      readonly entry: GuardedRouteUpsert
       readonly signature: string
     }> = []
-    let batchStartedAt = 0
+    let batchTimer: ReturnType<typeof setTimeout> | null = null
+    let activeFlush = Promise.resolve()
 
-    const flushPending = async (): Promise<void> => {
+    const clearBatchTimer = (): void => {
+      if (batchTimer) {
+        clearTimeout(batchTimer)
+        batchTimer = null
+      }
+    }
+
+    const flushPending = (): Promise<void> => {
+      clearBatchTimer()
       const buffered = pendingUpserts.splice(0)
-      batchStartedAt = 0
-      if (buffered.length === 0) return
+      if (buffered.length === 0) return activeFlush
 
-      // Drop routes whose stops changed since they were computed so an older run
-      // never overwrites a stale flag set by syncFromContext.
-      const signatures = new Map(
-        activeCandidates.map((candidate) => [
-          candidate.id,
-          candidate.signature,
-        ]),
-      )
+      // Drop routes whose stops changed in this window so an older run never
+      // overwrites a stale flag set by syncFromContext.
+      const signatures =
+        context.trip?.id === tripId
+          ? new Map(
+              buildRouteCandidates({
+                tripId,
+                days: context.days,
+                itemsByDayId: context.itemsByDayId,
+              }).map((candidate) => [candidate.id, candidate.signature]),
+            )
+          : null
       const ready = buffered
         .filter(
-          ({ route, signature }) =>
-            currentTripId !== tripId || signatures.get(route.id) === signature,
+          ({ entry, signature }) =>
+            !signatures || signatures.get(entry.route.id) === signature,
         )
-        .map(({ route }) => route)
-      if (ready.length === 0) return
+        .map(({ entry }) => entry)
+      if (ready.length === 0) return activeFlush
 
-      if (repository.upsertMany) {
-        const isStored = await storeLine(repository.upsertMany(ready))
-        if (currentTripId === tripId) {
-          for (const savedRoute of ready) {
-            if (isStored) unsavedRoutes.delete(savedRoute.id)
-            // The person can open another trip while the phone still tries to write.
-            else unsavedRoutes.set(savedRoute.id, savedRoute)
-          }
-        }
-      } else {
-        for (const savedRoute of ready) {
-          const isStored = await storeLine(repository.upsert(savedRoute))
+      activeFlush = activeFlush.then(async () => {
+        if (repository.upsertMany) {
+          const isStored = await storeLine(repository.upsertMany(ready))
           if (currentTripId === tripId) {
-            if (isStored) unsavedRoutes.delete(savedRoute.id)
-            else unsavedRoutes.set(savedRoute.id, savedRoute)
+            for (const { route: savedRoute } of ready) {
+              if (isStored) unsavedRoutes.delete(savedRoute.id)
+              // The person can open another trip while the phone still tries to write.
+              else unsavedRoutes.set(savedRoute.id, savedRoute)
+            }
+          }
+        } else {
+          for (const { route: savedRoute } of ready) {
+            const isStored = await storeLine(repository.upsert(savedRoute))
+            if (currentTripId === tripId) {
+              if (isStored) unsavedRoutes.delete(savedRoute.id)
+              else unsavedRoutes.set(savedRoute.id, savedRoute)
+            }
           }
         }
-      }
+      })
+      return activeFlush
+    }
+
+    const scheduleBatchFlush = (): void => {
+      if (batchTimer) return
+      batchTimer = setTimeout(() => {
+        batchTimer = null
+        void flushPending()
+      }, BATCH_FLUSH_MS)
     }
 
     flushActiveBatch = flushPending
@@ -543,6 +594,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
 
           const hasLocations = savesPlaces && result.updated_items.length > 0
           if (hasLocations) {
+            await flushPending()
             await repository.saveComputed(
               candidate.id,
               result.kind === 'route' ? result.route : null,
@@ -557,11 +609,15 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
             if (hasLocations) {
               unsavedRoutes.delete(result.route.id)
             } else {
-              if (pendingUpserts.length === 0) batchStartedAt = Date.now()
               pendingUpserts.push({
-                route: result.route,
+                entry: {
+                  route: result.route,
+                  from: storedStopCoords(signed.from_item),
+                  to: storedStopCoords(signed.to_item),
+                },
                 signature: original.signature,
               })
+              scheduleBatchFlush()
             }
             workingRoutes.set(result.route.id, result.route)
             gapMap.delete(result.route.id)
@@ -578,12 +634,6 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
               ? applyUpdatedItems(candidate, result.updated_items).signature
               : original.signature,
           )
-          if (
-            pendingUpserts.length > 0 &&
-            Date.now() - batchStartedAt >= BATCH_FLUSH_MS
-          ) {
-            await flushPending()
-          }
         } catch (reason) {
           if (version !== recomputeVersion || currentTripId !== tripId) {
             await flushPending()
@@ -627,6 +677,7 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
         await context.refresh(findTrip)
       }
     } finally {
+      clearBatchTimer()
       if (flushActiveBatch === flushPending) flushActiveBatch = null
     }
   }
@@ -639,6 +690,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
     computeService = options.computeService ?? new RouteComputeService()
     findTrip = options.findTrip ?? defaultFindTrip(options.db)
     started.value = true
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', onPageHide)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
     stopWatcher = watch(
       () => buildContextKey(context),
       () => {
@@ -649,6 +706,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
   }
 
   function stop(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', onPageHide)
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
     void flushActiveBatch?.()
     flushActiveBatch = null
     clearTimer()

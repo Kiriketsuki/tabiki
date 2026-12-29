@@ -11,6 +11,12 @@ import { keepTripDate } from '@/shared/db/trip-date'
 import type { PersistedRoute } from '@/domains/route/models/persisted'
 import { routeToRow, routeFromRow } from '@/domains/route/mappers/row-fns'
 
+export interface GuardedRouteUpsert {
+  readonly route: PersistedRoute
+  readonly from: { readonly lat: number | null; readonly lng: number | null }
+  readonly to: { readonly lat: number | null; readonly lng: number | null }
+}
+
 export class RouteRepository extends BaseRepository<PersistedRoute> {
   readonly tableName = 'routes'
 
@@ -53,18 +59,20 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
 
   /**
    * Saves computed routes in one transaction. Skips a route whose trip or stop
-   * vanished in another window, and preserves a mode choice saved there.
+   * vanished or moved in another window, and preserves a mode choice saved there.
    */
-  async upsertMany(entities: readonly PersistedRoute[]): Promise<void> {
+  async upsertMany(entities: readonly GuardedRouteUpsert[]): Promise<void> {
     if (entities.length === 0) return
     const now = new Date().toISOString()
-    const statements = entities.map((entity) =>
+    const statements = entities.map(({ route, from, to }) =>
       guardedUpsertStatement(
         this.toRow({
-          ...entity,
-          created_at: entity.created_at || now,
+          ...route,
+          created_at: route.created_at || now,
           updated_at: now,
         }),
+        from,
+        to,
       ),
     )
     await this.db.executeBatch(statements)
@@ -194,7 +202,11 @@ export class RouteRepository extends BaseRepository<PersistedRoute> {
   }
 }
 
-function guardedUpsertStatement(row: Record<string, unknown>): {
+function guardedUpsertStatement(
+  row: Record<string, unknown>,
+  from: { readonly lat: number | null; readonly lng: number | null },
+  to: { readonly lat: number | null; readonly lng: number | null },
+): {
   sql: string
   params: unknown[]
 } {
@@ -210,13 +222,36 @@ function guardedUpsertStatement(row: Record<string, unknown>): {
     sql: `INSERT INTO routes (${columns.join(', ')})
           SELECT ${placeholders}
           WHERE EXISTS (SELECT 1 FROM trips WHERE id = ?)
-            AND EXISTS (SELECT 1 FROM items WHERE id = ?)
-            AND EXISTS (SELECT 1 FROM items WHERE id = ?)
+            AND EXISTS (
+              SELECT 1 FROM items
+              WHERE id = ?
+                AND day_id = ?
+                AND (CASE WHEN location_lat = 0 AND location_lng = 0 THEN NULL ELSE location_lat END) IS ?
+                AND (CASE WHEN location_lat = 0 AND location_lng = 0 THEN NULL ELSE location_lng END) IS ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM items
+              WHERE id = ?
+                AND day_id = ?
+                AND (CASE WHEN location_lat = 0 AND location_lng = 0 THEN NULL ELSE location_lat END) IS ?
+                AND (CASE WHEN location_lat = 0 AND location_lng = 0 THEN NULL ELSE location_lng END) IS ?
+            )
           ON CONFLICT(id) DO UPDATE SET ${updates}
           WHERE NOT (
             routes.mode_override = 1
             AND (excluded.mode_override = 0 OR excluded.mode != routes.mode)
           )`,
-    params: [...values, row['trip_id'], row['from_item_id'], row['to_item_id']],
+    params: [
+      ...values,
+      row['trip_id'],
+      row['from_item_id'],
+      row['from_day_id'],
+      from.lat,
+      from.lng,
+      row['to_item_id'],
+      row['to_day_id'],
+      to.lat,
+      to.lng,
+    ],
   }
 }
