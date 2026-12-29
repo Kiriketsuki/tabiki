@@ -90,34 +90,124 @@ final class TripRemoval {
         case intent = "INTENT", removed = "REMOVED", check = "CHECK", retired = "RETIRED"
     }
 
-    private func read() throws -> (Stage, String)? {
+    private static func random() -> String { UUID().uuidString.lowercased() }
+
+    private static func randomId(_ value: String) -> Bool {
+        guard let id = UUID(uuidString: value), id.uuidString.lowercased() == value else { return false }
+        return id.uuid.6 >> 4 == 4 && id.uuid.8 >> 6 == 2
+    }
+
+    /// The record contains only random names. A sign-out has a revision of its own.
+    struct Choice {
+        let revision: String
+        let generation: String
+        let signInId: String
+
+        init(_ revision: String, _ generation: String, _ signInId: String) throws {
+            guard TripRemoval.randomId(revision),
+                  generation == "0" || generation == "?" || TripRemoval.randomId(generation),
+                  signInId == "-" || TripRemoval.randomId(signInId) else { throw Failure.damaged }
+            self.revision = revision
+            self.generation = generation
+            self.signInId = signInId
+        }
+    }
+
+    private struct Note {
+        let stage: Stage
+        let id: String
+        let choice: Choice
+        let signOut: Bool
+
+        init(_ stage: Stage, _ id: String, _ choice: Choice, _ signOut: Bool = false) throws {
+            guard TripRemoval.randomId(id), !signOut || stage == .intent else { throw Failure.damaged }
+            self.stage = stage
+            self.id = id
+            self.choice = choice
+            self.signOut = signOut
+        }
+
+        var text: String {
+            ["2", stage.rawValue, id, choice.revision, choice.generation, choice.signInId,
+             signOut ? "END" : "KEEP"].joined(separator: " ")
+        }
+
+        func next(_ next: Stage) throws -> Note {
+            if stage == .intent && next == .removed {
+                // This is the one transition that applies the checkbox and starts a new set of notes.
+                return try Note(next, id, Choice(id, id, signOut ? "-" : choice.signInId))
+            }
+            return try Note(next, id, choice)
+        }
+    }
+
+    private func read() throws -> Note? {
         guard try Self.present(mark) else { return nil }
         let details = try files.attributesOfItem(atPath: mark.path)
         guard details[.type] as? FileAttributeType == .typeRegular,
               let count = details[.size] as? NSNumber else { throw Failure.unfinished }
-        guard count.intValue <= 80,
+        guard count.intValue <= 192,
               let text = String(data: try Data(contentsOf: mark), encoding: .ascii) else { throw Failure.damaged }
         let parts = text.components(separatedBy: " ")
-        guard parts.count == 3, parts[0] == "1", let stage = Stage(rawValue: parts[1]),
-              UUID(uuidString: parts[2])?.uuidString.lowercased() == parts[2] else { throw Failure.damaged }
-        return (stage, parts[2])
+        guard parts.count == 7, let stage = Stage(rawValue: parts[1]) else { throw Failure.damaged }
+        let choice = try Choice(parts[3], parts[4], parts[5])
+        let note = try Note(stage, parts[2], choice, parts[6] == "END")
+        guard note.text == text else { throw Failure.damaged }
+        return note
     }
 
-    private func save(_ stage: Stage, _ id: String) throws {
+    private func save(_ note: Note) throws {
         try Self.make(folder)
         let next = folder.appendingPathComponent("trip-removal-next")
-        try Data("1 \(stage.rawValue) \(id)".utf8).write(to: next)
+        try Data(note.text.utf8).write(to: next)
         try Self.sync(next)
         guard rename(next.path, mark.path) == 0 else { throw Self.fileError() }
         try Self.sync(folder)
         try Self.sync(home)
     }
 
-    func delete(_ close: () -> Void) throws -> Bool {
-        let id = UUID().uuidString.lowercased()
+    /// An intent beside its original database had no effect. A retry can replace it.
+    private func current() throws -> Note? {
+        guard try Self.present(database) else { throw Failure.unfinished }
+        guard let note = try read() else { return nil }
+        if note.stage == .removed { throw Failure.unfinished }
+        if note.stage == .intent { return try note.next(.retired) }
+        return note
+    }
+
+    func choices(_ adopt: String?) throws -> Choice {
+        if let note = try current() { return note.choice }
+        guard let adopt else { throw Failure.unfinished }
+        let first = try Choice(Self.random(), "0", Self.present(device) ? adopt : "-")
         do {
             try remove(spare)
-            try save(.intent, id)
+            try save(Note(.retired, Self.random(), first))
+            try? reserve()
+        } catch {
+            if Self.outOfSpace(error) { throw Full() }
+            throw error
+        }
+        return first
+    }
+
+    private func expected(_ revision: String?) throws -> Note {
+        guard let note = try current(), note.choice.revision == revision else { throw Failure.unfinished }
+        return note
+    }
+
+    func select(_ revision: String?, _ signInId: String?) throws -> Choice {
+        guard let signInId else { throw Failure.unfinished }
+        let note = try expected(revision)
+        let updated = try Choice(Self.random(), note.choice.generation, signInId)
+        try save(Note(note.stage, note.id, updated))
+        return updated
+    }
+
+    func delete(_ revision: String?, _ signOut: Bool, _ close: () -> Void) throws -> Bool {
+        let intent = try Note(.intent, Self.random(), expected(revision).choice, signOut)
+        do {
+            try remove(spare)
+            try save(intent)
         } catch {
             if Self.outOfSpace(error) { throw Full() }
             throw error
@@ -125,7 +215,7 @@ final class TripRemoval {
         close()
         try remove(database)
         do {
-            try retire(.intent, id)
+            try retire(intent)
             return true
         } catch {
             // The trips are gone. The person still needs to hear that files stayed.
@@ -134,40 +224,48 @@ final class TripRemoval {
     }
 
     func beforeOpen() throws -> String? {
-        let note: (Stage, String)?
+        let note: Note?
         do {
             note = try read()
         } catch Failure.damaged {
             // Only replace bytes we could actually read. This never moves a ticket.
             skipCleanup = true
-            try? save(.retired, UUID().uuidString.lowercased())
+            try? save(Note(.retired, Self.random(), Choice(Self.random(), "?", "-")))
             return nil
         } catch {
             skipCleanup = true
             return nil
         }
-        guard let (stage, id) = note, stage != .retired else {
+        guard let note, note.stage != .retired else {
             try? reserve()
             return nil
         }
+        let stage = note.stage
+        let id = note.id
         let exists = try Self.present(database)
         do {
             skipCleanup = try !Self.present(device)
+            if skipCleanup && !exists && stage == .intent {
+                // A restored phone may not move files. It still honors a confirmed sign-out.
+                let safe = try Choice(Self.random(), "?", note.signOut ? "-" : note.choice.signInId)
+                try save(Note(.retired, id, safe))
+                return nil
+            }
             if skipCleanup || (stage == .intent && exists) || (stage == .check && !exists) {
                 skipCleanup = true
-                try save(.retired, id)
+                try save(note.next(.retired))
                 return nil
             }
             if exists {
-                if stage == .removed { try save(.check, id) }
+                if stage == .removed { try save(note.next(.check)) }
                 return id
             }
             do {
-                try retire(stage, id)
+                try retire(note)
                 return nil
             } catch {
-                guard let (latest, again) = try read(), latest == .removed, again == id else { throw error }
-                try save(.check, id)
+                guard let latest = try read(), latest.stage == .removed, latest.id == id else { throw error }
+                try save(latest.next(.check))
                 return id
             }
         } catch {
@@ -177,38 +275,42 @@ final class TripRemoval {
         }
     }
 
-    private func retire(_ stage: Stage, _ id: String) throws {
+    private func retire(_ started: Note) throws {
+        var note = started
         guard try !Self.present(database) else { throw Failure.unfinished }
         for suffix in ["-journal", "-wal", "-shm"] {
             try remove(URL(fileURLWithPath: database.path + suffix))
         }
         try Self.sync(database.deletingLastPathComponent())
-        if stage == .intent { try save(.removed, id) }
+        if note.stage == .intent {
+            note = try note.next(.removed)
+            try save(note)
+        }
         let tickets = home.appendingPathComponent("tickets", isDirectory: true)
         let waiting = home.appendingPathComponent("tickets-waiting", isDirectory: true)
         if try Self.present(tickets) {
             try Self.make(waiting)
-            let old = waiting.appendingPathComponent(id, isDirectory: true)
+            let old = waiting.appendingPathComponent(note.id, isDirectory: true)
             guard try !Self.present(old), try !Self.present(database),
                   rename(tickets.path, old.path) == 0 else { throw Failure.unfinished }
             moved = old
         }
         if try Self.present(waiting) { try Self.sync(waiting) }
         try Self.sync(home)
-        try save(.retired, id)
+        try save(note.next(.retired))
     }
 
     func checked(_ id: String?) throws {
-        if let (stage, current) = try read(), stage == .check, current == id {
-            try save(.retired, current)
+        if let note = try read(), note.stage == .check, note.id == id {
+            try save(note.next(.retired))
         }
     }
 
     func requireWritable() throws {
         guard try Self.present(database) else { throw Failure.unfinished }
-        guard let (stage, id) = try read() else { return }
-        if stage == .removed { throw Failure.unfinished }
+        guard let note = try read() else { return }
+        if note.stage == .removed { throw Failure.unfinished }
         // A failed folder flush can leave the intent beside the original database.
-        if stage == .intent { try save(.retired, id) }
+        if note.stage == .intent { try save(note.next(.retired)) }
     }
 }

@@ -1,4 +1,5 @@
 import { registerPlugin } from '@capacitor/core'
+import type { PhoneDecisions } from '@/shared/phone-choices'
 import { SerialSqlite } from './SerialSqlite'
 import type { ISqliteAdapter, SqliteAdapterRow } from './SqliteAdapter'
 
@@ -27,13 +28,15 @@ export interface TripDatabase {
     readonly sql: string
     readonly values: readonly PhoneValue[]
   }): Promise<PhoneRows>
-  delete(): Promise<void | {
+  delete(call?: { revision: string; signOut: boolean }): Promise<void | {
     readonly filesLeft?: boolean
     readonly full?: boolean
   }>
 }
 
-export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')
+export const tripDatabase = registerPlugin<TripDatabase & PhoneDecisions>(
+  'TripDatabase',
+)
 
 /**
  * The rules of the connection. They stay outside of a transaction, because SQLite

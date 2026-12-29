@@ -313,7 +313,9 @@ export function useShareScreen(
 
   const signIn = (email: string, password: string) =>
     run(async () => {
-      sessions.save(await store.signIn(email, password))
+      const next = store.signIn(email, password)
+      if (sessions.change) await sessions.change(next)
+      else sessions.save(await next)
       await show(await publisher.resume(tripId))
     })
 

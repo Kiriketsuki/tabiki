@@ -1,4 +1,5 @@
 import { isPhoneApp } from '@/shared/phone-app'
+import { choiceForDelete } from '@/shared/phone-choices'
 import { restartClean } from './delete-traces'
 
 // A new name. The old store, trkip-vfs, can hold damaged keys.
@@ -35,15 +36,15 @@ export class FilesLeftError extends Error {
  * Deletes everything that this app keeps in IndexedDB. In the phone app, it also
  * deletes the database and the tickets of the phone.
  */
-export async function deleteDatabases(): Promise<void> {
+export async function deleteDatabases(endSignIn?: string): Promise<void> {
   isMine = true
   if (!isPhoneApp()) return deleteBrowserDatabases()
   const { withAttachmentAccess } =
     await import('@/domains/booking/services/attachment-cleanup')
-  if (await withAttachmentAccess(() => deleteOnPhone(false))) return
+  if (await withAttachmentAccess(() => deleteOnPhone(false, endSignIn))) return
   // A map save takes the map lock first. Never wait for it with the ticket lock.
   await makeRoomForDelete()
-  await withAttachmentAccess(() => deleteOnPhone(true))
+  await withAttachmentAccess(() => deleteOnPhone(true, endSignIn))
 }
 
 /** Only the saved maps of this app can make room for the first write. */
@@ -66,10 +67,26 @@ async function makeRoomForDelete() {
   }
 }
 
-async function deleteOnPhone(retry: boolean): Promise<boolean> {
+async function deleteOnPhone(
+  retry: boolean,
+  endSignIn?: string,
+): Promise<boolean> {
   const { tripDatabase } = await import('./PhoneSqliteAdapter')
   const { tripFiles } = await import('@/domains/booking/services/phone-files')
-  const removal = await tripDatabase.delete()
+  const choice = await choiceForDelete(retry)
+  if (
+    choice &&
+    endSignIn &&
+    choice.signInId !== '-' &&
+    endSignIn !== choice.signInId
+  )
+    throw new Error('The sign-in changed.')
+  const removal = choice
+    ? await tripDatabase.delete({
+        revision: choice.revision,
+        signOut: endSignIn !== undefined,
+      })
+    : ({ full: true } as const)
   if (removal?.full && retry) throw new PhoneFullError()
   // Only the native delete can move the live tickets. Before a retry clear
   // temporary files only. The open trips and browser stores must stay intact.

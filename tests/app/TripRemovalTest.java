@@ -42,8 +42,12 @@ public final class TripRemovalTest {
             });
         }
 
+        String revision() throws Exception {
+            return removal().choices("-").revision;
+        }
+
         boolean delete() throws Exception {
-            return removal().delete(() -> {});
+            return removal().delete(revision(), false, () -> {});
         }
 
         String open() throws Exception {
@@ -54,7 +58,8 @@ public final class TripRemovalTest {
         }
 
         void cut(int at) throws Exception {
-            stop = at;
+            revision();
+            stop = calls + at;
             try {
                 delete();
                 throw new AssertionError("No stop.");
@@ -146,9 +151,10 @@ public final class TripRemovalTest {
             p.intact();
         }
         try (Phone p = new Phone()) {
+            String revision = p.revision();
             Files.createDirectory(p.privateFolder.resolve("trip-removal-next"));
             try {
-                p.removal().delete(() -> { throw new AssertionError("The phone closed the database."); });
+                p.removal().delete(revision, false, () -> { throw new AssertionError("The phone closed the database."); });
                 throw new AssertionError("A failed first write allowed a delete.");
             } catch (IOException expected) {
                 check(Files.exists(p.db) && Files.exists(p.ticket), "A failed first write lost data.");
@@ -166,7 +172,7 @@ public final class TripRemovalTest {
                 });
             for (int attempt = 0; attempt < 2; attempt++) {
                 try {
-                    check(full.delete(() -> closed[0] = true), "A retry left a ticket.");
+                    check(full.delete(p.revision(), false, () -> closed[0] = true), "A retry left a ticket.");
                     check(attempt == 1 && failures == 1, "Wrong retry.");
                     break;
                 } catch (TripRemoval.Full expected) {
@@ -258,7 +264,104 @@ public final class TripRemovalTest {
         }
     }
 
+    private static String id() {
+        return java.util.UUID.randomUUID().toString();
+    }
+
+    private static void choices() throws Exception {
+        try (Phone p = new Phone()) {
+            String a = id(), b = id();
+            TripRemoval.Choice first = p.removal().choices(a);
+            check(first.signInId.equals(a) && first.generation.equals("0"), "The first sign-in did not carry over.");
+            check(p.removal().choices(b).signInId.equals(a), "The upgrade ran twice.");
+            Path next = p.privateFolder.resolve("trip-removal-next");
+            Files.createDirectory(next);
+            try {
+                p.removal().select(first.revision, "-");
+                throw new AssertionError("A failed write signed out.");
+            } catch (IOException expected) {
+                check(p.removal().choices(null).signInId.equals(a), "A failed write changed the decision.");
+            }
+            Files.delete(next);
+            p.stop = p.calls + 1;
+            try {
+                p.removal().select(first.revision, "-");
+                throw new AssertionError("The first sign-out did not stop.");
+            } catch (Stop expected) {
+                p.stop = 0;
+            }
+            p.open();
+            TripRemoval.Choice out = p.removal().choices(a);
+            check(out.signInId.equals("-"), "An old page brought back the first sign-in.");
+            TripRemoval.Choice later = p.removal().select(out.revision, b);
+            try {
+                p.removal().select(first.revision, "-");
+                throw new AssertionError("An old page signed out a new planner.");
+            } catch (IOException expected) {
+                check(p.removal().choices(null).signInId.equals(b), "A new sign-in changed.");
+            }
+            try {
+                p.removal().delete(out.revision, true, () -> {});
+                throw new AssertionError("A stale delete took effect.");
+            } catch (IOException expected) {
+                check(Files.exists(p.db), "A stale delete removed a database.");
+            }
+            p.removal().select(later.revision, "-");
+            p.open();
+            p.open();
+            check(p.removal().choices(a).signInId.equals("-"), "An older sign-in returned.");
+            try {
+                p.removal().select(p.removal().choices(null).revision, "not a random name");
+                throw new AssertionError("A plain value entered the record.");
+            } catch (IOException expected) {
+                check(!Files.readString(p.mark).contains("not a random name"), "The record contains text.");
+            }
+            Files.writeString(p.mark, "invalid");
+            p.open();
+            p.open();
+            check(p.removal().choices(a).signInId.equals("-"), "Damage restored a sign-in.");
+            p.removal().requireWritable();
+        }
+        try (Phone p = new Phone()) {
+            Files.createFile(p.restore);
+            check(p.removal().choices(id()).signInId.equals("-"), "A restore adopted a page sign-in.");
+        }
+    }
+
+    private static void interruptedChoice(boolean signOut, int at) throws Exception {
+        try (Phone p = new Phone()) {
+            String first = id();
+            TripRemoval.Choice initial = p.removal().choices(first);
+            p.stop = p.calls + at;
+            try {
+                p.removal().delete(initial.revision, signOut, () -> {});
+                throw new AssertionError("No stop during the choice.");
+            } catch (Stop expected) {
+                p.stop = 0;
+            }
+            p.open();
+            p.open();
+            TripRemoval.Choice after = p.removal().choices(first);
+            boolean removed = at > 1;
+            check(after.signInId.equals(removed && signOut ? "-" : first), "The checkbox changed.");
+            check(after.generation.equals("0") != removed, "The notes changed at the wrong step.");
+            TripRemoval.Choice next = p.removal().select(after.revision, id());
+            p.open();
+            check(p.removal().choices(first).signInId.equals(next.signInId), "A checkbox ran twice.");
+            check(p.removal().delete(next.revision, !signOut, () -> {}), "The second delete failed.");
+            p.open();
+            TripRemoval.Choice second = p.removal().choices(first);
+            check(!second.generation.equals(after.generation), "Two deletions shared a generation.");
+            check(second.signInId.equals(signOut ? next.signInId : "-"), "The second checkbox changed.");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        choices();
+        for (int at = 1; at <= 6; at++) {
+            interruptedChoice(true, at);
+            interruptedChoice(false, at);
+        }
         for (int at = 1; at <= 6; at++) stopped(at);
         preserve();
         full(1);
@@ -266,6 +369,6 @@ public final class TripRemovalTest {
         retry();
         handover(false);
         handover(true);
-        System.out.println("Both screen orders and six stops with and without a replacement passed.");
+        System.out.println("Both screens, six stops, two deletions and both sign-out choices passed.");
     }
 }

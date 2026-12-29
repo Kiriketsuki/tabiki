@@ -25,6 +25,9 @@ export const SHARE_INFO_FILE = 'share.json'
 export interface SessionStorage {
   load(): PlannerSession | null
   save(session: PlannerSession | null): void
+  /** A fresh sign-in or a sign-out on the phone must reach disk before the page changes. */
+  change?(next: Promise<PlannerSession> | null): Promise<void>
+  verify?(signInId: string): Promise<void>
 }
 
 export interface WorkDependencies {
@@ -243,6 +246,7 @@ export class PublishWork {
     const { store, sessions } = this.deps
     const session = this.#session(await this.#read())
     this.#used = session
+    if (sessions.verify) await sessions.verify(session.signInId)
     const renewed = await store.put(session, shareId, next, {
       signal: this.signal,
       leave: async (send) => {
@@ -257,12 +261,25 @@ export class PublishWork {
         await this.#step(look)
         await this.#step(async (share, hasTrip) => {
           await look(share, hasTrip)
+          if (sessions.verify) {
+            await sessions.verify(session.signInId)
+            if (!this.#isStillUsed()) throw REPLACED
+          }
           send()
           return { result: undefined }
         })
       },
     })
     // A newer sign-in stays, also one of the same planner.
+    await this.#renew(renewed)
+  }
+
+  /** A renewal can replace the credentials, never the identity of the sign-in. */
+  async #renew(renewed: PlannerSession) {
+    const { sessions } = this.deps
+    if (!this.#isStillUsed() || renewed.signInId !== this.#used?.signInId)
+      return
+    if (sessions.verify) await sessions.verify(renewed.signInId)
     if (this.#isStillUsed()) sessions.save(renewed)
   }
 
@@ -273,8 +290,19 @@ export class PublishWork {
   }
 
   /** The server refused a sign-in. Only that one goes, and not a newer one. */
-  #refuseSignIn(kind: 'sign-in-needed' | 'not-a-planner'): PublishResult {
-    if (this.#isStillUsed()) this.deps.sessions.save(null)
+  async #refuseSignIn(
+    kind: 'sign-in-needed' | 'not-a-planner',
+  ): Promise<PublishResult> {
+    const { sessions } = this.deps
+    if (this.#isStillUsed()) {
+      if (sessions.change) {
+        try {
+          await sessions.change(null)
+        } catch {
+          return { kind: 'waiting', reason: 'unavailable' }
+        }
+      } else sessions.save(null)
+    }
     return this.deps.sessions.load()
       ? { kind: 'waiting', reason: 'unavailable' }
       : { kind }
@@ -348,17 +376,20 @@ export class PublishWork {
 
   async #putClosed(shareId: string, planner: PlannerSession): Promise<void> {
     this.#used = planner
+    const { sessions } = this.deps
+    if (sessions.verify) await sessions.verify(planner.signInId)
     const closed = { version: 1, state: 'stopped' } as const
     const renewed = await this.deps.store.put(planner, shareId, closed, {
       signal: this.signal,
       leave: (send) =>
-        this.#step(() => {
+        this.#step(async () => {
+          if (sessions.verify) await sessions.verify(planner.signInId)
           if (!this.#isStillUsed()) throw REPLACED
           send()
           return { result: undefined }
         }),
     })
-    if (this.#isStillUsed()) this.deps.sessions.save(renewed)
+    await this.#renew(renewed)
   }
 
   /** The first publish did arrive, so the link is in use. */
@@ -434,7 +465,7 @@ export class PublishWork {
     return this.#step(async (_, hasTrip) => stopped(await hasTrip()))
   }
 
-  #explain(error: unknown): PublishResult {
+  #explain(error: unknown): PublishResult | Promise<PublishResult> {
     if (error instanceof WorkEnds) return error.result
     if (!(error instanceof ShareStoreError && error.reason === 'cancelled')) {
       recordFault('fault:share')

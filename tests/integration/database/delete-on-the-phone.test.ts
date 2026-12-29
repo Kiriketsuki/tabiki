@@ -5,6 +5,8 @@ import {
   PhoneFullError,
 } from '@/shared/db/delete-databases'
 
+import { openPhoneChoices } from '@/shared/phone-choices'
+
 const phone = vi.hoisted(() => ({
   deleteTrips: vi.fn(),
   deleteFiles: vi.fn(),
@@ -22,8 +24,18 @@ vi.mock('@/domains/booking/services/phone-files', () => ({
 describe('Delete all trips in the phone app', () => {
   const deleteDatabase = vi.fn()
 
-  beforeEach(() => {
+  const current = {
+    revision: crypto.randomUUID(),
+    generation: '0',
+    signInId: crypto.randomUUID(),
+  }
+  const choices = vi.fn()
+  const bridge = { choices, choose: vi.fn() }
+
+  beforeEach(async () => {
     vi.resetAllMocks()
+    choices.mockResolvedValue(current)
+    await openPhoneChoices(bridge, '-')
     vi.stubGlobal('indexedDB', {
       databases: () => Promise.resolve([{ name: 'tabiki-preferences' }]),
       deleteDatabase,
@@ -32,6 +44,37 @@ describe('Delete all trips in the phone app', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it.each([false, true])(
+    'sends the checkbox with the original decision (%s)',
+    async (signOut) => {
+      await deleteDatabases(signOut ? current.signInId : undefined)
+      expect(phone.deleteTrips).toHaveBeenCalledExactlyOnceWith({
+        revision: current.revision,
+        signOut,
+      })
+      expect(bridge.choose).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not apply an older checkbox to another sign-in', async () => {
+    await expect(deleteDatabases(crypto.randomUUID())).rejects.toThrow(
+      'sign-in changed',
+    )
+    expect(phone.deleteTrips).not.toHaveBeenCalled()
+    expect(phone.deleteFiles).not.toHaveBeenCalled()
+  })
+
+  it('can make room for the upgrade before a confirmed delete', async () => {
+    choices.mockResolvedValueOnce({ full: true })
+    await openPhoneChoices(bridge, '-')
+    await deleteDatabases()
+    expect(phone.deleteTrips).toHaveBeenCalledExactlyOnceWith({
+      revision: current.revision,
+      signOut: false,
+    })
+    expect(phone.deleteFiles).toHaveBeenCalledTimes(2)
   })
 
   it.each([false, true])(

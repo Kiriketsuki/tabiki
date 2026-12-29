@@ -125,12 +125,39 @@ public class TripDatabasePlugin extends Plugin {
         });
     }
 
+    private static JSObject answer(TripRemoval.Choice choice) {
+        JSObject result = new JSObject();
+        result.put("revision", choice.revision);
+        result.put("generation", choice.generation);
+        result.put("signInId", choice.signInId);
+        return result;
+    }
+
+    @PluginMethod
+    public void choices(PluginCall call) {
+        transition(call, removal -> {
+            try {
+                return answer(removal.choices(call.getString("adopt")));
+            } catch (TripRemoval.Full full) {
+                JSObject result = new JSObject();
+                result.put("full", true);
+                return result;
+            }
+        });
+    }
+
+    @PluginMethod
+    public void choose(PluginCall call) {
+        transition(call, removal -> answer(removal.select(call.getString("revision"), call.getString("signInId"))));
+    }
+
     @PluginMethod
     public void delete(PluginCall call) {
         transition(call, removal -> {
             JSObject answer = new JSObject();
             try {
-                if (!removal.delete(TripDatabasePlugin::closeConnection)) answer.put("filesLeft", true);
+                if (!removal.delete(call.getString("revision"), call.getBoolean("signOut", false),
+                        TripDatabasePlugin::closeConnection)) answer.put("filesLeft", true);
             } catch (TripRemoval.Full full) {
                 answer.put("full", true);
             }

@@ -18,6 +18,8 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "run", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "choices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "choose", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "delete", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checked", returnType: CAPPluginReturnPromise)
     ]
@@ -125,11 +127,32 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    private static func answer(_ choice: TripRemoval.Choice) -> [String: Any] {
+        ["revision": choice.revision, "generation": choice.generation, "signInId": choice.signInId]
+    }
+
+    @objc func choices(_ call: CAPPluginCall) {
+        transition(call) { removal in
+            do {
+                return try Self.answer(removal.choices(call.getString("adopt")))
+            } catch is TripRemoval.Full {
+                return ["full": true]
+            }
+        }
+    }
+
+    @objc func choose(_ call: CAPPluginCall) {
+        transition(call) { removal in
+            try Self.answer(removal.select(call.getString("revision"), call.getString("signInId")))
+        }
+    }
+
     @objc func delete(_ call: CAPPluginCall) {
         transition(call) { [self] removal in
             _ = try folder()
             do {
-                return try removal.delete(closeConnection) ? [:] : ["filesLeft": true]
+                let done = try removal.delete(call.getString("revision"), call.getBool("signOut") == true, closeConnection)
+                return done ? [:] : ["filesLeft": true]
             } catch is TripRemoval.Full {
                 return ["full": true]
             }

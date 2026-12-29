@@ -81,17 +81,60 @@ final class TripRemoval {
         return false;
     }
 
+    private static String random() {
+        return UUID.randomUUID().toString();
+    }
+
+    private static boolean randomId(String value) {
+        if (value == null || value.length() != 36) return false;
+        try {
+            UUID id = UUID.fromString(value);
+            return id.version() == 4 && id.variant() == 2 && id.toString().equals(value);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    /** Only random names, never credentials. A sign-out has a revision of its own. */
+    static final class Choice {
+        final String revision;
+        final String generation;
+        final String signInId;
+
+        Choice(String revision, String generation, String signInId) throws Damaged {
+            if (!randomId(revision) || !(randomId(generation) || "0".equals(generation) || "?".equals(generation)) ||
+                    !(randomId(signInId) || "-".equals(signInId))) throw new Damaged();
+            this.revision = revision;
+            this.generation = generation;
+            this.signInId = signInId;
+        }
+    }
+
     private static final class Note {
         final Stage stage;
         final String id;
+        final Choice choice;
+        final boolean signOut;
 
-        Note(Stage stage, String id) {
+        Note(Stage stage, String id, Choice choice, boolean signOut) throws Damaged {
+            if (!randomId(id) || (signOut && stage != Stage.INTENT)) throw new Damaged();
             this.stage = stage;
             this.id = id;
+            this.choice = choice;
+            this.signOut = signOut;
         }
 
         String text() {
-            return "1 " + stage + " " + id;
+            return "2 " + stage + " " + id + " " + choice.revision + " " + choice.generation + " " +
+                choice.signInId + (signOut ? " END" : " KEEP");
+        }
+
+        Note next(Stage next) throws Damaged {
+            // Only this transition applies the checkbox and starts a new set of notes.
+            Choice updated = stage == Stage.INTENT && next == Stage.REMOVED
+                ? new Choice(id, id, signOut ? "-" : choice.signInId)
+                : choice;
+            return new Note(next, id, updated, false);
         }
     }
 
@@ -99,35 +142,75 @@ final class TripRemoval {
         if (!present(mark)) return null;
         BasicFileAttributes info = Files.readAttributes(mark.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!info.isRegularFile()) throw new IOException();
-        if (info.size() > 80) throw new Damaged();
+        if (info.size() > 192) throw new Damaged();
         String text = new String(Files.readAllBytes(mark.toPath()), StandardCharsets.US_ASCII);
         String[] parts = text.split(" ");
-        if (parts.length != 3) throw new Damaged();
+        if (parts.length != 7) throw new Damaged();
         try {
-            Note note = new Note(Stage.valueOf(parts[1]), UUID.fromString(parts[2]).toString());
+            Choice choice = new Choice(parts[3], parts[4], parts[5]);
+            Note note = new Note(Stage.valueOf(parts[1]), parts[2], choice, "END".equals(parts[6]));
             if (note.text().equals(text)) return note;
         } catch (IllegalArgumentException ignored) {
-            // Only our complete record permits a move.
+            // Only our complete record permits a move or a sign-in.
         }
         throw new Damaged();
     }
 
-    private void save(Stage stage, String id) throws Exception {
+    private void save(Note note) throws Exception {
         File next = new File(mark.getParentFile(), "trip-removal-next");
         try (FileOutputStream out = new FileOutputStream(next)) {
-            out.write(new Note(stage, id).text().getBytes(StandardCharsets.US_ASCII));
+            out.write(note.text().getBytes(StandardCharsets.US_ASCII));
             out.getFD().sync();
         }
         Files.move(next.toPath(), mark.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         sync.folder(mark.getParentFile());
     }
 
-    /** A failure before removal must leave the tickets and the database together. */
-    boolean delete(Runnable close) throws Exception {
-        String id = UUID.randomUUID().toString();
+    /** An intent beside its original database had no effect. A retry can replace it. */
+    private Note current() throws Exception {
+        if (!present(database)) throw new IOException();
+        Note note = read();
+        if (note != null && note.stage == Stage.REMOVED) throw new IOException();
+        if (note != null && note.stage == Stage.INTENT) return note.next(Stage.RETIRED);
+        return note;
+    }
+
+    Choice choices(String adopt) throws Exception {
+        Note note = current();
+        if (note != null) return note.choice;
+        // First upgrade only. Never adopt a restored, missing or unreadable sign-in.
+        if (adopt == null) throw new IOException();
+        Choice first = new Choice(random(), "0", present(restored) ? "-" : adopt);
         try {
             Files.deleteIfExists(spare.toPath());
-            save(Stage.INTENT, id);
+            save(new Note(Stage.RETIRED, random(), first, false));
+            reserve();
+        } catch (Exception fault) {
+            if (full(fault)) throw new Full();
+            throw fault;
+        }
+        return first;
+    }
+
+    private Note expected(String revision) throws Exception {
+        Note note = current();
+        if (note == null || !note.choice.revision.equals(revision)) throw new IOException();
+        return note;
+    }
+
+    Choice select(String revision, String signInId) throws Exception {
+        Note note = expected(revision);
+        Choice updated = new Choice(random(), note.choice.generation, signInId);
+        save(new Note(note.stage, note.id, updated, false));
+        return updated;
+    }
+
+    /** A failure before removal must leave the tickets and the database together. */
+    boolean delete(String revision, boolean signOut, Runnable close) throws Exception {
+        Note intent = new Note(Stage.INTENT, random(), expected(revision).choice, signOut);
+        try {
+            Files.deleteIfExists(spare.toPath());
+            save(intent);
         } catch (Exception fault) {
             if (full(fault)) throw new Full();
             throw fault;
@@ -136,7 +219,7 @@ final class TripRemoval {
         close.run();
         Files.deleteIfExists(database.toPath());
         try {
-            retire(new Note(Stage.INTENT, id));
+            retire(intent);
             return true;
         } catch (Exception unfinished) {
             // The caller must tell the person the trips are gone even if a file stayed.
@@ -153,7 +236,7 @@ final class TripRemoval {
             // We read the bytes. They cannot authorize a move, even after another restart.
             skipCleanup = true;
             try {
-                save(Stage.RETIRED, UUID.randomUUID().toString());
+                save(new Note(Stage.RETIRED, random(), new Choice(random(), "?", "-"), false));
             } catch (Exception unavailable) {
                 // The trips still open. Try to disarm the damage at the next start.
             }
@@ -169,14 +252,20 @@ final class TripRemoval {
         boolean exists = present(database);
         try {
             skipCleanup = present(restored);
+            if (skipCleanup && !exists && note.stage == Stage.INTENT) {
+                // A restored phone may not move files. It still honors a confirmed sign-out.
+                Choice safe = new Choice(random(), "?", note.signOut ? "-" : note.choice.signInId);
+                save(new Note(Stage.RETIRED, note.id, safe, false));
+                return null;
+            }
             if (skipCleanup || (note.stage == Stage.INTENT && exists) ||
                 (note.stage == Stage.CHECK && !exists)) {
                 skipCleanup = true;
-                save(Stage.RETIRED, note.id);
+                save(note.next(Stage.RETIRED));
                 return null;
             }
             if (exists) {
-                if (note.stage == Stage.REMOVED) save(Stage.CHECK, note.id);
+                if (note.stage == Stage.REMOVED) save(note.next(Stage.CHECK));
                 return note.id;
             }
             try {
@@ -186,7 +275,7 @@ final class TripRemoval {
                 Note latest = read();
                 if (latest == null || latest.stage != Stage.REMOVED || !latest.id.equals(note.id)) throw unfinished;
                 // A persistent move fault must not leave the next database open to a later move.
-                save(Stage.CHECK, note.id);
+                save(latest.next(Stage.CHECK));
                 return note.id;
             }
         } catch (Exception fault) {
@@ -203,7 +292,10 @@ final class TripRemoval {
             Files.deleteIfExists(new File(database.getPath() + suffix).toPath());
         }
         sync.folder(database.getParentFile());
-        if (note.stage == Stage.INTENT) save(Stage.REMOVED, note.id);
+        if (note.stage == Stage.INTENT) {
+            note = note.next(Stage.REMOVED);
+            save(note);
+        }
         File tickets = new File(home, "tickets");
         File waiting = new File(home, "tickets-waiting");
         if (present(tickets)) {
@@ -215,14 +307,14 @@ final class TripRemoval {
         }
         if (present(waiting)) sync.folder(waiting);
         sync.folder(home);
-        save(Stage.RETIRED, note.id);
+        save(note.next(Stage.RETIRED));
     }
 
     /** A late reply from a page must never acknowledge a newer deletion. */
     void checked(String id) throws Exception {
         Note note = read();
         if (note != null && note.stage == Stage.CHECK && note.id.equals(id)) {
-            save(Stage.RETIRED, id);
+            save(note.next(Stage.RETIRED));
         }
     }
 
@@ -233,6 +325,6 @@ final class TripRemoval {
         }
         // With the gate held and the database still here, a failed first flush can
         // leave an intent, but a delete cannot still be running.
-        if (note != null && note.stage == Stage.INTENT) save(Stage.RETIRED, note.id);
+        if (note != null && note.stage == Stage.INTENT) save(note.next(Stage.RETIRED));
     }
 }

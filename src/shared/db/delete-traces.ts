@@ -1,4 +1,6 @@
 import { logger } from '@/shared/logger'
+import { isPhoneApp } from '@/shared/phone-app'
+import { isTripNote, writeTripNote } from '@/shared/phone-choices'
 import { forgetReport } from '@/shared/report-log'
 import type { Preferences } from '@/shared/stores/preferences-store'
 
@@ -55,7 +57,8 @@ function keepPreferences(): void {
 
 function deleteNotes(): void {
   for (const key of Object.keys(localStorage)) {
-    if (!KEPT_NOTES.has(key)) localStorage.removeItem(key)
+    if (isTripNote(key)) writeTripNote(key)
+    else if (!KEPT_NOTES.has(key)) localStorage.removeItem(key)
   }
   keepPreferences()
 }
@@ -136,6 +139,9 @@ export async function deleteLateTraces(): Promise<void> {
   try {
     if (!sessionStorage.getItem(RESTARTS)) return
     sessionStorage.removeItem(RESTARTS)
+    // A replacement phone screen can already hold another trip. The native
+    // generation checks only older copies and never replays the file deletion.
+    if (isPhoneApp()) return
     const age = Date.now() - tripsDeletedAt()
     if (age < LATE_NOTES_MS) await deleteTraces()
   } catch (error) {

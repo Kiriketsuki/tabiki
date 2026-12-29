@@ -52,10 +52,17 @@ import Foundation
         let phone = try Phone()
         defer { try? files.removeItem(at: phone.home) }
         let id = UUID().uuidString.lowercased()
-        try Data("1 \(stage) \(id)".utf8).write(to: phone.mark)
+        let active = UUID().uuidString.lowercased()
+        let first = stage == "INTENT"
+        let fields = first ? "0 \(active) END" : "\(id) - KEEP"
+        try Data("2 \(stage) \(id) \(id) \(fields)".utf8).write(to: phone.mark)
         try files.removeItem(at: phone.database)
         if replacement { try phone.replace() }
         let pending = try phone.start()
+        let choice = try phone.work.choices(active)
+        let kept = first && replacement
+        check(choice.signInId == (kept ? active : "-"), "The checkbox changed at a stop.")
+        check(choice.generation == (kept ? "0" : id), "The generation changed at a stop.")
         if replacement {
             if stage == "REMOVED" || stage == "CHECK" {
                 check(pending == id, "Missing reference check.")
@@ -86,7 +93,7 @@ import Foundation
             try sample.write(to: URL(fileURLWithPath: phone.database.path + suffix))
         }
         var closed = false
-        let completed = try phone.work.delete { closed = true }
+        let completed = try phone.work.delete(phone.work.choices("-").revision, false) { closed = true }
         check(closed && !completed, "A failed move went unnoticed.")
         for suffix in ["-journal", "-wal", "-shm"] {
             let path = URL(fileURLWithPath: phone.database.path + suffix)
@@ -98,7 +105,7 @@ import Foundation
         try phone.replace()
         try check(phone.start() == nil, "A finished move came back.")
         try phone.intact()
-        try check(phone.work.delete({}) == true, "A second deletion failed.")
+        try check(phone.work.delete(phone.work.choices(nil).revision, false, {}) == true, "A second deletion failed.")
     }
 
     static func preserve() throws {
@@ -119,9 +126,46 @@ import Foundation
         check(!TripRemoval.outOfSpace(POSIXError(.EACCES)), "A permission error allowed a retry.")
         try phone.intact()
         try files.removeItem(at: phone.device)
-        try Data("1 REMOVED \(UUID().uuidString.lowercased())".utf8).write(to: phone.mark)
+        let id = UUID().uuidString.lowercased()
+        try Data("2 REMOVED \(id) \(id) \(id) - KEEP".utf8).write(to: phone.mark)
         try check(phone.start() == nil, "A phone restore must skip cleanup.")
         try phone.intact()
+    }
+
+    static func choices() throws {
+        let phone = try Phone()
+        defer { try? files.removeItem(at: phone.home) }
+        let a = UUID().uuidString.lowercased()
+        let b = UUID().uuidString.lowercased()
+        let first = try phone.work.choices(a)
+        try check(phone.work.choices(b).signInId == a, "The upgrade ran twice.")
+        let out = try phone.work.select(first.revision, "-")
+        let second = try phone.work.select(out.revision, b)
+        do {
+            _ = try phone.work.select(first.revision, "-")
+            fatalError("An old page signed out a later planner.")
+        } catch {}
+        try check(phone.work.choices(a).signInId == b, "An old page changed the planner.")
+        let ended = try phone.work.select(second.revision, "-")
+        _ = try phone.start()
+        _ = try phone.start()
+        try check(phone.work.choices(a).signInId == "-", "The older sign-in came back.")
+        let later = try phone.work.select(ended.revision, UUID().uuidString.lowercased())
+        try check(phone.work.delete(later.revision, false, {}), "The first delete did not finish.")
+        _ = try phone.start()
+        let kept = try phone.work.choices(nil)
+        check(kept.signInId == later.signInId && kept.generation != later.generation, "A sign-in changed.")
+        try check(phone.work.delete(kept.revision, true, {}), "The second delete did not finish.")
+        _ = try phone.start()
+        let gone = try phone.work.choices(a)
+        check(gone.signInId == "-" && gone.generation != kept.generation, "The second choice was lost.")
+        let current = try phone.work.select(gone.revision, b)
+        _ = try phone.start()
+        try check(phone.work.choices(a).revision == current.revision, "The second checkbox ran twice.")
+        try Data("broken".utf8).write(to: phone.mark)
+        _ = try phone.start()
+        try check(phone.work.choices(a).signInId == "-", "Damage restored a sign-in.")
+        try phone.work.requireWritable()
     }
 
     static func main() throws {
@@ -132,6 +176,7 @@ import Foundation
             }
             try retry()
             try preserve()
+            try choices()
         }
         print("The iPhone kept later trips and recovered the old tickets.")
     }
