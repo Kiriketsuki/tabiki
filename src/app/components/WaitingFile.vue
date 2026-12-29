@@ -50,7 +50,7 @@ const file = computed(() =>
     </template>
   </PaperMessage>
   <PaperMessage v-if="file" class="waiting-file">
-    <span class="waiting-file__words">
+    <span class="waiting-file__words" tabindex="0">
       <bdi>{{ file.name }}</bdi> waits for its booking. Tabiki did not save it
       yet.
     </span>
