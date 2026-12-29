@@ -92,9 +92,13 @@ test('a question in the stop window leaves Notes above its answers', async ({
 
 async function reachNotes(page: Page, notes: Locator): Promise<void> {
   await tabTo(page, notes)
+  await expectMiddleInSight(notes)
+}
+
+async function expectMiddleInSight(control: Locator): Promise<void> {
   await expect
     .poll(() =>
-      notes.evaluate((field) => {
+      control.evaluate((field) => {
         const box = field.getBoundingClientRect()
         return field.contains(
           document.elementFromPoint(
@@ -105,6 +109,39 @@ async function reachNotes(page: Page, notes: Locator): Promise<void> {
       }),
     )
     .toBe(true)
+}
+
+for (const [width, height, size] of [
+  [390, 844, 100],
+  [320, 568, 312],
+] as const) {
+  test(`the button for all days stays in sight during the trip at ${size}%`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await fillPhone(page)
+    await page.clock.setFixedTime(new Date('2027-05-13T12:30:00Z'))
+    await page.goto(trip)
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = percent + '%'
+    }, size)
+    await expect(page.locator('.open-day')).toHaveCount(1)
+
+    const open = page.getByRole('button', { name: 'Open all days' })
+    const close = page.getByRole('button', { name: 'Close all days' })
+    await page.getByTestId('add-day').focus()
+    await page.keyboard.press('Tab')
+    await expect(open).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.open-day')).toHaveCount(7)
+    await expect(close).toBeFocused()
+    await expectMiddleInSight(close)
+    await page.keyboard.press('Space')
+    await expect(page.locator('.open-day')).toHaveCount(0)
+    await expect(open).toBeFocused()
+    await expectMiddleInSight(open)
+  })
 }
 
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
