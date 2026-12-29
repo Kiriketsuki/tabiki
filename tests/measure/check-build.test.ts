@@ -3,6 +3,28 @@ import { equal, match, ok, throws } from 'node:assert/strict'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { faultNames } from '../../src/shared/report-log.ts'
 import { checkBuild } from './check-build.ts'
+import { packageLine, readBuiltPaths } from './extra/packages.ts'
+import { readExtra } from './numbers.ts'
+
+void test('the package count covers the normal build, its worker and both shells', () => {
+  const paths = readBuiltPaths()
+  for (const name of [
+    'wa-sqlite',
+    '@fontsource/jetbrains-mono',
+    '@fontsource/source-sans-3',
+    'workbox-core',
+    'workbox-precaching',
+    'workbox-routing',
+    'workbox-strategies',
+    '@capacitor/android',
+    '@capacitor/ios',
+    '@capacitor/app',
+    '@capacitor/core',
+  ])
+    ok(paths.has('node_modules/' + name), name)
+  for (const name of ['workbox-build', '@capacitor/cli', 'vitest'])
+    ok(!paths.has('node_modules/' + name), name)
+})
 
 function checkLocations(folder: string) {
   const page = readFileSync(folder + '/index.html', 'utf8')
@@ -45,6 +67,20 @@ void test('each fault points to its line in the finished test build', () => {
 
 void test('the whole normal build excludes traces, including lazy chunks and the worker', () => {
   checkBuild('dist', false)
+})
+
+void test('the normal build counts a package inside MapLibre', () => {
+  const report = {
+    auditReportVersion: 2,
+    vulnerabilities: {
+      '@mapbox/unitbezier': {
+        severity: 'moderate',
+        nodes: ['node_modules/@mapbox/unitbezier'],
+      },
+    },
+  }
+  const line = packageLine(readBuiltPaths(), 1, JSON.stringify(report))
+  equal(readExtra(line).value, 1)
 })
 
 void test('the same check can find the exporter in the test build', () => {
