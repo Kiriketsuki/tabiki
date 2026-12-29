@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { Audit, isAndroidCrash } from '@test/app/links/audit'
+import { Audit, hasLinkActivity, isAndroidCrash } from '@test/app/links/audit'
 import {
   isIphoneCrash,
   TapLog,
@@ -11,6 +11,23 @@ import {
 const value = 'a'.repeat(16) + 'b'.repeat(11) + 'c'.repeat(16)
 
 describe('The check of the phone logs', () => {
+  it('recognises the exact link activity in the resolver and recent tasks', () => {
+    const store = 'app.tabiki'
+    const test = 'app.tabiki.test'
+    const full = '/app.tabiki.shell.LinkActivity'
+    const short = '/.shell.LinkActivity'
+    for (const name of [store + short, store + full, test + full]) {
+      const app = name.split('/')[0]
+      expect(hasLinkActivity(name + '\r\n', app)).toBe(true)
+      expect(hasLinkActivity('Intent { cmp=' + name + ' }', app)).toBe(true)
+      expect(hasLinkActivity(name, app === store ? test : store)).toBe(false)
+      expect(hasLinkActivity('other.' + name, app)).toBe(false)
+      expect(hasLinkActivity(name + 'Other', app)).toBe(false)
+    }
+    expect(hasLinkActivity(test + short, test)).toBe(false)
+    expect(hasLinkActivity(store + '/.shell.MainActivity', store)).toBe(false)
+  })
+
   it('accepts only the iPhone crash with this app, process and threads', () => {
     const app = 'app.tabiki.test'
     const details = {
