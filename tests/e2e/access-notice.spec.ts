@@ -51,7 +51,10 @@ type Reading = {
   flight: boolean
   painted: boolean
 }
-async function listen(page: Page, when: 'slow' | 'late' | 'drag' | 'zoom') {
+async function listen(
+  page: Page,
+  when: 'slow' | 'late' | 'drag' | 'zoom' | 'measure',
+) {
   if (when === 'slow')
     await page.route('https://tiles.openfreemap.org/**', async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -109,7 +112,8 @@ async function listen(page: Page, when: 'slow' | 'late' | 'drag' | 'zoom') {
         if (when === 'slow') requestAnimationFrame(tell)
         else if (when === 'late') setTimeout(tell, 1000)
         else if (when === 'drag') void map.once('dragstart', tell)
-        else void map.once('zoomstart', tell)
+        else if (when === 'zoom') void map.once('zoomstart', tell)
+        else Object.assign(window, { tellNotice: tell })
       }
       requestAnimationFrame(wait)
     })
@@ -228,6 +232,49 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       expect(saved.zoom).toBeCloseTo(chosen.zoom, 4)
     })
   }
+  test(
+    'an extra line in the credits before the notice ' + reducedMotion,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 664 })
+      await page.emulateMedia({ reducedMotion })
+      await listen(page, 'measure')
+      await importSample(page)
+      const margin = page.locator('.map-margin')
+      const first = await restingCamera(page)
+      const height = await margin.evaluate((node) => node.offsetHeight)
+      const top = () =>
+        margin.evaluate((node) => node.getBoundingClientRect().y)
+      const y = await top()
+      await margin.evaluate(
+        (node, px) => (node.style.minHeight = px + 'px'),
+        height + 48,
+      )
+      await expect.poll(top).toBeLessThan(y)
+      const added = await restingCamera(page)
+      await margin.evaluate((node) => node.style.removeProperty('min-height'))
+      await expect.poll(top).toBe(y)
+      const back = await restingCamera(page)
+      await page.evaluate(() =>
+        (window as unknown as { tellNotice: () => void }).tellNotice(),
+      )
+      await expect(
+        page.getByText('Tabiki now works without a signal.'),
+      ).toBeVisible()
+      const end = await restingCamera(page)
+      console.log(
+        'SPACE562',
+        reducedMotion,
+        first.zoom,
+        added.zoom,
+        back.zoom,
+        end.zoom,
+      )
+      expect(added.zoom).toBeLessThan(first.zoom)
+      expect(back.zoom).toBeCloseTo(first.zoom, 4)
+      expect(end.zoom).toBeLessThan(back.zoom)
+      expect(await savedPosition(page)).toBeNull()
+    },
+  )
 }
 /** One finger drags the map, as on a phone. Only Chromium has this gesture. */
 async function dragMap(page: Page): Promise<void> {

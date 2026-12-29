@@ -51,13 +51,14 @@ async function importSample(page: Page): Promise<void> {
   await page.waitForURL(`**${TRIP_PATH}`)
 }
 
-async function expectPortugal(page: Page): Promise<void> {
+async function expectPortugal(page: Page): Promise<number> {
   const camera = await restingCamera(page)
   expect(camera.lng).toBeGreaterThan(PORTUGAL.west)
   expect(camera.lng).toBeLessThan(PORTUGAL.east)
   expect(camera.lat).toBeGreaterThan(PORTUGAL.south)
   expect(camera.lat).toBeLessThan(PORTUGAL.north)
   expect(camera.zoom).toBeGreaterThan(4)
+  return camera.zoom
 }
 
 /** The margin of the map is above the trip sheet, so stops above it are above both. */
@@ -144,11 +145,12 @@ for (const { name, viewport } of SCREENS) {
 
     test('a resize and a new sheet height save nothing', async ({ page }) => {
       await importSample(page)
-      await expectPortugal(page)
+      const firstZoom = await expectPortugal(page)
 
       await page
         .getByRole('slider', { name: 'Drag to change the height' })
         .press('ArrowDown')
+      expect((await restingCamera(page)).zoom).toBeCloseTo(firstZoom, 4)
       await page.setViewportSize({
         width: viewport.width,
         height: viewport.height - 60,

@@ -248,6 +248,28 @@ describe('useMapCoreStore', () => {
     },
   )
 
+  it.each(['before', 'after'])(
+    'fits the first sheet measurement %s the map loads and then a notice',
+    (when) => {
+      const { map, store } = fakeMap(520)
+      const instance = map as unknown as MapLibreMap
+      store.detachMap()
+      store.setBottomInset(248, instance)
+      store.fitToCoordinates(STOPS, { atOnce: true }, instance)
+      if (when === 'after') store.attachMap(instance)
+      store.setBottomInset(308, instance)
+      if (when === 'before') store.attachMap(instance)
+      expect(map.fitBounds).toHaveBeenCalledTimes(2)
+      map.state.height = 479
+      store.setBottomInset(285)
+      expect(map.fitBounds).toHaveBeenCalledTimes(3)
+      expect(map.fitBounds.mock.calls.map(([, fit]) => fit.duration)).toEqual([
+        0, 0, 0,
+      ])
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
+
   it.each([
     ['a drag', { originalEvent: {} }],
     ['a zoom button', PERSON_MOVE],
