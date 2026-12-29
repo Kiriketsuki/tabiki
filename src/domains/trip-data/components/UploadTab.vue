@@ -2,6 +2,7 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import { ref } from 'vue'
+import { isPhoneApp } from '@/shared/phone-app'
 import { TripSize } from '@/lib/trkip-format/trip-size'
 import { adaptFiles } from '../adapters/file-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
@@ -87,10 +88,11 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 
 <template>
   <div class="upload-tab">
+    <!-- The phone can reduce the list to ZIP alone. readTripFiles checks each choice. -->
     <input
       ref="fileInputRef"
       type="file"
-      accept=".trkip,.trkip.md,.zip"
+      :accept="isPhoneApp() ? undefined : '.trkip,.trkip.md,.zip'"
       class="hidden"
       @change="onFileChange"
     />

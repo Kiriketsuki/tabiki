@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
@@ -31,6 +31,51 @@ async function choose(name: string, bytes: Uint8Array) {
   const data = wrapper.emitted('data')!.at(-1)![0] as Map<string, string> | null
   return { wrapper, data }
 }
+
+describe('trip files in the phone dialog', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the web filter and lets the phone offer files with unknown extensions', () => {
+    const accept = () =>
+      mount(UploadTab).get('input[type="file"]').attributes('accept')
+    expect(accept()).toBe('.trkip,.trkip.md,.zip')
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => false })
+    expect(accept()).toBe('.trkip,.trkip.md,.zip')
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    expect(accept()).toBeUndefined()
+  })
+
+  it('reads each loose trip suffix in the app', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    const trip = readFileSync(resolve(SAMPLE_DIR, 'trip.trkip'))
+    for (const name of ['trip.trkip', 'trip.trkip.md']) {
+      const { data } = await choose(name, trip)
+      expect(data?.get('trip.trkip')).toBe(trip.toString('utf8'))
+    }
+  })
+
+  it('refuses other files before reading any bytes', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    const text = vi.spyOn(FileReader.prototype, 'readAsText')
+    const bytes = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer')
+    try {
+      for (const name of ['ticket.pdf', 'trip.trkip.txt', '._trip.trkip']) {
+        const { data, wrapper } = await choose(name, APPLE_DOUBLE)
+        expect(data).toBeNull()
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+          'Tabiki cannot read this kind of file.',
+        )
+      }
+      expect(text).not.toHaveBeenCalled()
+      expect(bytes).not.toHaveBeenCalled()
+    } finally {
+      text.mockRestore()
+      bytes.mockRestore()
+    }
+  })
+})
 
 describe('zip upload', () => {
   it('counts only trip files in a ZIP, including Markdown', async () => {
