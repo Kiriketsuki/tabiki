@@ -85,9 +85,12 @@ Your friends install Tabiki for free. They need no developer account. You can fi
    Tap **Save changes** and **Create**. Tick the list. Enter the Tabiki support address for feedback. Tap **Save changes**.
    The test allows up to **100 people** including you.
 
-6. **Download the signed file from Release app in Firefox.** Sign in to GitHub. Open [Release app](https://github.com/Kiriketsuki/tabiki/actions/workflows/release-app.yml) and choose the run for this version.
-   If the report says **Android signing skipped**, you have no signed file from this run. The [first key](#set-up-signing-on-github) needs your separate approval.
-   Check the version, the commit and both phone results before you approve signing.
+6. **Choose how to sign.** The first key needs your separate approval. You can [sign by hand](#sign-the-android-file-by-hand) and go to step 7.
+   A program that uses your GitHub account with permission to approve [can also approve the job](https://docs.github.com/en/rest/actions/workflow-runs#review-pending-deployments-for-a-workflow-run).
+   If you choose [signing on GitHub](#set-up-signing-on-github), open [Release app](https://github.com/Kiriketsuki/tabiki/actions/workflows/release-app.yml) in Firefox. Sign in and choose the run for this version.
+   If the report says **Android signing skipped**, you have no signed file from this run.
+   Open the [history of main](https://github.com/Kiriketsuki/tabiki/commits/main/) separately. Find the commit that passed review. Open the commit at the top of the run and compare both full IDs.
+   Stop if the commit is missing or the IDs differ. Check the version and both phone results.
    Anyone who signs in to GitHub can [download the files](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) of this public project for 14 days. The private key stays out.
    Tap [Review deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments), select **play-upload** and tap **Approve and deploy**. That button allows only the signature.
    When the job passes, tap **tabiki-upload.aab** in the report. Keep that file for step 7.
@@ -169,7 +172,7 @@ By default, it stops there. The owner can approve a separate signature for Andro
 For a check without a release, run **Release app** by hand. Use these files only for the check.
 A version tag also starts the [public GitHub release](../.github/workflows/release.yml). Get the owner's approval before you push one.
 
-1. Choose a release tag on the commit that passed review. A tag such as `v1.0.0` gives both apps version `1.0.0`.
+1. Choose a release tag on the commit that passed review on `main`. A tag such as `v1.0.0` gives both apps version `1.0.0`.
 2. Open the run of **Release app** for that tag. Check the commit, version, build number and all phone tests.
 3. Download **tabiki-unsigned-android** and **tabiki-unsigned-iphone** within 14 days. Open the outer ZIP of each download.
 4. Compare each file with the SHA-256 value in the run summary. Stop if a value differs.
@@ -187,15 +190,18 @@ An ordinary push, a manual run or a missing fingerprint keeps the signing job of
 
 1. Make a new upload key on a private computer only after approval. Use a PKCS12 file, the alias `upload` and one password for both.
    Use RSA with at least 2048 bits and a life of at least 25 years. Keep two encrypted copies apart and save the password separately.
-2. [Limit release tags](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) to the owner. In GitHub, open [Settings > Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
-   Create `play-upload`. Under **Required reviewers**, choose the owner. Turn off the option for administrators to bypass the rules.
+2. Open **Settings > Rules > Rulesets > version tags**. Select [Restrict creations](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#restrict-creations) for `v*.*.*`. Keep the rules for updates and deletions.
+   Check the [Bypass list](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository). A role such as **Repository admin** lets everyone with that role create tags.
+   Save the rules. If you cannot limit access to the owner alone, leave signing off and sign by hand.
+   In [Settings > Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), create `play-upload`. Under **Required reviewers**, choose the owner. Turn off the option for administrators to bypass the rules.
    Choose **Selected branches and tags**. Add only a **Tag** rule for `v*.*.*`. Save the rules.
 3. In **Environment secrets** for `play-upload` only, add `PLAY_UPLOAD_KEYSTORE` with the file in Base64 and `PLAY_UPLOAD_PASSWORD` with its password.
    Never send these values in a message or put them in a repository secret, a file in Git or a log.
 4. Check the upload certificate against the private copy. Set [the repository variable](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables) `PLAY_UPLOAD_SHA256` last.
    Use the public SHA-256 fingerprint of the upload certificate, with 64 hex digits and no colons.
    [GitHub cannot test a secret in a job condition](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets). Clear the variable first to stop future signing jobs.
-5. For each tag, the workflow checks that the commit belongs to `main`. Before approval, compare it with the commit that passed review.
+5. A tag runs its own workflow and writes its own report. A tag outside `main` could omit the check.
+   Before approval, find the reviewed commit in the [history of main](https://github.com/Kiriketsuki/tabiki/commits/main/). Stop unless its full ID matches the run.
    The signing job takes only `tabiki-unsigned-android` from this run and compares the bundle with the reported SHA-256 value.
    It checks the certificate, signs a new file and checks each entry against the upload key. It runs no project or package code.
    The job removes the temporary key file before it saves `tabiki-upload.aab`. It keeps the original bundle too.

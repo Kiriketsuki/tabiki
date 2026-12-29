@@ -75,7 +75,10 @@ it('signs only the checked bundle from this tag in a separate job', () => {
   const { jobs } = workflow('release-app')
   expect(jobs.next.outputs?.sha256).toBe('${{ steps.report.outputs.sha256 }}')
   const gate = jobs.version.steps?.find((step) => step.id === 'check')
-  expect(gate?.env?.UPLOAD_READY).toBe("${{ vars.PLAY_UPLOAD_SHA256 != '' }}")
+  // Every tag needs the same check, even before the owner enables signing.
+  expect(gate?.env).not.toHaveProperty('UPLOAD_READY')
+  expect(gate?.run).not.toContain('UPLOAD_READY')
+  expect(gate?.run).toContain('if [[ "$GITHUB_REF_TYPE" == tag ]]; then')
   expect(gate?.run).toContain(
     'git merge-base --is-ancestor "$GITHUB_SHA" origin/main',
   )
