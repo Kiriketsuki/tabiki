@@ -2,7 +2,8 @@
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperButton } from '@/shared/ui/paper'
 import { ref } from 'vue'
-import { isAndroidApp } from '@/shared/phone-app'
+import { phoneKind } from '@/domains/today/maps-link'
+import { phonePlatform } from '@/shared/phone-app'
 import { TripSize } from '@/lib/trkip-format/trip-size'
 import { adaptFiles } from '../adapters/file-adapter'
 import { isTripEntry } from '../adapters/trip-entry'
@@ -24,6 +25,20 @@ const selectedFileName = ref<string | null>(null)
 const selectedFileSize = ref<number | null>(null)
 const readError = ref<ImportFileError | null>(null)
 let selection = 0
+
+// Android can reduce the extensions to ZIP alone. An empty list on iPhone
+// offers the camera, so ask Files for documents. readTripFiles checks the name.
+function tripFileTypes(): string | undefined {
+  const app = phonePlatform()
+  if (app === 'android') return
+  const types = '.trkip,.trkip.md,.zip'
+  if (
+    app === 'ios' ||
+    phoneKind(navigator.userAgent, navigator.maxTouchPoints) === 'iphone'
+  )
+    return types + ',application/octet-stream'
+  return types
+}
 
 function triggerFileInput() {
   fileInputRef.value?.click()
@@ -88,11 +103,10 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 
 <template>
   <div class="upload-tab">
-    <!-- Android can reduce the list to ZIP alone. readTripFiles checks each choice. -->
     <input
       ref="fileInputRef"
       type="file"
-      :accept="isAndroidApp() ? undefined : '.trkip,.trkip.md,.zip'"
+      :accept="tripFileTypes()"
       class="hidden"
       @change="onFileChange"
     />

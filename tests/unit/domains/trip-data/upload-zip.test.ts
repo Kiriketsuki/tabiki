@@ -43,49 +43,80 @@ describe('trip files in the phone dialog', () => {
       getPlatform: () => platform,
     })
 
-  it('omits the file filter only in the Android app', () => {
-    const accept = () =>
-      mount(UploadTab).get('input[type="file"]').attributes('accept')
-    const filter = '.trkip,.trkip.md,.zip'
+  const filter = '.trkip,.trkip.md,.zip'
+  const documents = filter + ',application/octet-stream'
+  const accept = () =>
+    mount(UploadTab).get('input[type="file"]').attributes('accept')
+
+  it('uses the native filter only in the matching app', () => {
     expect(accept()).toBe(filter)
     phone('android', false)
     expect(accept()).toBe(filter)
-    phone('ios')
+    phone('ios', false)
     expect(accept()).toBe(filter)
+    phone('ios')
+    expect(accept()).toBe(documents)
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
     expect(accept()).toBe(filter)
     phone('android')
     expect(accept()).toBeUndefined()
   })
 
-  it('reads each loose trip suffix in the app', async () => {
-    phone('android')
-    const trip = readFileSync(resolve(SAMPLE_DIR, 'trip.trkip'))
-    for (const name of ['trip.trkip', 'trip.trkip.md']) {
-      const { data } = await choose(name, trip)
-      expect(data?.get('trip.trkip')).toBe(trip.toString('utf8'))
-    }
-  })
+  it.each([
+    ['iPhone', 5, documents],
+    ['iPad', 5, documents],
+    ['Macintosh', 5, documents],
+    ['Macintosh', 0, filter],
+    ['Android', 5, filter],
+  ] as const)(
+    'offers trip files on the web on %s with %i touch points',
+    (userAgent, maxTouchPoints, expected) => {
+      vi.stubGlobal('navigator', { userAgent, maxTouchPoints })
+      expect(accept()).toBe(expected)
+    },
+  )
 
-  it('refuses other files before reading any bytes', async () => {
-    phone('android')
-    const text = vi.spyOn(FileReader.prototype, 'readAsText')
-    const bytes = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer')
-    try {
-      for (const name of ['ticket.pdf', 'trip.trkip.txt', '._trip.trkip']) {
-        const { data, wrapper } = await choose(name, APPLE_DOUBLE)
-        expect(data).toBeNull()
-        expect(wrapper.get('[role="alert"]').text()).toContain(
-          'Tabiki cannot read this kind of file.',
-        )
+  it.each(['android', 'ios'])(
+    'reads each loose trip suffix on %s',
+    async (platform) => {
+      phone(platform)
+      const trip = readFileSync(resolve(SAMPLE_DIR, 'trip.trkip'))
+      for (const name of ['trip.trkip', 'trip.trkip.md']) {
+        const { data } = await choose(name, trip)
+        expect(data?.get('trip.trkip')).toBe(trip.toString('utf8'))
       }
-      expect(text).not.toHaveBeenCalled()
-      expect(bytes).not.toHaveBeenCalled()
-    } finally {
-      text.mockRestore()
-      bytes.mockRestore()
-    }
-  })
+    },
+  )
+
+  it.each(['android', 'ios', 'iPhone browser'])(
+    'refuses other files before reading any bytes on %s',
+    async (platform) => {
+      if (platform === 'iPhone browser') {
+        vi.stubGlobal('navigator', { userAgent: 'iPhone', maxTouchPoints: 5 })
+      } else phone(platform)
+      const text = vi.spyOn(FileReader.prototype, 'readAsText')
+      const bytes = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer')
+      try {
+        for (const name of [
+          'photo.jpg',
+          'ticket.pdf',
+          'trip.trkip.txt',
+          '._trip.trkip',
+        ]) {
+          const { data, wrapper } = await choose(name, APPLE_DOUBLE)
+          expect(data).toBeNull()
+          expect(wrapper.get('[role="alert"]').text()).toContain(
+            'Tabiki cannot read this kind of file.',
+          )
+        }
+        expect(text).not.toHaveBeenCalled()
+        expect(bytes).not.toHaveBeenCalled()
+      } finally {
+        text.mockRestore()
+        bytes.mockRestore()
+      }
+    },
+  )
 })
 
 describe('zip upload', () => {

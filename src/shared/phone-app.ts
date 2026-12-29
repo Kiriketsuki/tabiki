@@ -18,8 +18,9 @@ export function isPhoneApp(): boolean {
   return shell()?.isNativePlatform?.() === true
 }
 
-export function isAndroidApp(): boolean {
-  return isPhoneApp() && shell()?.getPlatform?.() === 'android'
+/** Only the app supplies the platform of its native file dialog. */
+export function phonePlatform(): string | undefined {
+  return isPhoneApp() ? shell()?.getPlatform?.() : undefined
 }
 
 /** The first part of a link that a person sends to somebody else. */
