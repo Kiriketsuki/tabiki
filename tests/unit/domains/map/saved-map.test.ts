@@ -10,6 +10,7 @@ import {
   readTile,
   removeMap,
   tileKeyOf,
+  type SavedMap,
 } from '@/domains/map/services/saved-map'
 
 vi.mock('@/shared/db/persistent-storage', () => ({
@@ -216,9 +217,11 @@ it('retires only the previous copy after successful verification', async () => {
 })
 
 it('refuses malformed metadata and missing cache support', async () => {
-  await saveMap(trip, area, { request })
+  const map = await saveMap(trip, area, { request })
   const key = localStorage.key(0)!
   localStorage.setItem(key, '{')
+  const beside = [...stores.get(map.cache)!.keys()].at(-1)!
+  stores.get(map.cache)!.set(beside, new Response('{'))
   expect(await restoreMap(trip)).toBeNull()
   vi.stubGlobal('caches', undefined)
   await expect(saveMap(trip, area, { request })).rejects.toThrow()
@@ -288,6 +291,187 @@ it('blocks deletion during a download of that trip only', async () => {
     expect(await withMapAccess('other', () => Promise.resolve(true))).toBe(true)
   })
   expect(await withMapAccess(trip, () => Promise.resolve(true))).toBe(true)
+})
+
+describe('Issue 681: the phone ends the app just after "Map saved"', () => {
+  const list = 'tabiki:saved-map:' + trip
+  const names = () => [...stores.keys()]
+  /** The phone writes localStorage to its disk late. So an older list comes back. */
+  async function stopAfter<T>(work: () => Promise<T>): Promise<T> {
+    const onDisk = localStorage.getItem(list)
+    const result = await work()
+    if (onDisk === null) localStorage.removeItem(list)
+    else localStorage.setItem(list, onDisk)
+    return result
+  }
+  /** A cache can also stay when the phone ends the app during its delete. */
+  const copyOf = (map: SavedMap) => new Map(stores.get(map.cache))
+
+  it('finds the first map again and writes its list', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    expect(localStorage.getItem(list)).toBeNull()
+    expect(await restoreMap(trip)).toEqual(map)
+    expect(JSON.parse(localStorage.getItem(list)!)).toEqual(map)
+    expect((await readTile(map, map.tiles[0]))?.byteLength).toBe(3)
+  })
+
+  it('finds the first map for each part of the page that asks at the same time', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    expect(
+      await Promise.all([
+        restoreMap(trip),
+        restoreMap(trip, 'bodies'),
+        restoreMap(trip),
+      ]),
+    ).toEqual([map, map, map])
+  })
+
+  it('finds the new map after a second save', async () => {
+    const old = await saveMap(trip, area, { request })
+    const next = await stopAfter(() => saveMap(trip, area, { request }))
+    expect(JSON.parse(localStorage.getItem(list)!)).toEqual(old)
+    expect(names()).toEqual([next.cache])
+    expect(await restoreMap(trip)).toEqual(next)
+  })
+
+  it('takes the newer map when the older one is still there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) })
+    const old = await saveMap(trip, area, { request })
+    const tiles = copyOf(old)
+    vi.setSystemTime(Date.UTC(2026, 11, 2))
+    const next = await stopAfter(() => saveMap(trip, area, { request }))
+    vi.useRealTimers()
+    stores.set(old.cache, tiles)
+    expect(await restoreMap(trip)).toEqual(next)
+  })
+
+  it('takes the older map when the newer one lacks a tile', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) })
+    const old = await saveMap(trip, area, { request })
+    const tiles = copyOf(old)
+    vi.setSystemTime(Date.UTC(2026, 11, 2))
+    const next = await stopAfter(() => saveMap(trip, area, { request }))
+    vi.useRealTimers()
+    stores.set(old.cache, tiles)
+    const entries = stores.get(next.cache)!
+    entries.delete([...entries.keys()][0])
+    expect(await restoreMap(trip)).toEqual(old)
+  })
+
+  it('never takes a download that did not end', async () => {
+    const controller = new AbortController()
+    let left = new Map<string, Response>()
+    const progress = (done: number, total: number) => {
+      if (done < total) return
+      left = new Map([...stores.values()][0])
+      controller.abort()
+    }
+    await expect(
+      saveMap(trip, area, { request, progress, signal: controller.signal }),
+    ).rejects.toThrow()
+    expect(left.size).toBe(area.tiles.length)
+    stores.set(`tabiki-map-${trip}:${crypto.randomUUID()}`, left)
+    expect(await restoreMap(trip)).toBeNull()
+    expect(localStorage.getItem(list)).toBeNull()
+  })
+
+  it('repairs a damaged list from the one beside the tiles', async () => {
+    const map = await saveMap(trip, area, { request })
+    localStorage.setItem(list, '{')
+    expect(await restoreMap(trip)).toEqual(map)
+    expect(JSON.parse(localStorage.getItem(list)!)).toEqual(map)
+  })
+
+  it('refuses a list that belongs to another cache or trip', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    const entries = copyOf(map)
+    stores.clear()
+    stores.set(`tabiki-map-${trip}:${crypto.randomUUID()}`, entries)
+    stores.set(`tabiki-map-other:${crypto.randomUUID()}`, entries)
+    expect(await restoreMap(trip)).toBeNull()
+    expect(await restoreMap('other')).toBeNull()
+  })
+
+  it.each(['cancel', 'space'])(
+    'keeps the map when the next save ends with %s',
+    async (reason) => {
+      const map = await stopAfter(() => saveMap(trip, area, { request }))
+      const controller = new AbortController()
+      if (reason === 'space')
+        estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
+      await expect(
+        saveMap(trip, area, {
+          request,
+          progress: () => controller.abort(),
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow()
+      expect(names()).toEqual([map.cache])
+      expect(await restoreMap(trip)).toEqual(map)
+    },
+  )
+
+  it('offers the map when a person needs space', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    expect(await savedMaps()).toEqual([map])
+    expect(await removeMap(map)).toBe(true)
+    expect(names()).toEqual([])
+  })
+
+  it('keeps a removed map away when its list comes back', async () => {
+    const map = await saveMap(trip, area, { request })
+    expect(await stopAfter(() => removeMap(map))).toBe(true)
+    expect(localStorage.getItem(list)).not.toBeNull()
+    expect(await restoreMap(trip)).toBeNull()
+    expect(await savedMaps()).toEqual([])
+  })
+
+  it('removes an older copy too, so that it cannot come back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) })
+    const old = await saveMap(trip, area, { request })
+    const tiles = copyOf(old)
+    vi.setSystemTime(Date.UTC(2026, 11, 2))
+    const next = await saveMap(trip, area, { request })
+    vi.useRealTimers()
+    stores.set(old.cache, tiles)
+    expect(await removeMap(next)).toBe(true)
+    expect(names()).toEqual([])
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('leaves a running download alone when a person removes the map', async () => {
+    const map = await saveMap(trip, area, { request })
+    const running = `tabiki-map-${trip}:${crypto.randomUUID()}`
+    stores.set(running, new Map())
+    expect(await removeMap(map)).toBe(true)
+    expect(names()).toEqual([running])
+  })
+
+  it('keeps the map of a deleted trip away when its list comes back', async () => {
+    await saveMap(trip, area, { request })
+    await stopAfter(() => forgetTripMap(trip))
+    expect(localStorage.getItem(list)).not.toBeNull()
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('writes no list while another part deletes the map', async () => {
+    await stopAfter(() => saveMap(trip, area, { request }))
+    await withMapAccess(trip, async () => {
+      await restoreMap(trip)
+      expect(localStorage.getItem(list)).toBeNull()
+      await forgetTripMap(trip)
+    })
+    expect(localStorage.getItem(list)).toBeNull()
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('shows the map when the phone has no room for the list', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    expect(await restoreMap(trip)).toEqual(map)
+  })
 })
 
 describe('Issue 488: the key of a tile from its own address', () => {
