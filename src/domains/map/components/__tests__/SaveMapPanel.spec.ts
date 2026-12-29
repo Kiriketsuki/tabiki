@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import SaveMapPanel from '../SaveMapPanel.vue'
 import { selectArea } from '@/domains/map/services/saved-area'
 
@@ -17,6 +17,10 @@ const saved = {
   downloadBytes: 20_663_735,
   tiles: area.tiles,
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 it('shows the area, estimates, provider and limit before one save event', async () => {
   const panel = mount(SaveMapPanel, {
@@ -85,6 +89,23 @@ it.each([true, false])(
     expect(panel.text()).not.toContain('Ready for flight mode')
     expect(panel.text().includes('may remove')).toBe(!persistent)
     expect(panel.text().includes('Home Screen')).toBe(!persistent)
+  },
+)
+
+it.each([true, false])(
+  'warns in the phone app even for an old map, persistent=%s',
+  (persistent) => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    const panel = mount(SaveMapPanel, {
+      props: {
+        ...props,
+        state: { kind: 'saved', map: { ...saved, persistent } },
+      },
+    })
+    expect(panel.text()).toContain(
+      'This phone may remove the map to free space.',
+    )
+    expect(panel.text()).not.toContain('Home Screen')
   },
 )
 

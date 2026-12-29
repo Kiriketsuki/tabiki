@@ -152,6 +152,56 @@ for (const browser of ['this browser', 'Chrome before version 130']) {
   })
 }
 
+for (const loss of ['a tile before opening Today', 'the cache on return']) {
+  test(`Today notices the loss of ${loss} even when the list stays`, async ({
+    page,
+  }) => {
+    const requests = await serveTiles(page)
+    await noSignal(page)
+    await checkIn(page)
+    await page.goto('/settings')
+    await saveTiles(page, TRIP, [PORTO_HOTEL])
+    const openToday = () =>
+      page.getByRole('link', { name: 'Today', exact: true }).tap()
+    const onReturn = loss === 'the cache on return'
+    if (onReturn) {
+      await openToday()
+      await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+    }
+    const removed = await page.evaluate(
+      async ({ trip, onReturn }) => {
+        const name = (await caches.keys()).find((key) =>
+          key.startsWith(`tabiki-map-${trip}:`),
+        )
+        if (!name) throw new Error('The map is missing before the test.')
+        if (onReturn) return caches.delete(name)
+        const cache = await caches.open(name)
+        const [tile] = await cache.keys()
+        return cache.delete(tile)
+      },
+      { trip: TRIP, onReturn },
+    )
+    expect(removed).toBe(true)
+    if (onReturn)
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange')),
+      )
+    else await openToday()
+
+    await expect
+      .soft(figure(page))
+      .toContainText('No signal. Save the map on the Plan page next time.')
+    if (onReturn)
+      await figure(page).screenshot({
+        path: 'pictures/today-after-map-loss.png',
+      })
+    expect(requests).toEqual([])
+    await signalReturns(page)
+    await expect(offer(page)).toBeVisible()
+    await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
+  })
+}
+
 test('without a signal and without a saved map the box gives the reason', async ({
   page,
 }) => {
