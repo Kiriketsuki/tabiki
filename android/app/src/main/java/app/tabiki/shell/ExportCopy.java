@@ -42,8 +42,8 @@ final class ExportCopy {
     /** Some folders return an old document. Never open it for writing or remove it. */
     static boolean isEmpty(Document document) {
         try {
-            long size = document.size();
-            if (size >= 0) return size == 0;
+            if (document.size() > 0) return false;
+            // Require an empty stream even when the size says zero.
             try (InputStream input = document.read()) {
                 return input.read() == -1;
             }
