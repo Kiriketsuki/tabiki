@@ -33,7 +33,7 @@ interface RouteRepositoryContract {
   saveComputed: RouteRepository['saveComputed']
   findByTripId(tripId: string): Promise<PersistedRoute[]>
   upsert(route: PersistedRoute): Promise<PersistedRoute>
-  upsertMany?(routes: readonly GuardedRouteUpsert[]): Promise<void>
+  upsertMany(routes: readonly GuardedRouteUpsert[]): Promise<void>
   markStale(ids: readonly string[], stale: boolean): Promise<void>
   deleteMany(ids: readonly string[]): Promise<void>
 }
@@ -522,22 +522,12 @@ export const useRouteLayerStore = defineStore('route-layer', () => {
       if (ready.length === 0) return activeFlush
 
       activeFlush = activeFlush.then(async () => {
-        if (repository.upsertMany) {
-          const isStored = await storeLine(repository.upsertMany(ready))
-          if (currentTripId === tripId) {
-            for (const { route: savedRoute } of ready) {
-              if (isStored) unsavedRoutes.delete(savedRoute.id)
-              // The person can open another trip while the phone still tries to write.
-              else unsavedRoutes.set(savedRoute.id, savedRoute)
-            }
-          }
-        } else {
+        const isStored = await storeLine(repository.upsertMany(ready))
+        if (currentTripId === tripId) {
           for (const { route: savedRoute } of ready) {
-            const isStored = await storeLine(repository.upsert(savedRoute))
-            if (currentTripId === tripId) {
-              if (isStored) unsavedRoutes.delete(savedRoute.id)
-              else unsavedRoutes.set(savedRoute.id, savedRoute)
-            }
+            if (isStored) unsavedRoutes.delete(savedRoute.id)
+            // The person can open another trip while the phone still tries to write.
+            else unsavedRoutes.set(savedRoute.id, savedRoute)
           }
         }
       })
