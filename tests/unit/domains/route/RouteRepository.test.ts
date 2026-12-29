@@ -168,6 +168,39 @@ describe('RouteRepository', () => {
     })
   })
 
+  describe('upsertMany()', () => {
+    it('persists multiple routes in a single executeBatch call', async () => {
+      await repo.upsertMany([
+        {
+          route: sampleRoute,
+          from: { lat: 35.6762, lng: 139.6503 },
+          to: { lat: 35.6895, lng: 139.6917 },
+        },
+        {
+          route: {
+            ...sampleRoute,
+            id: 'japan-2026:item-2:item-3',
+            from_item_id: 'item-2',
+            to_item_id: 'item-3',
+          },
+          from: { lat: 35.6895, lng: 139.6917 },
+          to: { lat: 35.71, lng: 139.81 },
+        },
+      ])
+
+      expect(adapter.executeBatch).toHaveBeenCalledTimes(1)
+      const [statements] = vi.mocked(adapter.executeBatch).mock.calls[0]
+      expect(statements).toHaveLength(2)
+      expect(statements[0].sql).toMatch(/ON CONFLICT\(id\) DO UPDATE SET/)
+      expect(statements[0].sql).toMatch(/location_lat/)
+    })
+
+    it('is a no-op for an empty list', async () => {
+      await repo.upsertMany([])
+      expect(adapter.executeBatch).not.toHaveBeenCalled()
+    })
+  })
+
   describe('deleteMany()', () => {
     it('deletes a batch of routes by id', async () => {
       await repo.deleteMany(['r1', 'r2'])
