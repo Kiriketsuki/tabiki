@@ -4,7 +4,7 @@ import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { clock, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
-import { findActiveTrip, findNearTrips } from '../active-trip'
+import { findNearTrips } from '../near-trips'
 import { rememberTrips, type ComingTrip } from '../today-tab'
 import { useTestDayStore } from './test-day-store'
 
@@ -72,7 +72,13 @@ function rememberTrip(
     // Each page change asks. A whole trip takes 0.7 seconds in WebKit.
     if (key === known?.key) return known.slug
     const slugs = near.slugs.filter((slug) => !onlySlug || slug === onlySlug)
-    const slug = await findActiveTrip(db, slugs, now, zone)
+    // Load timezone lookup data only when a trip is near today.
+    const slug =
+      slugs.length > 0
+        ? await (
+            await import('../active-trip')
+          ).findActiveTrip(db, slugs, now, zone)
+        : undefined
     known = { key, slug }
     return slug
   }

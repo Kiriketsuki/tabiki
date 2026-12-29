@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { formatShortDate } from '@/shared/date-helpers'
 import { rememberOpener } from '@/shared/ui/use-focus-return'
 import { FULL_PHONE, SAVE_ADVICE } from '@/shared/db/storage-full'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
@@ -33,16 +34,13 @@ async function open(): Promise<void> {
 
 async function loadMaps() {
   try {
-    const [{ savedMaps }, { format }] = await Promise.all([
-      import('@/domains/map/services/saved-map'),
-      import('date-fns'),
-    ])
+    const { savedMaps } = await import('@/domains/map/services/saved-map')
     const maps = await savedMaps()
     const trips = db && new TripRepository(db)
     choices.value = await Promise.all(
       maps.map(async (map) => {
         const trip = await trips?.findById(map.trip).catch(() => null)
-        const date = format(new Date(map.savedAt), 'EEE d MMM yyyy')
+        const date = formatShortDate(new Date(map.savedAt))
         return { map, label: (trip?.name ?? 'Saved map') + ' · ' + date }
       }),
     )
