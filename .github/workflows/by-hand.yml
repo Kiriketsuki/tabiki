@@ -148,6 +148,11 @@ jobs:
           npm run build
           echo 'CHECK_USUAL=yes' >> "$GITHUB_ENV"
 
+      # Use the same single scenario as in the ready check.
+      - name: Select a numbered trip pin by name
+        if: inputs.branch == 'task/562-access-for-each-person' && inputs.files == 'trips-canvas.spec.ts' && matrix.browser == 'chromium'
+        run: npx tsx tests/steps/run-cucumber.ts features/trip/trips-list-filters.feature:22
+
       - name: Run the test files
         run: |
           read -ra files <<< "$FILES"
