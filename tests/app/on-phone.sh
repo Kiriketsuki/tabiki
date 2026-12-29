@@ -60,6 +60,7 @@ run_part() {
     walk)
       run_test tests/app/android.ts &&
         run_test tests/app/android-start.ts "$apk" &&
+        run_test tests/app/android-restore.ts &&
         run_test tests/app/android-lost-page.ts
       ;;
     database) run_test tests/app/android-database.ts ;;

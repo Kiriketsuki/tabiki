@@ -1,4 +1,4 @@
-import { deepEqual, equal, ok, throws } from 'node:assert/strict'
+import { deepEqual, equal, throws } from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { browsers, steps, summarize, type Run } from './numbers.ts'
@@ -30,33 +30,52 @@ function run(id: number, time = 100, faults = 0): Run {
 const trials = Array.from({ length: 10 }, (_, i) => run(i + 1, 96 + i))
 const past = Array.from({ length: 6 }, (_, i) => run(20 + i))
 
-void test('the recorded trials cover all core measures and distinguish one delay from two', () => {
+void test('the recorded timings cover three visits and distinguish one delay from two', () => {
   const file = new URL('./noise.json', import.meta.url)
   const profile = JSON.parse(readFileSync(file, 'utf8')) as ReturnType<
     typeof calibrate
   >
   const key = 'webkit.save.p95'
   const times = profile.ranges[key].values
-  function sample(id: number, time: number) {
+  const history = profile.runs.map((id, i) => {
     const result = run(id)
+    result.sha = profile.sha
+    for (const point of result.extra) {
+      const series = profile.ranges[point.name]
+      if (series) point.value = series.values[i]
+    }
     for (const name of browsers) {
-      result.browsers[name] = structuredClone(result.browsers[name])
+      const data = structuredClone(result.browsers[name])
+      result.browsers[name] = data
+      data.retryRate = profile.ranges[name + '.retries'].values[i]
+      data.offlineBytes = profile.ranges['offline.bytes'].values[i]
       for (const step of steps) {
-        const n = profile.ranges[[name, step, 'p50'].join('.')].n
-        ok(n !== undefined && Number.isSafeInteger(n) && n > 0)
-        result.browsers[name].steps[step].n = n
+        // Each of the three visits saves the import and one batch of 31 routes.
+        const n = step === 'save' || step === 'map.ready' ? 6 : 3
+        const median = profile.ranges[[name, step, 'p50'].join('.')]
+        const slow = profile.ranges[[name, step, 'p95'].join('.')]
+        equal(median.n, n)
+        equal(slow.n, n)
+        data.steps[step] = {
+          n,
+          p50: median.values[i],
+          p95: slow.values[i],
+        }
       }
     }
-    result.browsers.webkit.steps.save.p95 = time
     return result
+  })
+  for (const [i, current] of history.entries()) {
+    const quiet = judge(current, history.slice(0, i), profile)
+    if (i >= 6) deepEqual(quiet.missing, [])
+    deepEqual(quiet.watch, [])
+    deepEqual(quiet.alarms, [])
   }
-  const history = times.map((time, i) => sample(i + 1, time))
-  const quiet = judge(history.at(-1)!, history.slice(0, -1), profile)
-  deepEqual(quiet.missing, [])
-  deepEqual(quiet.alarms, [])
   const delay = Math.max(...times) * 10 + 1000
-  const once = sample(times.length + 1, delay)
-  const twice = sample(times.length + 2, delay)
+  const once = structuredClone(history.at(-1)!)
+  once.run++
+  once.browsers.webkit.steps.save.p95 = delay
+  const twice = { ...once, run: once.run + 1 }
   deepEqual(
     judge(once, history, profile).watch.map((p) => p.name),
     [key],
@@ -65,6 +84,8 @@ void test('the recorded trials cover all core measures and distinguish one delay
     judge(twice, [...history, once], profile).alarms.map((p) => p.name),
     [key],
   )
+  const recovered = { ...history.at(-1)!, run: twice.run }
+  deepEqual(judge(recovered, [...history, once], profile).alarms, [])
 })
 
 void test('calibration needs ten distinct runs of one commit with the same metrics', () => {
