@@ -92,6 +92,13 @@ test('each screen has names and enough contrast by day and by night', async ({
   const settings = page.getByRole('link', { name: 'Settings' })
   await expect(settings).toBeVisible()
   await page.evaluate(() => {
+    const answer = new Promise((resolve) => {
+      window.addEventListener(
+        'backup-ready',
+        () => resolve({ wasRestored: false, copy: 'at-apple' }),
+        { once: true },
+      )
+    })
     Object.assign(window, {
       androidBridge: {},
       Capacitor: {
@@ -102,8 +109,7 @@ test('each screen has names and enough contrast by day and by night', async ({
             methods: [{ name: 'state', rtype: 'promise' }],
           },
         ],
-        nativePromise: () =>
-          Promise.resolve({ wasRestored: false, copy: 'possible' }),
+        nativePromise: () => answer,
       },
     })
   })
@@ -153,16 +159,20 @@ test('each screen has names and enough contrast by day and by night', async ({
   await expect(licences).toBeFocused()
 
   // On the iPhone the backup note can arrive after a tap on Back.
-  // It adds more than a screen of text above the link at the largest size.
   await licences.tap()
   await back.tap()
   await expect(licences).toBeFocused()
-  await page.locator('main').evaluate((main) => {
+  await expect(licences).toBeInViewport({ ratio: 1 })
+  await page.locator('main').evaluate(async (main) => {
+    // Wait for focus to settle. WebKit does not keep the scroll anchor.
     main.style.setProperty('overflow-anchor', 'none')
+    await document.fonts.ready
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done())),
+    )
+    window.dispatchEvent(new Event('backup-ready'))
   })
-  await page.locator('#backup-title').evaluate((title) => {
-    title.style.paddingBlockEnd = '120vh'
-  })
+  await expect(page.getByText(/If the backup of your iPhone/)).toBeVisible()
   await expect(licences).toBeInViewport({ ratio: 1 })
   await expect(licences).toBeFocused()
 
