@@ -121,11 +121,24 @@ test('each screen has names and enough contrast by day and by night', async ({
   await settings.press('Enter')
   const licences = page.getByRole('link', { name: 'Open source licences' })
   await licences.press('Enter')
+  const back = button('Back to Settings')
+  await expect(back).toBeFocused()
+  const search = page.getByRole('searchbox', { name: 'Find a part or licence' })
+  await expect(search).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(search).toBeFocused()
   await page.locator('summary').filter({ hasText: 'Phone part' }).press('Enter')
   await check(
     'open source licences',
     page.getByText('Terms of the sample licence'),
   )
+  await back.press('Enter')
+  await expect(licences).toBeFocused()
+  await expect(licences).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(back).toBeFocused()
+  await page.goBack()
+  await expect(licences).toBeFocused()
 
   expect(faults).toEqual([])
 })
