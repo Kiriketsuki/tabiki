@@ -59,6 +59,7 @@ run_part() {
   case "$part" in
     walk)
       run_test tests/app/android.ts &&
+        run_test tests/app/android-choose.ts &&
         run_test tests/app/android-start.ts "$apk" &&
         run_test tests/app/android-delete.ts &&
         run_test tests/app/android-restore.ts &&

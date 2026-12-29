@@ -42,6 +42,7 @@ on:
       - tests/app/WorkLineTest.java
       - tests/app/android-signal-watch.js
       - tests/app/database/**
+      - tests/app/picker/**
       - tests/app/links/**
       - tests/app/update/**
       - src/app/phone-links.ts

@@ -19,10 +19,13 @@ async function shows(phone: AndroidDevice, item: AndroidSelector) {
 }
 
 /** These buttons belong to Android and do not appear in the web page. */
-export async function chooseDownloads(phone: AndroidDevice) {
+export async function chooseDownloads(
+  phone: AndroidDevice,
+  title: 'Save to' | 'Open from' = 'Save to',
+) {
   if (await shows(phone, { pkg: FILES, text: 'Downloads' })) return
   await phone.tap(roots, limit)
-  const drawer = { pkg: FILES, text: 'Save to' }
+  const drawer = { pkg: FILES, text: title }
   await phone.wait(drawer, limit)
   for (let attempt = 1; ; attempt++) {
     try {
@@ -40,6 +43,29 @@ export async function chooseDownloads(phone: AndroidDevice) {
     }
   }
   await phone.wait(roots, limit)
+}
+
+/** Android can show the last folder, Downloads or another provider. */
+export async function openDocument(
+  phone: AndroidDevice,
+  folder: string,
+  name: string,
+  picture: () => Promise<unknown>,
+) {
+  const file = { pkg: FILES, text: name }
+  if (!(await shows(phone, file))) {
+    const directory = { pkg: FILES, text: folder }
+    if (!(await shows(phone, directory)))
+      await chooseDownloads(phone, 'Open from')
+    await phone.tap(directory, limit)
+    await phone.wait(file, limit)
+  }
+  await picture()
+  const enabled = { ...file, enabled: true }
+  if (!(await shows(phone, enabled)))
+    throw new Error('Android Files disabled ' + name)
+  await phone.tap(enabled, limit)
+  await phone.wait(tabiki, limit)
 }
 
 export async function newDocument(phone: AndroidDevice, name: RegExp) {

@@ -40,6 +40,10 @@ for (const viewport of SIZES) {
       await page.getByRole('button', { name: 'New trip or import' }).tap()
       await page.getByRole('button', { name: 'Import a trip' }).tap()
 
+      await expect(page.locator('input[type=file]')).toHaveAttribute(
+        'accept',
+        '.trkip,.trkip.md,.zip',
+      )
       const picker = page.getByRole('button', { name: /Choose a file/ })
       const chooser = page.waitForEvent('filechooser')
       await picker.tap()
@@ -127,6 +131,53 @@ for (const viewport of SIZES) {
     })
   })
 }
+
+test.describe('The trip file list in an iPhone browser', () => {
+  test.use({
+    viewport: SIZES[0],
+    hasTouch: true,
+    isMobile,
+    userAgent: devices['iPhone 14'].userAgent,
+  })
+
+  test('asks for documents and refuses a photo before showing a trip', async ({
+    page,
+    browserName,
+  }) => {
+    await stubNetwork(page)
+    await page.goto('/import')
+    const input = page.locator('input[type=file]')
+    await expect(input).toHaveAttribute(
+      'accept',
+      '.trkip,.trkip.md,.zip,application/octet-stream',
+    )
+    const button = page.getByRole('button', { name: 'Choose a file' })
+    const chooser = page.waitForEvent('filechooser')
+    await button.tap()
+    await (
+      await chooser
+    ).setFiles({
+      name: 'photo.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from('x'),
+    })
+    await expect(page.getByRole('alert')).toContainText(
+      'Tabiki cannot read this kind of file.',
+    )
+    await expect(importButton(page)).toHaveCount(0)
+    await expect(button).toBeEnabled()
+    await page.screenshot({ path: `pictures/phone-file-${browserName}.png` })
+
+    const next = page.waitForEvent('filechooser')
+    await button.tap()
+    await (await next).setFiles('tests/fixtures/portugal-sample/trip.trkip')
+    await expect(
+      page.getByRole('heading', { name: 'Portugal Sample' }),
+    ).toBeVisible()
+    await expect(importButton(page)).toBeEnabled()
+    await page.screenshot({ path: `pictures/phone-preview-${browserName}.png` })
+  })
+})
 
 test.describe('A computer with a mouse', () => {
   test.use({ hasTouch: false })
