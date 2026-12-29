@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto'
 import type { Page } from 'playwright'
 import type { TracePage } from '../../tests/measure/browser.ts'
-import { choices, choose, detect, type Fault, type Trip } from './walk.ts'
+import {
+  choices,
+  choose,
+  detect,
+  drillSteps,
+  type Fault,
+  type Trip,
+} from './walk.ts'
 import { prepareDrill, tripChanged } from './drill.ts'
 
 const marker = 'Tabiki sample words'
@@ -214,15 +221,18 @@ export async function explore(
   }
   stage('walk')
 
-  const steps = !fault
-    ? 16
-    : ['early-save', 'lost-words', 'slow-step'].includes(fault)
-      ? 2
-      : 1
+  const steps = fault ? drillSteps(fault).length : 16
   for (let i = 0; i <= steps; i++) {
     // Allow the transition to settle before looking for a dead end.
     await page.waitForTimeout(350)
     if (fault && i === 1) await prepareDrill(page, fault, mode === 'plant')
+    if (fault === 'slow-step' && i === 2) {
+      const busy = await page
+        .locator('.explorer-drill')
+        .getAttribute('aria-busy')
+      if (busy !== String(mode === 'plant'))
+        throw new Error('Continue did not set the expected state')
+    }
     if (mode === 'plant' && i === 2 && fault === 'lost-words') {
       await page.locator('[data-drill]').evaluate((node) => {
         ;(node as HTMLInputElement).value = ''
@@ -287,6 +297,8 @@ export async function explore(
       }
       await page.waitForFunction(
         () => !document.querySelector('[aria-busy=true]'),
+        undefined,
+        { timeout: 8_000 },
       )
     } catch (error) {
       if (

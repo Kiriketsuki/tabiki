@@ -48,7 +48,8 @@ export async function prepareDrill(page: Page, fault: Fault, plant: boolean) {
     await field.evaluate((node) => node.setAttribute('data-drill', ''))
     return
   }
-  await host.evaluate(
+  // Headless UI treats a tap outside DialogPanel as a request to close the form.
+  await host.locator('form').evaluate(
     (element, { fault, plant }) => {
       const panel = document.createElement('div')
       panel.className = 'explorer-drill ' + fault

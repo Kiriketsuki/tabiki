@@ -1,4 +1,4 @@
-import { equal, ok } from 'node:assert/strict'
+import { deepStrictEqual, equal, ok } from 'node:assert/strict'
 import {
   appendFileSync,
   copyFileSync,
@@ -10,6 +10,7 @@ import {
 import {
   checkWords,
   descriptions,
+  drillSteps,
   faults,
   repeat,
   samePath,
@@ -111,7 +112,7 @@ export function confirmDrill(
   repaired: Trip,
 ) {
   equal(trial.fault, fault)
-  ok(trial.path.length > 0 && trial.words[0] === 'Edit trip')
+  deepStrictEqual(trial.words, drillSteps(fault))
   ok(repeat(trial, replay), 'Playwright did not repeat ' + fault)
   ok(
     !repaired.fault && samePath(trial, repaired),

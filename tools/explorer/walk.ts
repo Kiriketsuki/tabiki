@@ -11,6 +11,13 @@ export type Fault = keyof typeof descriptions
 export const faults = Object.keys(descriptions) as Fault[]
 export type Engine = 'chromium' | 'blood' | 'playwright'
 
+export function drillSteps(fault: Fault) {
+  if (fault === 'slow-step') return ['Edit trip', 'Continue']
+  if (fault === 'early-save' || fault === 'lost-words')
+    return ['Edit trip', 'Type words']
+  return ['Edit trip']
+}
+
 // Only these fixed words may appear in the report. Never keep text from a trip.
 export const actionNames: readonly string[] = [
   'Edit trip',

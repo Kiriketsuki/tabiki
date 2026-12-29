@@ -40,7 +40,7 @@ run_visit() {
     node tools/explorer/visit.ts "$driver" "$seed" "$mode" "$fault" > "$dir.log" 2>&1 || status=$?
   echo "Visit $label ended with code $status."
   if [[ $status -ne 0 && $driver == playwright ]]; then
-    grep -Eo 'ERR_[A-Z_]{2,64}|[A-Za-z]+Error:|Timeout [0-9]+ms exceeded' "$dir.log" | head -10 || true
+    grep -Eo 'ERR_[A-Z_]{2,64}|[A-Za-z]+Error:|Timeout [0-9]+ms exceeded|^Stage [a-z]+, steps [0-9]+, fault [a-z-]+$' "$dir.log" | head -10 || true
   fi
   return "$status"
 }

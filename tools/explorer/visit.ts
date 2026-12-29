@@ -107,6 +107,10 @@ try {
   )
   stage = 'complete'
 } finally {
+  if (engine === 'playwright' && stage !== 'complete')
+    console.log(
+      `Stage ${stage}, steps ${trial.path.length}, fault ${trial.fault ?? 'none'}`,
+    )
   await browser?.close().catch(() => {})
   trace.site.close()
   // Each container runs once, so the peak covers Node and the browser together.
