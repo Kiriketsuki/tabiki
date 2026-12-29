@@ -64,7 +64,25 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const) {
         await installSeededDb(page,seedOf(sampleTrip()))
         await page.clock.install({time:instantAt('2027-05-01','13:30','Europe/Lisbon')})
         await page.goto('/trips/portugal-sample')
-        await page.getByRole('button',{name:/^Day 2\b/}).tap()
+        const choose=page.getByRole('button',{name:/^Day 2\b/})
+        await choose.waitFor({state:'attached'})
+        await page.evaluate(()=>document.fonts.ready)
+        await page.waitForTimeout(350)
+        const panel=page.getByRole('tabpanel')
+        if(stage==='before'&&width===320&&size===312){
+          const available=await panel.evaluate(el=>el.clientHeight)
+          if(available===0){
+            for(const colorScheme of ['light','dark'] as const){
+              await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+              await page.waitForTimeout(200)
+              const prefix=['pictures/river/'+stage,width,size,colorScheme,'blocked'].join('-')
+              await page.screenshot({path:prefix+'.png'})
+              writeFileSync(prefix+'.json',JSON.stringify({...await see(page),blocked:true}))
+            }
+            return
+          }
+        }
+        await choose.tap({timeout:8000})
         const stops=page.locator('.open-day__stops button')
         await stops.first().waitFor()
         await page.evaluate(()=>document.fonts.ready)
