@@ -78,20 +78,31 @@ async function count(page: Page, id: string) {
   }, id)
 }
 
-async function home(page: Page) {
-  adb('input', 'keyevent', 'KEYCODE_HOME')
-  await expect.poll(() => page.evaluate(() => document.hidden)).toBe(true)
-}
+type Close = 'stop' | 'home' | 'later'
 
-async function close(page: Page, how: 'stop' | 'home' | 'later') {
-  if (how !== 'stop') await home(page)
+/** A web view under inspection can report a visible page even on the home screen. */
+async function close(how: Close) {
+  if (how !== 'stop') {
+    adb('input', 'keyevent', 'KEYCODE_HOME')
+    await expect
+      .poll(
+        () =>
+          adb('dumpsys', 'activity', 'activities')
+            .split('\n')
+            .some((line) =>
+              /ResumedActivity.*[\w.]*launcher[\w.]*\//i.test(line),
+            ),
+        { timeout: 15_000 },
+      )
+      .toBe(true)
+  }
   if (how === 'later') await wait(10_000)
   stopApp()
 }
 
-async function first(how: 'stop' | 'home' | 'later') {
+async function start() {
   adb('pm', 'clear', APP)
-  let page = await openApp(phone)
+  const page = await openApp(phone)
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(
     page.getByRole('button', { name: 'Restore', exact: true }),
@@ -103,9 +114,14 @@ async function first(how: 'stop' | 'home' | 'later') {
   })
   await store(page)
   await run(page, 'deleteOne')
+  return page
+}
+
+async function first(how: Close) {
+  let page = await start()
   const before = await count(page, 'portugal-sample')
   await picture('one-' + how)
-  await close(page, how)
+  await close(how)
   page = await openApp(phone)
   await expect(page.locator('[data-trip-id="second"]')).toBeVisible()
   const after = await count(page, 'portugal-sample')
@@ -114,20 +130,7 @@ async function first(how: 'stop' | 'home' | 'later') {
   return { page, after }
 }
 
-try {
-  await startFlightMode()
-  const samples = []
-  for (const how of ['stop', 'home'] as const) {
-    const sample = await first(how)
-    samples.push(sample.after)
-    stopApp()
-  }
-  const last = await first('later')
-  let page = last.page
-  samples.push(last.after)
-  console.log(
-    'OK  A cancel keeps both trips. The delete removes only the first.',
-  )
+async function last(page: Page, how: Close) {
   await page.evaluate(() => {
     if (navigator.onLine) throw new Error('The samples need flight mode.')
     // No account and no shared trip. This empty test session only shows the extra choice.
@@ -158,7 +161,7 @@ try {
   // A start clears an old camera file too. Place this one after the start.
   adb('su', '0', 'touch', folder + '/' + leftover, folder + '/keep.jpg')
   expect(photos()).toEqual([leftover, 'keep.jpg'])
-  await picture('question')
+  await picture('question-' + how)
   const answer = page
     .getByRole('group', { name: 'Delete all trips?' })
     .getByRole('button', { name: 'Delete all trips' })
@@ -171,29 +174,46 @@ try {
     'OK  Delete all trips clears the ticket and camera folders and keeps the other picture.',
   )
 
-  await close(page, 'later')
+  await close(how)
   page = await openApp(phone)
-  await run(page, 'afterDelete')
   const lastFiles = await count(page, 'second')
   const names = await page.evaluate(() =>
     ['tabiki.lastBackupTrips', 'tabiki:planner-session'].map((name) =>
       Number(localStorage.getItem(name) !== null),
     ),
   )
-  console.log('Last sample', JSON.stringify({ lastFiles, names }))
+  console.log('Last sample ' + how, JSON.stringify({ lastFiles, names }))
+  await picture('empty-' + how)
+  await run(page, 'afterDelete')
   expect(names).toEqual([0, 0])
-  await picture('empty')
+  expect(lastFiles.caches).toBe(0)
+  expect(lastFiles.tiles).toBe(0)
+  expect(lastFiles.map).toBe(0)
   console.log(
     'OK  No trip, ticket, small picture or map came back after a restart.',
   )
-  for (const result of [...samples, lastFiles]) {
-    expect(result.caches).toBe(0)
-    expect(result.tiles).toBe(0)
-    expect(result.map).toBe(0)
+}
+
+try {
+  await startFlightMode()
+  const failures: unknown[] = []
+  for (const how of ['stop', 'home', 'later'] as const) {
+    try {
+      const { page, after } = await first(how)
+      // Separate the first two last-trip checks from the single-trip restarts.
+      if (how !== 'later') stopApp()
+      await last(how === 'later' ? page : await start(), how)
+      expect(after.caches).toBe(0)
+      expect(after.tiles).toBe(0)
+      expect(after.map).toBe(0)
+    } catch (error) {
+      failures.push(error)
+      await picture('fault-' + how).catch(() => undefined)
+    } finally {
+      stopApp()
+    }
   }
-} catch (error) {
-  await picture('fault').catch(() => undefined)
-  throw error
+  if (failures.length) throw new AggregateError(failures, 'Check each restart.')
 } finally {
   await phone.close()
   flightMode('disable')
