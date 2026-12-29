@@ -194,16 +194,24 @@ test('Issue 519: no store holds a trace of a trip after the delete', async ({
   await answer.click()
   const question = page.getByRole('group', { name: 'Delete all trips?' })
   await expect(question).toContainText('Your settings stay.')
-  await answer.click()
+  await Promise.all([
+    page.waitForEvent('load', { timeout: 20_000 }),
+    other.waitForEvent('load', { timeout: 20_000 }),
+    answer.click(),
+  ])
 
+  await expect(page.getByLabel('Choose a backup')).toBeEnabled()
   await expect(other.getByText('Arrive in Lisbon')).toHaveCount(0, {
     timeout: 20_000,
   })
+  // Opening a cache or database during the delete can create it again.
+  // Wait for the last cache name to go before reading every store.
   await expect
-    .poll(async () => lines(await allStores(page).catch(() => 'portugal')), {
+    .poll(() => page.evaluate(() => caches.keys()), {
       timeout: 20_000,
     })
-    .toEqual([])
+    .not.toContainEqual(expect.stringMatching(TRIP_WORDS))
+  expect(lines(await allStores(page))).toEqual([])
   await page.goto('/')
   await expect(page.getByText('No trips yet.')).toBeVisible()
   await other.goto('/')

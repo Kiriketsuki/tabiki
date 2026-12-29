@@ -1,11 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterView,
+  type Router,
+} from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsView from '@/app/views/SettingsView.vue'
 import type { PlannerSession } from '@/domains/sharing/services/share-store'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
+import * as backupFile from '@/domains/trip-data/adapters/backup-file'
 import { FilesLeftError } from '@/shared/db/delete-databases'
+import * as phone from '@/shared/phone-app'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
 import { pressWhenReady } from '@test/helpers/ready-button'
@@ -24,16 +32,19 @@ function deleted(): Partial<IDBOpenDBRequest> {
   return request
 }
 
-async function openSettings() {
+async function openSettings(router?: Router) {
   const { db, sql } = await sampleDevice()
   const server = new ShareServer()
   const store = new FakeShareStore(server)
   const save = vi.fn()
   const sharing = createSharing(db, store, { load: () => SESSION, save })
   await sharing.publisher.publish('portugal-sample')
-  const wrapper = mount(SettingsView, {
-    global: { provide: { [DB_KEY]: db, [SHARING_KEY]: sharing } },
-  })
+  const provide = { [DB_KEY]: db, [SHARING_KEY]: sharing }
+  const wrapper = router
+    ? mount(RouterView, {
+        global: { provide, plugins: [router], stubs: { PhoneCopyWords: true } },
+      })
+    : mount(SettingsView, { global: { provide } })
   const press = (label: string) =>
     pressWhenReady(() =>
       wrapper.findAll('button').find((each) => each.text() === label),
@@ -44,7 +55,18 @@ async function openSettings() {
     await press('Delete all trips')
     await press('Delete all trips')
   }
-  return { wrapper, server, store, sql, save, wipe, press, question }
+  return {
+    wrapper,
+    server,
+    store,
+    sql,
+    save,
+    wipe,
+    press,
+    question,
+    db,
+    sharing,
+  }
 }
 
 describe('a wipe of the database', () => {
@@ -154,6 +176,83 @@ describe('a wipe of the database', () => {
     await press('Delete all trips')
     await vi.waitFor(() => expect(deleteDatabase).toHaveBeenCalledTimes(1))
   })
+
+  it.each(['a tap', 'Forward', 'a read error'])(
+    'keeps the second question in Settings during a slow stop with %s',
+    async (way) => {
+      vi.spyOn(phone, 'isPhoneApp').mockReturnValue(true)
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          {
+            path: '/settings',
+            component: SettingsView,
+            props: (to) => ({ licences: to.query.show === 'licences' }),
+          },
+        ],
+      })
+      const address = '/settings?show=licences'
+      await router.push('/settings')
+      await router.push(address)
+      router.back()
+      await flushPromises()
+      const { wrapper, store, db, sharing, wipe, press, question } =
+        await openSettings(router)
+      const link = () => wrapper.find(`a[href="${address}"]`).exists()
+      expect(link()).toBe(true)
+      const stop = Promise.withResolvers<void>()
+      const before = store.requests
+      store.delay = stop.promise
+      store.online = false
+      await wipe()
+      await vi.waitFor(() => expect(store.requests).toBeGreaterThan(before))
+      expect(link()).toBe(false)
+      const done = vi.fn()
+      router.afterEach(done)
+      if (way === 'Forward') router.forward()
+      else await router.push(address)
+      await vi.waitFor(() => expect(done).toHaveBeenCalled())
+      expect(router.currentRoute.value.fullPath).toBe('/settings')
+      if (way === 'a read error') {
+        const execute = db.execute.bind(db)
+        vi.spyOn(db, 'execute').mockImplementation((sql, params) =>
+          sql === 'SELECT id, name FROM trips'
+            ? Promise.reject(new Error('Could not read the trip names.'))
+            : execute(sql, params),
+        )
+      }
+      stop.resolve()
+      if (way === 'a read error') {
+        await vi.waitFor(() =>
+          expect(wrapper.text()).toContain(
+            'Tabiki could not delete the trips.',
+          ),
+        )
+      } else {
+        await vi.waitFor(() => expect(question()).toContain('Portugal Sample'))
+        await press('Keep my trips')
+      }
+      await vi.waitFor(() => expect(link()).toBe(true))
+      expect(deleteDatabase).not.toHaveBeenCalled()
+      const buttons = wrapper.findAll('.settings__backup button')
+      expect(buttons).toHaveLength(2)
+      for (const button of buttons)
+        expect(button.attributes('disabled')).toBeUndefined()
+      await sharing.publisher.savePlannerName('portugal-sample', 'Sample')
+      const saving = Promise.withResolvers<'shared'>()
+      const save = vi
+        .spyOn(backupFile, 'saveBackup')
+        .mockReturnValue(saving.promise)
+      await press('Back up everything')
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+      expect(link()).toBe(false)
+      await router.push(address)
+      expect(router.currentRoute.value.fullPath).toBe('/settings')
+      saving.resolve('shared')
+      await vi.waitFor(() => expect(link()).toBe(true))
+      wrapper.unmount()
+    },
+  )
 
   it('Issue 512: says that the links ended when the delete fails after that', async () => {
     const { wrapper, wipe } = await openSettings()

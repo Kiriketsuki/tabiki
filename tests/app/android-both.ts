@@ -12,6 +12,7 @@ import {
 ignoreClosedConnections()
 const phone = await connect()
 const { test, store } = phoneApps
+const SCREEN_MS = 5000
 
 /** Both copies have the same trip ID. Only the names differ. */
 async function importTrip(appId: string, name: string): Promise<void> {
@@ -35,6 +36,8 @@ async function checkTrip(appId: string, own: string, other: string) {
   const list = page.locator('.field-journal')
   await expect(list.getByRole('button', { name: own })).toBeVisible()
   await expect(list.getByRole('button', { name: other })).toHaveCount(0)
+  // Android can still show "Loading trips" after the page has both answers.
+  await page.waitForTimeout(SCREEN_MS)
   await phone.screenshot({ path: `app-check/${appId}.png` })
   stopApp(appId)
   console.log(`OK  Only ${own} came back in ${appId}`)

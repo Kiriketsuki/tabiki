@@ -280,6 +280,61 @@ test('the group opens the link, reads the trip and cannot change it', async ({
   })
 })
 
+test('a friend takes the link from the web to a fresh copy and gets one trip', async ({
+  browser,
+}) => {
+  const firestore = new Firestore()
+  const planner = await browser.newPage()
+  await firestore.connect(planner)
+  const link = await publish(planner)
+  const writes = firestore.writes
+  const web = await browser.newPage()
+  await web.addInitScript(() => {
+    let saved = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText(text: string) {
+          saved = text
+          return Promise.resolve()
+        },
+        readText: () => Promise.resolve(saved),
+      },
+    })
+  })
+  await firestore.connect(web)
+  await web.goto(link)
+  await web.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(web.getByText('Shared with you')).toBeVisible()
+  await expect(web.getByText(/Published .* Checked/)).toBeVisible()
+  await web.getByRole('button', { name: 'Copy link' }).tap()
+  const copied = await web.evaluate(() => navigator.clipboard.readText())
+  expect(copied === link).toBe(true)
+  const address = web.url()
+
+  // The app has its own database. Both pages use this same reader.
+  const fresh = await browser.newPage()
+  await firestore.connect(fresh)
+  await fresh.goto(SITE)
+  await fresh.getByRole('link', { name: 'Open a shared trip' }).tap()
+  await fresh.getByLabel('Link to the trip').fill(copied)
+  firestore.fault = 'no signal'
+  await fresh.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(fresh.getByText('There is no signal')).toBeVisible()
+  firestore.fault = null
+  await fresh.getByRole('button', { name: 'Try again' }).tap()
+  await expect(fresh.getByText('Shared with you')).toBeVisible()
+  expect(fresh.url() === address).toBe(true)
+  await fresh.goto(link)
+  await fresh.getByRole('button', { name: 'Open trip' }).tap()
+  await expect(fresh.getByText('Shared with you')).toBeVisible()
+  expect(fresh.url() === address).toBe(true)
+  await fresh.getByRole('link', { name: 'Trips' }).tap()
+  await expect(fresh.locator('[data-trip-id^="shared-"]')).toHaveCount(1)
+  await expect(web.getByText('Shared with you')).toBeVisible()
+  expect(firestore.writes).toBe(writes)
+  expect(firestore.asked.join().includes(link.split('#')[1])).toBe(false)
+})
+
 test('the days keep their place while the line of the shared trip loads', async ({
   browser,
 }) => {

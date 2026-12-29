@@ -123,6 +123,14 @@ export const DATABASE_RULES: readonly Rule[] = [
     },
   },
   {
+    name: 'keeps two booking codes and names the price it skips',
+    async check({ db }) {
+      await new MigrationRunner(db).run(migrations)
+      const { checkImportedValues } = await import('./import-values')
+      await checkImportedValues(db)
+    },
+  },
+  {
     name: 'runs a trigger with several statements',
     async check({ db }) {
       await db.execute(`CREATE TRIGGER count_changes AFTER INSERT ON rule_stops

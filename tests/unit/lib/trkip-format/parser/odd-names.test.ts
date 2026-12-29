@@ -114,8 +114,13 @@ describe('a file that cannot be read', () => {
     expect(error).toMatchObject({ file: 'day-1.trkip', line: 10 })
   })
 
-  it('gives the line of a field with a wrong value', () => {
+  it('reads a number in a stop name as text', () => {
     const content = [...DAY_HEAD, '    name: 5', '---', ''].join('\n')
+    expect(stopNames(day(content))).toEqual(['5'])
+  })
+
+  it('gives the line of a field with a wrong value', () => {
+    const content = [...DAY_HEAD, '    name: {place: 5}', '---', ''].join('\n')
     const [error] = parseFolder(day(content)).validation.errors
     expect(error).toMatchObject({ code: 'MISSING_NAME', line: 10 })
   })

@@ -1,6 +1,7 @@
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
+import { MAX_TRIP_DAYS, tripDays } from '@/domains/itinerary/utils/trip-length'
 import { instantAt, isTimeZone } from '@/shared/clock'
-import { resolveZones } from './time-zones'
+import { datedDays, resolveZones } from './time-zones'
 import { buildTimeline, firstDate, isTimed } from './timeline'
 import type { TodayTrip } from './timeline'
 
@@ -33,13 +34,11 @@ export function isTestOver({ startedAt }: TestDay, realNow: number): boolean {
   return Math.abs(realNow - startedAt) >= TEST_ENDS_AFTER_MS
 }
 
-/** The day before the trip, because Today opens on it, and each day of the trip. */
+/** A shared trip can span more days than a person can import. */
 export function testDates(start: string, end: string): readonly string[] {
-  const dates = [addDaysISO(start, -1)]
-  for (let date = start; date <= end; date = addDaysISO(date, 1)) {
-    dates.push(date)
-  }
-  return dates
+  const days = Math.max(0, Math.min(tripDays(start, end), MAX_TRIP_DAYS))
+  // Today also opens on the day before the trip.
+  return Array.from({ length: days + 1 }, (_, i) => addDaysISO(start, i - 1))
 }
 
 /** The moment when a clock at the place of the trip shows this date and time. */
@@ -73,7 +72,7 @@ function zoneOn(
     const { zone, endZone = zone, end } = started
     return end <= instantAt(date, time, endZone) ? endZone : zone
   }
-  const lastDay = trip.days
+  const lastDay = datedDays(trip.days)
     .filter((day) => day.date <= date)
     .sort((a, b) => a.date.localeCompare(b.date))
     .at(-1)
