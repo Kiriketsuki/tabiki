@@ -126,8 +126,14 @@ try {
   })
 
   await step('Check space, concurrent saves and the private copy', async () => {
-    await page.evaluate(checkExportCleanup)
-    expect(adb('ls', `/data/data/${APP}/cache`)).not.toContain('tabiki-exports')
+    const cache = () => adb('ls', `/data/data/${APP}/cache`)
+    expect(await page.evaluate(checkExportCleanup)).toBe('reload')
+    expect(cache()).toContain('tabiki-exports')
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible()
+    expect(cache()).not.toContain('tabiki-exports')
+    expect(await page.evaluate(checkExportCleanup)).toBe('ready')
+    expect(cache()).not.toContain('tabiki-exports')
   })
 
   await step('Import the made-up trip', async () => {

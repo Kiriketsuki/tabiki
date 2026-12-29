@@ -158,6 +158,17 @@ it.each([
   unchanged()
 })
 
+it('still offers a ticket with an unusual type from an import', async () => {
+  phone.saveExport.mockResolvedValue({ result: 'cancelled' })
+  await saveFile(new File([], 'ticket.txt') as unknown as Blob, 'ticket.txt', {
+    type: 'text/plain; charset=utf-8',
+  })
+  expect(phone.beginExport).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'application/octet-stream' }),
+  )
+  unchanged()
+})
+
 it('does not turn a missing save dialog into a browser download', async () => {
   phone.saveExport.mockRejectedValue(new Error('private folder/ticket.pdf'))
   await expect(saveBackup(new Uint8Array([1]))).rejects.toThrow(

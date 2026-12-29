@@ -188,7 +188,10 @@ async function walk(): Promise<void> {
     return say(SAID.save)
   }
   if (phase === 'setup') {
-    await checkExportCleanup()
+    if ((await checkExportCleanup()) === 'reload') {
+      location.reload()
+      return
+    }
     say('STEP The phone checked space, concurrent saves and the private copy')
     await restoreBackup()
     say('STEP The trip and its ticket are in the app')

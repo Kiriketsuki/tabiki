@@ -18,6 +18,22 @@ export async function checkExportCleanup() {
     type: 'application/pdf',
     size: 3,
   }
+  const note = 'walk:unfinished-copy'
+  const old = sessionStorage.getItem(note)
+  if (!old) {
+    await files.beginExport(first)
+    await files.appendExport({ id: first.id, piece: 'YQ==' })
+    sessionStorage.setItem(note, first.id)
+    return 'reload'
+  }
+  sessionStorage.removeItem(note)
+  if (
+    await files.appendExport({ id: old, piece: 'YQ==' }).then(
+      () => true,
+      () => false,
+    )
+  )
+    throw new Error('The copy of the old page stayed open after a reload.')
   const other = { ...first, id: crypto.randomUUID() }
   // The test asks about the free space. It never allocates this much.
   const full = await files
@@ -55,4 +71,5 @@ export async function checkExportCleanup() {
     )
   )
     throw new Error('The private copy stayed after Delete all trips.')
+  return 'ready'
 }

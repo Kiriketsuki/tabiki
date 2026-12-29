@@ -83,11 +83,14 @@ it.each([
   ['cancelled', 'No backup was saved.'],
   ['full', 'Free some space'],
   ['left', 'Delete the incomplete file'],
+  ['old', 'Choose a new name'],
   ['private', 'Tabiki could not remove its private copy'],
   ['failed', 'Tabiki could not save'],
 ])('explains %s without the app frame', async (answer, message) => {
   if (answer === 'left')
     phone.saveExport.mockRejectedValue({ code: 'INCOMPLETE' })
+  else if (answer === 'old')
+    phone.saveExport.mockRejectedValue({ code: 'NEW_NAME' })
   else if (answer === 'private')
     phone.discardExport.mockRejectedValue({ code: 'CLEANUP' })
   else if (answer === 'full')

@@ -17,13 +17,16 @@ public final class ExportCopyTest {
         private boolean closed;
         private boolean deleted;
         private boolean read;
+        private boolean opened;
 
         Folder(String fault) {
             this.fault = fault;
         }
 
         public OutputStream open() throws IOException {
-            if (fault.equals("open")) throw new IOException();
+            opened = true;
+            if (fault.equals("open") || fault.equals("old")) throw new IOException();
+            bytes.reset();
             return new OutputStream() {
                 @Override public void write(int b) throws IOException {
                     if (fault.equals("write") && bytes.size() > 100_000) throw new IOException();
@@ -36,7 +39,11 @@ public final class ExportCopyTest {
             };
         }
 
-        public long size() {
+        public long size() throws IOException {
+            if (!opened) {
+                if (fault.equals("unreadable")) throw new IOException();
+                return fault.equals("old pipe") ? -1 : bytes.size();
+            }
             if (!closed) throw new AssertionError("Size came before close");
             if (fault.equals("unknown") || fault.equals("short read")) return -1;
             if (fault.equals("short") || fault.equals("refuse delete")) return bytes.size() - 1;
@@ -57,6 +64,18 @@ public final class ExportCopyTest {
 
     public static void main(String[] args) throws IOException {
         for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
+        for (String kind : new String[]{"old", "old pipe", "unreadable"}) {
+            Folder target = new Folder(kind);
+            byte[] before = {4, 8, 15, 16};
+            target.bytes.write(before);
+            try {
+                ExportCopy.write(() -> new ByteArrayInputStream(FILE), FILE.length, target);
+                throw new AssertionError("The old file changed: " + kind);
+            } catch (IOException expected) {
+                if (target.opened || target.deleted || !Arrays.equals(before, target.bytes.toByteArray()))
+                    throw new AssertionError("The save touched an older file: " + kind);
+            }
+        }
         for (String kind : new String[]{"size", "unknown"}) {
             Folder target = new Folder(kind);
             ExportCopy.write(() -> new ByteArrayInputStream(FILE), FILE.length, target);
