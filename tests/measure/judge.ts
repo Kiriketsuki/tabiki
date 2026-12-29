@@ -11,6 +11,7 @@ import {
 } from './numbers.ts'
 
 type Range = {
+  n?: number
   min: number
   median: number
   max: number
@@ -18,15 +19,16 @@ type Range = {
   values: number[]
 }
 type Profile = { sha: string; runs: number[]; ranges: Record<string, Range> }
-type Finding = Extra & {
+type Point = Extra & { n?: number }
+type Finding = Point & {
   limit: number
   baseline?: number
   previous?: number
 }
 
 function measures(run: Run) {
-  const points = new Map<string, Extra>()
-  function put(point: Extra) {
+  const points = new Map<string, Point>()
+  function put(point: Point) {
     ok(
       !points.has(point.name) &&
         Number.isFinite(point.value) &&
@@ -37,8 +39,11 @@ function measures(run: Run) {
   for (const name of browsers) {
     const data = run.browsers[name]
     for (const step of steps) {
+      const { n } = data.steps[step]
+      ok(Number.isSafeInteger(n) && n > 0, 'Invalid timing sample count')
       for (const stat of ['p50', 'p95'] as const) {
         put({
+          n,
           name: [name, step, stat].join('.'),
           value: data.steps[step][stat],
           unit: 'ms',
@@ -88,13 +93,14 @@ export function calibrate(trials: Run[]): Profile {
   const samples = ordered.map(measures)
   ok(samples.every((set) => set.size === samples[0].size))
   const ranges: Profile['ranges'] = {}
-  for (const [name, { unit }] of samples[0]) {
+  for (const [name, { unit, n }] of samples[0]) {
     const values = samples.map((set) => {
       const metric = set.get(name)
       ok(metric && metric.unit === unit, 'Measure the same things in each run.')
       return metric.value
     })
     ranges[name] = {
+      ...(n === undefined ? {} : { n }),
       min: Math.min(...values),
       median: distribution(values).p50,
       max: Math.max(...values),
@@ -149,14 +155,19 @@ export function judge(current: Run, history: Run[], profile: Profile) {
     }
     const noise = profile.ranges[name]
     const prior = previous?.get(name)
+    // A batch and many separate writes measure different work, even in the same unit.
     const values = past.flatMap((run) => {
       const old = run.get(name)
-      return old?.unit === unit && old.limit === null ? [old.value] : []
+      return old?.unit === unit && old.n === point.n && old.limit === null
+        ? [old.value]
+        : []
     })
     if (
       !noise ||
       noise.unit !== unit ||
+      noise.n !== point.n ||
       prior?.unit !== unit ||
+      prior.n !== point.n ||
       prior.limit !== null ||
       values.length < 5
     ) {
