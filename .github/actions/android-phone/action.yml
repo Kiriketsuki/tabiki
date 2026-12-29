@@ -33,7 +33,9 @@ runs:
         ram-size: 4096M
         # The faster swiftshader_indirect ended the emulator itself, or never let it end.
         # Issue 470 holds the tests.
-        emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+        emulator-options: >-
+          -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          ${{ inputs.part == 'walk' && '-camera-back emulated' || '' }}
         # A phone of 411 x 903 dp. The default screen is very small.
         pre-emulator-launch-script: |
           sed -i -E '/^hw\.lcd\.|^skin\./d' ~/.android/avd/test.avd/config.ini

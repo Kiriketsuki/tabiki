@@ -1,4 +1,4 @@
-"""Check the app's answers in the source and in the archive for a real phone."""
+"""Check the privacy answers in the source, the simulator app and the archive."""
 import json
 import os
 import plistlib
@@ -31,6 +31,12 @@ def privacy(folder):
         check(field["NSPrivacyCollectedDataTypePurposes"],
               ["NSPrivacyCollectedDataTypePurposeAppFunctionality"], "purpose")
     info = read_plist(folder / "Info.plist")
+    camera = info.get("NSCameraUsageDescription")
+    if not isinstance(camera, str) or not camera.strip():
+        raise ValueError("The iPhone needs a reason to open the camera for a booking.")
+    for key in info:
+        if key.startswith(("NSMicrophone", "NSLocation")):
+            raise ValueError(f"Tabiki does not need {key}.")
     check("CFBundleURLTypes" in info, False, "a custom URL scheme")
     check("tabiki-check" in repr(info), False, "the simulator scheme")
     check("ITSAppUsesNonExemptEncryption" in info, False, "the owner's export decision")
@@ -56,6 +62,11 @@ def archive(path):
     print("Tabiki for iPhone", info["CFBundleShortVersionString"], info["CFBundleVersion"])
 
 
-privacy(Path("ios/App/App"))
-if len(sys.argv) > 1:
+if len(sys.argv) == 1:
+    privacy(Path("ios/App/App"))
+elif len(sys.argv) == 3 and sys.argv[1] == "--app":
+    privacy(Path(sys.argv[2]))
+elif len(sys.argv) == 2:
     archive(Path(sys.argv[1]))
+else:
+    sys.exit("Use iphone-archive.py [--app App.app | Tabiki.xcarchive]")

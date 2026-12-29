@@ -427,6 +427,65 @@ try {
     await page.getByRole('button', { name: 'Back to Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   })
+
+  await step(
+    'Cancel a photo and keep the next one after a restart',
+    async () => {
+      await openBooking(page)
+      const files = page.locator('[data-file-row]')
+      const takePhoto = page.getByRole('button', { name: 'Take photo' })
+      const limit = { timeout: START_LIMIT }
+      // The flight already has the Japanese ticket and the file from an email.
+      await expect(files).toHaveCount(2, limit)
+      // The camera has its own window. Wait for its buttons on the phone.
+      const shutter = {
+        res: 'com.android.camera2:id/shutter_button',
+        enabled: true,
+      }
+      await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await picture('9-camera')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+      await phone.wait({ pkg: APP }, limit)
+      await expect(files).toHaveCount(2, limit)
+      await expect(
+        page.getByText('Tabiki could not save the file'),
+      ).toHaveCount(0)
+
+      await takePhoto.click()
+      await phone.tap(shutter, limit)
+      await phone.tap(
+        { res: 'com.android.camera2:id/done_button', enabled: true },
+        limit,
+      )
+      await expect(files).toHaveCount(3, limit)
+      // The small picture loads when its row comes into view.
+      const row = files.filter({ hasText: /\.jpg\b/i })
+      await row.scrollIntoViewIfNeeded()
+      const filename = await row
+        .getByRole('img')
+        .evaluate(async (image: HTMLImageElement) => {
+          await image.decode()
+          return image.alt
+        })
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-booking-photo')
+
+      stopApp()
+      page = await openApp(phone)
+      await openBooking(page)
+      await page
+        .getByRole('button', { name: `Open ${filename}`, exact: true })
+        .click()
+      const photo = page
+        .getByRole('dialog')
+        .getByRole('img', { name: filename })
+      await photo.evaluate((image: HTMLImageElement) => image.decode())
+      await expect(photo).toBeVisible(limit)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-photo-after-restart')
+    },
+  )
 } catch (error) {
   await picture('fault').catch(() => undefined)
   throw error

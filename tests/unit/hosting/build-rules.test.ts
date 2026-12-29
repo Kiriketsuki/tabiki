@@ -123,7 +123,13 @@ it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
     // The same Mac builds the app and then runs the simulator.
     const steps = jobs.iphone.steps ?? []
     expect(steps.find((step) => step.id === 'phone')?.if).toBe(phoneRun)
-    const calls = steps.filter((step) => step.run?.includes('tests/app/iphone'))
+    // The package check must run even on a draft. Only the walks need a phone.
+    const check = 'python3 tests/app/iphone-archive.py --app "$app"'
+    const checks = steps.filter((step) => step.run?.includes(check))
+    expect(checks.map((step) => step.if)).toEqual([undefined])
+    const calls = steps.filter((step) =>
+      step.run?.replace(check, '').includes('tests/app/iphone'),
+    )
     expect(calls.map((step) => step.if)).toEqual(
       ['links', 'stores', 'database', 'database', 'walk', 'lost-page'].map(
         (part) =>

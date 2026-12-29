@@ -24,6 +24,7 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
+      - tests/app/iphone-archive.py
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/links/**
@@ -103,6 +104,7 @@ jobs:
           PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
         run: |
           app=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          python3 tests/app/iphone-archive.py --app "$app"
           python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
           cmp "$app/public/web-licences.json" build/licences/web.json
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
