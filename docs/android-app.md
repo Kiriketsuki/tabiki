@@ -24,6 +24,8 @@ The test app starts empty, and the trips in the web app stay where they are. To 
 3. [Test the update](phone-tests.md#the-test-app-behind-the-link) over the app that stands behind the link.
 4. Run **Test App** again. Write the number of the first run into the field. This run puts exactly the tested app behind the link.
 
+The second run stops when the app is not newer than the one behind the link. Android refuses an app with a lower build number as an update. With an equal number, nobody could tell two builds apart. For a wanted step back, choose **older**. A phone with the newer app then keeps it.
+
 Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
 
 The workflow **Android App** makes another build for the checks of a pull request. It has a new key for each run, so never install it on a real phone.

@@ -14,6 +14,10 @@ on:
         description: The number in the address of a good run. Its app goes behind the link. Leave this empty to build a new app.
         type: string
         default: ''
+      older:
+        description: Allow an app that is not newer than the one behind the link. No phone with the newer app can install it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +25,11 @@ permissions:
 concurrency:
   group: test-app
   cancel-in-progress: false
+
+# This shell also stops when a command before a pipe fails.
+defaults:
+  run:
+    shell: bash
 
 env:
   RELEASE: test-app
@@ -210,6 +219,42 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "$FILE" | tee certificate.txt
           grep -q "certificate SHA-256 digest: $CERTIFICATE\$" certificate.txt
+
+      # Android refuses a lower number. An equal one would give two apps the same name here.
+      - name: Compare the build with the app behind the link
+        env:
+          OLDER: ${{ inputs.older }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          build_of() {
+            local build
+            if ! build=$("$tools/aapt2" dump badging "$1" | sed -n "1s/.* versionCode='\([0-9]*\)'.*/\1/p") ||
+              [[ ! "$build" =~ ^[0-9]+$ ]]; then
+              echo "::error::The app $1 gave no build number." >&2
+              return 1
+            fi
+            echo "$build"
+          }
+          next=$(build_of "$FILE")
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          files=''
+          if grep -Fxq "$RELEASE" <<< "$releases"; then
+            files=$(gh release view "$RELEASE" --json assets --jq '.assets[].name')
+          fi
+          if ! grep -Fxq "$FILE" <<< "$files"; then
+            echo "No app stands behind the link yet. This app: build $next." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release download "$RELEASE" --pattern "$FILE" --output now.apk
+          now=$(build_of now.apk)
+          echo "Behind the link: build $now. This app: build $next." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$next" -gt "$now" ]; then exit 0; fi
+          if [ "$OLDER" = true ]; then
+            echo '::warning::This app is not newer. Android refuses it on a phone with a higher build number.'
+          else
+            echo '::error::This app is not newer than the one behind the link. Choose "older" for a step back.'
+            exit 1
+          fi
 
       - name: Put the app behind its link
         run: |
