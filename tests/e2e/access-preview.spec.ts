@@ -124,6 +124,31 @@ test('the same update after a slow page and a lost signal',async({page:p})=>{
   await expect(bar).toBeVisible()
   expect.soft(await bar.boundingBox()).toEqual(first)
 })
+async function readColour(page:Page, issues:Array<{id:string,nodes:Array<{target:unknown[],failureSummary?:string}>}>){
+  const choices=issues.filter(f=>f.id==='color-contrast'||f.id==='label-content-name-mismatch').flatMap(f=>f.nodes.map(n=>[f.id,n.target.join(' '),n.failureSummary?.trim().slice(0,165)]))
+  return page.evaluate(rows=>rows.map(([rule,where,why])=>{
+    let element
+    try{element=document.querySelector(where!)}catch{}
+    if(!element)return {rule,where,why}
+    const tag=(e:Element)=>[e.tagName,e.classList[0]].filter(Boolean).join('.')
+    const ink=getComputedStyle(element)
+    const box=element.getBoundingClientRect()
+    const layers=[]
+    const flags=new Set<string>()
+    for(let e:Element|null=element;e;e=e.parentElement){
+      const style=getComputedStyle(e)
+      if(style.opacity!=='1')flags.add('opacity '+style.opacity)
+      if(style.backgroundImage!=='none')flags.add('picture '+tag(e))
+      if(style.mixBlendMode!=='normal')flags.add('mixed '+tag(e))
+      if(style.backgroundColor!=='rgba(0, 0, 0, 0)')layers.push([tag(e),style.backgroundColor])
+      if(style.visibility!=='visible')flags.add('hidden')
+      if(style.filter!=='none')flags.add('filter')
+    }
+    const seen=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)
+    const covered=seen?(element.contains(seen)?null:tag(seen)):'outside'
+    return {rule,where,why,part:tag(element),ink:ink.color,fill:ink.getPropertyValue('-webkit-text-fill-color'),size:ink.fontSize,weight:ink.fontWeight,layers,flags:Array.from(flags),covered}
+  }),choices)
+}
 async function shape(page:Page) {
   await settle(page)
   return page.evaluate(() => {
@@ -257,6 +282,7 @@ async function measure(page:Page,name:string) {
     report[colorScheme] = {
       before,after:await palette(),
       violations:violations.map(v=>({id:v.id,impact:v.impact,tags:v.tags,places:v.nodes.slice(0,10).map(n=>[n.target,n.failureSummary])})),
+      colours:await readColour(page,incomplete),
       incomplete:incomplete.map(v=>[v.id,v.nodes.length]),
       shape:await shape(page)
     }

@@ -46,7 +46,7 @@ async function see(page:Page) {
     }
   })
 }
-const cases=[[320,568,312],[390,844,312],[565,800,312],[320,568,200],[664,320,100],[390,664,100],[320,568,100],[565,800,100],[568,320,200]] as const
+const cases=[[320,568,312],[390,844,312],[565,800,312],[320,568,200],[390,844,200],[565,800,200],[664,320,100],[390,664,100],[320,568,100],[565,800,100],[568,320,200]] as const
 for (const [stage,port] of [['before',4174],['after',4173]] as const) {
   if (stage==='before'&&!process.env.CHECK_USUAL) continue
   test.describe('day '+stage,()=>{

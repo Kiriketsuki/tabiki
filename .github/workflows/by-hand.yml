@@ -80,7 +80,7 @@ jobs:
       # Use the two functions that the phone calls after a ticket arrives.
       # This step affects only the copy of the app for the one browser check below.
       - name: Supply a ticket from another app for the access check
-        if: inputs.branch == 'task/562-access-for-each-person' && (inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts lost-ticket-names.spec.ts' || inputs.files == 'access-usual.spec.ts access-focus-day.spec.ts')
+        if: inputs.branch == 'task/562-access-for-each-person' && (contains(inputs.files, 'access-every.spec.ts') || inputs.files == 'access-last.spec.ts map-access.spec.ts access-incoming.spec.ts lost-ticket-names.spec.ts' || inputs.files == 'access-usual.spec.ts access-focus-day.spec.ts')
         run: |
           cat > "$RUNNER_TEMP/562-events" <<'TICKET'
 
