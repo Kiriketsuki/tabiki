@@ -203,6 +203,46 @@ for (const loss of ['a tile before opening Today', 'the cache on return']) {
   })
 }
 
+test('the signal goes away while Today checks a missing tile', async ({
+  page,
+}) => {
+  const requests = await serveTiles(page)
+  await checkIn(page)
+  await page.goto('/settings')
+  await saveTiles(page, TRIP, [PORTO_HOTEL])
+  await page.evaluate(() => {
+    const match = Cache.prototype.match
+    Cache.prototype.match = async function (key, options) {
+      if (typeof key !== 'string' || !key.includes('/__map/'))
+        return match.call(this, key, options)
+      Cache.prototype.match = match
+      await new Promise<void>((resume) => {
+        document.documentElement.dataset.checkingTile = 'yes'
+        window.addEventListener('test:missing-tile', () => resume(), {
+          once: true,
+        })
+      })
+      return undefined
+    }
+  })
+  await openToday(page)
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-checking-tile',
+    'yes',
+  )
+  await expect(page.locator('.today-map__pin')).toBeVisible()
+  await expect(offer(page)).toHaveCount(0)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => false })
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('test:missing-tile'))
+  })
+  await expect(figure(page)).toContainText(
+    'No signal. Save the map on the Plan page next time.',
+  )
+  expect(requests).toEqual([])
+})
+
 test('without a signal and without a saved map the box gives the reason', async ({
   page,
 }) => {
