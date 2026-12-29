@@ -41,7 +41,7 @@ async function saveMaps() {
   }
 }
 
-async function check(left: Copies) {
+async function checkFiles(left: Copies) {
   if (navigator.onLine) throw new Error('The delete walk needs flight mode.')
   const files = phoneFiles()
   await checkCopies(left, {
@@ -49,6 +49,13 @@ async function check(left: Copies) {
     get: files.get,
     paths: files.paths,
   })
+}
+
+/** Check the surviving files before any map check or a new install. */
+export const checkKeptFiles = () => checkFiles('second')
+
+async function check(left: Copies) {
+  await checkFiles(left)
   const maps = new Set(
     (await caches.keys()).filter((name) => name.startsWith('tabiki-map-')),
   )

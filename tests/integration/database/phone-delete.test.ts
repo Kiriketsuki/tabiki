@@ -32,6 +32,12 @@ it('can tell the tickets and pictures of the two trips apart after a delete', as
     for (const path of files.keys())
       if (path.startsWith('sample-flight-out/')) files.delete(path)
     await check('second')
+    // After a restart the trip can still have its row but lose a ticket or a small picture.
+    for (const [path, bytes] of files) {
+      files.set(path, new Blob([new Uint8Array(bytes.size)]))
+      await expect(check('second')).rejects.toThrow()
+      files.set(path, bytes)
+    }
     sql.exec("UPDATE bookings SET confirmation_code = 'other'")
     await expect(check('second')).rejects.toThrow()
 

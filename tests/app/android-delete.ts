@@ -88,6 +88,7 @@ async function first(how: Close) {
   await close(how)
   page = await openApp(phone)
   await expect(page.locator('[data-trip-id="second"]')).toBeVisible()
+  await run(page, 'checkKeptFiles')
   const after = await count(page, 'portugal-sample')
   const kept = await count(page, 'second')
   console.log('Sample ' + how, JSON.stringify({ before, after, kept }))
