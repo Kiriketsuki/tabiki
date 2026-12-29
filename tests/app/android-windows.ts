@@ -12,7 +12,10 @@ const WINDOW_MS = 1500
 
 const findWindow = () => systemWindow(adb('dumpsys', 'window', 'windows'))
 
-/** The log keeps each fault of our app, also when its window is gone already. */
+/**
+ * Our app can freeze between the last look and the tap. The log names it then. This look
+ * comes only after a window, so it does not find each older fault.
+ */
 function expectNoFrozenTabiki(): void {
   const fault = adb(
     "logcat -d | grep -E 'ANR in (Window[{][0-9a-f]+ u0 )?app[.]tabiki' || true",
