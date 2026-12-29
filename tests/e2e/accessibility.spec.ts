@@ -96,9 +96,27 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('today', page.locator('.today-next'))
   await page.goto(trip)
   await check('plan', page.locator('.open-day__stops button').first())
+  await button('By hour').click()
+  await check('by hour', page.locator('.plan-hour-column').first())
+  await button('Whole trip').click()
+  await check('whole trip', page.locator('.plan-trip-overview'))
+  await button('By day').click()
+  await button('Find a place').click()
+  const tools = page.getByRole('region', { name: 'Find a place' })
+  await tools.getByText('Stops and ways', { exact: true }).press('Enter')
+  await check('map tools', tools.getByRole('list', { name: 'Stops and ways' }))
+  await page.keyboard.press('Escape')
+  await expect(tools).toBeHidden()
+
+  // Open the tabs of this trip without loading the database or the map again.
   // The window tests check the popups and their focus in both themes.
   await page.getByRole('tab', { name: 'bookings' }).click()
   await check('bookings', page.locator('.bookings-tab__row').first())
+  await page.getByRole('tab', { name: 'budget' }).click()
+  await check('budget', button('Change'))
+  await button('Change').click()
+  await check('budget form', button('Save budget'))
+
   await page.goto(booking(flight))
   await check('booking', button('Edit'))
   await expect(page.locator('.booking-times')).toMatchAriaSnapshot(`
@@ -109,10 +127,6 @@ test('each screen has names and enough contrast by day and by night', async ({
   `)
   await page.goto(booking('new'))
   await check('new booking', button(/^Save/))
-  await page.goto(trip + '?sheet=budget')
-  await check('budget', button('Change'))
-  await button('Change').click()
-  await check('budget form', button('Save budget'))
 
   await page.goto(trip + '/share')
   await check('share', page.getByRole('heading', { level: 1 }))
@@ -122,17 +136,6 @@ test('each screen has names and enough contrast by day and by night', async ({
   await check('file from another app', page.getByRole('heading', { level: 1 }))
   await page.goto('/privacy.html')
   await check('privacy', page.getByRole('heading', { level: 1 }))
-
-  await page.goto(trip)
-  await button('By hour').click()
-  await check('by hour', page.locator('.plan-hour-column').first())
-  await button('Whole trip').click()
-  await check('whole trip', page.locator('.plan-trip-overview'))
-  await button('By day').click()
-  await button('Find a place').click()
-  const tools = page.getByRole('region', { name: 'Find a place' })
-  await tools.getByText('Stops and ways', { exact: true }).press('Enter')
-  await check('map tools', tools.getByRole('list', { name: 'Stops and ways' }))
 
   const { settings, licences, phonePart, back, search, showBackup } =
     await phoneSettings(page)

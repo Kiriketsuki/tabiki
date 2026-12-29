@@ -1,17 +1,30 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
+import axe from 'axe-core'
 
 /** Keep every A and AA rule, even when axe calls the fault small. */
 const levels = /^wcag2(?:1|2)?aa?$/
 
+async function scan(page: Page, contrastOnly = false) {
+  const options: axe.RunOptions = { resultTypes: ['violations'] }
+  if (contrastOnly)
+    options.runOnly = { type: 'rule', values: ['color-contrast'] }
+  // The Playwright adapter also collects results from frames on other origins.
+  if (page.frames().length > 1)
+    return (await new AxeBuilder({ page }).options(options).analyze())
+      .violations
+
+  // Send axe once per document. Each tab and each theme needs a fresh scan.
+  if (!(await page.evaluate(() => 'axe' in window)))
+    await page.evaluate(axe.source)
+  return page.evaluate(async (options) => {
+    const checker = (window as Window & { axe: typeof axe }).axe
+    return (await checker.run(document, options)).violations
+  }, options)
+}
+
 async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
-  // On a single page axe can finish in place. With frames it needs a new page
-  // to collect the results, including those from another origin.
-  const scan = () =>
-    new AxeBuilder({ page })
-      .setLegacyMode(page.frames().length === 1)
-      .options({ resultTypes: ['violations'] })
-  const { violations } = await scan().analyze()
+  const violations = await scan(page)
   let faults = violations
   if (
     page.context().browser()?.browserType().name() === 'webkit' &&
@@ -20,10 +33,10 @@ async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
     // On a change of theme, WebKit can give axe the old ink on the new paper.
     // Ask it to paint, then check every colour again. Keep all other findings.
     await page.screenshot()
-    const contrast = await scan().withRules('color-contrast').analyze()
+    const contrast = await scan(page, true)
     faults = [
       ...violations.filter(({ id }) => id !== 'color-contrast'),
-      ...contrast.violations,
+      ...contrast,
     ]
   }
   return faults
