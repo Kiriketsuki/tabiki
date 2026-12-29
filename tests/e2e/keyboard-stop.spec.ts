@@ -94,21 +94,23 @@ test('a question in the stop window leaves Notes above its answers', async ({
 
 async function reachNotes(page: Page, notes: Locator): Promise<void> {
   await tabTo(page, notes)
-  await expectMiddleInSight(notes)
+  await expectInSight(notes)
 }
 
-async function expectMiddleInSight(control: Locator): Promise<void> {
+async function expectInSight(
+  control: Locator,
+  part: 'middle' | 'all' = 'middle',
+): Promise<void> {
   await expect
     .poll(() =>
-      control.evaluate((field) => {
+      control.evaluate((field, area) => {
         const box = field.getBoundingClientRect()
-        return field.contains(
-          document.elementFromPoint(
-            box.x + box.width / 2,
-            box.y + box.height / 2,
-          ),
-        )
-      }),
+        const hit = (y: number) =>
+          field.contains(document.elementFromPoint(box.x + box.width / 2, y))
+        return area === 'all'
+          ? hit(box.top + 1) && hit(box.bottom - 1)
+          : hit(box.y + box.height / 2)
+      }, part),
     )
     .toBe(true)
 }
@@ -138,11 +140,11 @@ for (const [width, height, size] of [
     await page.keyboard.press('Enter')
     await expect(page.locator('.open-day')).toHaveCount(7)
     await expect(close).toBeFocused()
-    await expectMiddleInSight(close)
+    await expectInSight(close)
     await page.keyboard.press('Space')
     await expect(page.locator('.open-day')).toHaveCount(0)
     await expect(open).toBeFocused()
-    await expectMiddleInSight(open)
+    await expectInSight(open)
   })
 }
 
@@ -164,18 +166,18 @@ test('the safe answer stays in view when the letters grow in Settings', async ({
       document.documentElement.style.fontSize = percent + '%'
     }, size)
     await expect(keep).toBeFocused()
-    await expectMiddleInSight(keep)
+    await expectInSight(keep)
   }
   await page.setViewportSize({ width: 568, height: 320 })
-  await expectMiddleInSight(keep)
+  await expectInSight(keep)
   await page.keyboard.press('Escape')
   await expect(remove).toBeFocused()
-  await expectMiddleInSight(remove)
+  await expectInSight(remove)
   // WebKit can also lose the answer when the text starts at the largest size.
   await page.setViewportSize({ width: 320, height: 568 })
   await page.keyboard.press('Enter')
   await expect(keep).toBeFocused()
-  await expectMiddleInSight(keep)
+  await expectInSight(keep)
   await page.keyboard.press('Escape')
   await expect(remove).toBeFocused()
 })
@@ -380,15 +382,15 @@ test('the import warning stays in sight as the text grows and the phone turns', 
       document.documentElement.style.fontSize = percent + '%'
     }, size)
     await expect(warning).toBeFocused()
-    await expectMiddleInSight(warning)
+    await expectInSight(warning, 'all')
   }
   await page.setViewportSize({ width: 568, height: 320 })
   await expect(warning).toBeFocused()
-  await expectMiddleInSight(warning)
+  await expectInSight(warning)
   await page.keyboard.press('Tab')
   const firstDay = page.getByRole('button', { name: /Open Day 1\b/ })
   await expect(firstDay).toBeFocused()
-  await expectMiddleInSight(firstDay)
+  await expectInSight(firstDay)
 })
 
 test('a trip file goes in and a stop changes with the keyboard', async ({
