@@ -132,13 +132,15 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: demo-tabiki
           VITE_FIREBASE_API_KEY: made-up
         run: |
+          set -o pipefail
           from=5ac22bd9f71d191348590b756bda1309bb015c4d
           folder="$RUNNER_TEMP/before"
           mkdir "$folder"
           git archive "$from" | tar -x -C "$folder"
           tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$from")
           export APP_VERSION="${tag#v}"
-          export VITE_APP_VERSION=$(git log -1 --abbrev=7 --date='format:%d %B %Y' --format='%cd, %h' "$from" -- src public index.html vite.config.ts package-lock.json)
+          VITE_APP_VERSION=$(git log -1 --abbrev=7 --date='format:%d %B %Y' --format='%cd, %h' "$from" -- src public index.html vite.config.ts package-lock.json)
+          export VITE_APP_VERSION
           cd "$folder"
           npm ci
           npx vite build
