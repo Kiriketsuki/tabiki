@@ -34,7 +34,9 @@ it('gives Files the three samples from a separate app on the simulator only', ()
     expect(readFileSync(join(project, 'Tabiki.swift'), 'utf8')).toContain(
       '"app.tabiki.test"',
     )
-    expect(() => installSamples(dir, 'other')).toThrow()
+    expect(() => installSamples(dir, 'other')).toThrow(
+      'Choose a Tabiki app for the simulator.',
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

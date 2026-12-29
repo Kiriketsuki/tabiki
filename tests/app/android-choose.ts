@@ -18,7 +18,7 @@ import {
   startFlightMode,
   stopApp,
 } from './android-phone'
-import { cancelDocument, chooseDownloads } from './android-picker'
+import { cancelDocument, openDocument } from './android-picker'
 import { darkPoints, DARK_POINTS } from './android-picture'
 import { takePicture } from './android-windows'
 import { checkImport, pickerFiles } from './picker/files'
@@ -33,37 +33,26 @@ const limit = { timeout: START_LIMIT }
 const picture = (name: string) =>
   takePicture(phone, 'app-check/pick-' + name + '.png')
 
+let stage = 'prepare the samples'
+let failed = false
+
 async function show(button: Locator) {
   await button.click()
   await phone.wait(documents, limit)
 }
 
-async function cancel(button: Locator) {
+async function cancel(button: Locator, name: keyof typeof files) {
+  stage = 'cancel ' + name
   await show(button)
   await cancelDocument(phone)
   await expect(button).toBeEnabled()
 }
 
 async function pick(button: Locator, name: keyof typeof files) {
+  stage = 'choose ' + name
   await show(button)
-  // Android can start in the folder of the last choice.
-  const here = {
-    ...documents,
-    res: /.*:id\/toolbar/,
-    hasDescendant: { selector: { text: folder } },
-  }
-  try {
-    await phone.wait(here, { timeout: 4000 })
-  } catch (error) {
-    if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
-    await chooseDownloads(phone, 'Open from')
-    await phone.tap({ ...documents, text: folder }, limit)
-  }
-  const file = { ...documents, text: name }
-  await phone.wait(file, limit)
-  await picture(name)
-  await phone.tap({ ...file, enabled: true }, limit)
-  await phone.wait({ pkg: APP }, limit)
+  await openDocument(phone, folder, name, () => picture(name))
+  stage = 'check ' + name
   console.log('OK  Android returned from Files with ' + name)
 }
 
@@ -95,13 +84,14 @@ try {
   )
 
   await startFlightMode()
+  stage = 'open the import page'
   let page = await openApp(phone)
   await page.getByRole('button', { name: 'New trip or import' }).click()
   await page.getByRole('button', { name: 'Import a trip' }).click()
   const choose = page.getByRole('button', { name: 'Choose a file' })
   const preview = page.getByRole('heading', { name: 'Portugal Sample' })
   const confirm = page.getByRole('button', { name: 'Import', exact: true })
-  await cancel(choose)
+  await cancel(choose, 'trip.trkip')
   await expect(preview).toHaveCount(0)
   await pick(choose, 'trip.trkip')
   await expect(preview).toBeVisible()
@@ -110,7 +100,7 @@ try {
     .locator('.import-flow__actions')
     .getByRole('button', { name: 'Back' })
     .click()
-  await cancel(choose)
+  await cancel(choose, 'week.zip')
   await expect(preview).toHaveCount(0)
   await pick(choose, 'week.zip')
   await expect(preview).toBeVisible()
@@ -122,12 +112,13 @@ try {
   const booking = page.url()
   const add = page.getByRole('button', { name: 'Add a file' })
   const open = page.getByRole('button', { name: 'Open ticket.pdf' })
-  await cancel(add)
+  await cancel(add, 'ticket.pdf')
   await expect(open).toHaveCount(0)
   await pick(add, 'ticket.pdf')
   await expect(open).toBeVisible()
   await expect(page.getByText('Ready for offline use.')).toBeVisible()
 
+  stage = 'open the ticket after a restart'
   stopApp()
   page = await openApp(phone)
   await expect(page.locator('[data-trip-id="portugal-sample"]')).toBeVisible()
@@ -135,19 +126,27 @@ try {
   await page.getByRole('button', { name: 'Open ticket.pdf' }).click()
   await expect.poll(() => darkPoints(page), limit).toBeGreaterThan(DARK_POINTS)
   await picture('offline')
+  stage = 'check the trip and the ticket on disk'
   checkDisk()
   console.log(
     'OK  One trip, seven days, 40 stops and the whole ticket after a restart offline.',
   )
 } catch (error) {
+  failed = true
+  console.error('Android file check failed at ' + stage)
   await phone
     .screenshot({ path: 'app-check/pick-fault.png' })
     .catch(() => undefined)
   throw error
 } finally {
   try {
-    flightMode('disable')
-  } finally {
-    await closeWithDriver(phone)
+    try {
+      flightMode('disable')
+    } finally {
+      await closeWithDriver(phone)
+    }
+  } catch (error) {
+    if (!failed) throw error
+    console.error('The Android connection also failed to close.')
   }
 }

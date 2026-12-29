@@ -45,6 +45,29 @@ export async function chooseDownloads(
   await phone.wait(roots, limit)
 }
 
+/** Android can show the last folder, Downloads or another provider. */
+export async function openDocument(
+  phone: AndroidDevice,
+  folder: string,
+  name: string,
+  picture: () => Promise<unknown>,
+) {
+  const file = { pkg: FILES, text: name }
+  if (!(await shows(phone, file))) {
+    const directory = { pkg: FILES, text: folder }
+    if (!(await shows(phone, directory)))
+      await chooseDownloads(phone, 'Open from')
+    await phone.tap(directory, limit)
+    await phone.wait(file, limit)
+  }
+  await picture()
+  const enabled = { ...file, enabled: true }
+  if (!(await shows(phone, enabled)))
+    throw new Error('Android Files disabled ' + name)
+  await phone.tap(enabled, limit)
+  await phone.wait(tabiki, limit)
+}
+
 export async function newDocument(phone: AndroidDevice, name: RegExp) {
   await phone.wait({ ...field, text: name }, limit)
 }

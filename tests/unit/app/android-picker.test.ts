@@ -5,6 +5,7 @@ import { adb, APP } from '@test/app/android-phone'
 import {
   cancelDocument,
   chooseDownloads,
+  openDocument,
   saveDocument,
 } from '@test/app/android-picker'
 
@@ -139,4 +140,66 @@ it('uses the Open from drawer to choose a trip or a ticket', async () => {
     desc: /Show roots|Open navigation drawer/,
   })
   expect(tap).toHaveBeenCalledTimes(3)
+})
+
+const sampleFolder = 'TabikiFiles'
+const sample = { pkg: /.*documentsui/, text: 'trip.trkip' }
+
+it('opens the sample folder by its visible name before the loose trip', async () => {
+  const { phone, tap, wait } = picker()
+  wait.mockRejectedValueOnce(timeout)
+  const picture = vi.fn().mockResolvedValue(undefined)
+  await openDocument(phone, sampleFolder, sample.text, picture)
+  expect(wait.mock.calls[0][0]).toEqual(sample)
+  expect(wait.mock.calls[1][0]).toEqual({ pkg: sample.pkg, text: sampleFolder })
+  expect(tap.mock.calls.map(([row]) => row)).toEqual([
+    { pkg: sample.pkg, text: sampleFolder },
+    { ...sample, enabled: true },
+  ])
+  expect(picture).toHaveBeenCalledOnce()
+  expect(picture.mock.invocationCallOrder[0]).toBeLessThan(
+    tap.mock.invocationCallOrder[1],
+  )
+  expect(wait).toHaveBeenLastCalledWith({ pkg: APP }, { timeout: 1000 })
+})
+
+it('opens the file once when Files remembers the sample folder', async () => {
+  const { phone, tap } = picker()
+  await openDocument(phone, sampleFolder, 'ticket.pdf', async () => {})
+  expect(tap).toHaveBeenCalledOnce()
+  expect(tap).toHaveBeenCalledWith(
+    { pkg: sample.pkg, text: 'ticket.pdf', enabled: true },
+    { timeout: 1000 },
+  )
+})
+
+it('takes a picture and refuses a disabled trip before any tap', async () => {
+  const { phone, tap, wait } = picker()
+  wait.mockResolvedValueOnce(undefined).mockRejectedValueOnce(timeout)
+  const picture = vi.fn().mockResolvedValue(undefined)
+  await expect(
+    openDocument(phone, sampleFolder, sample.text, picture),
+  ).rejects.toThrow('Android Files disabled trip.trkip')
+  expect(wait.mock.calls[1][0]).toEqual({ ...sample, enabled: true })
+  expect(picture).toHaveBeenCalledOnce()
+  expect(tap).not.toHaveBeenCalled()
+})
+
+it('uses Open from when Files starts outside Downloads', async () => {
+  const { phone, tap, wait } = picker()
+  wait
+    .mockRejectedValueOnce(timeout)
+    .mockRejectedValueOnce(timeout)
+    .mockRejectedValueOnce(timeout)
+  await openDocument(phone, sampleFolder, 'week.zip', async () => {})
+  expect(wait).toHaveBeenCalledWith(
+    { pkg: sample.pkg, text: 'Open from' },
+    { timeout: 1000 },
+  )
+  expect(tap.mock.calls.map(([row]) => row.text)).toEqual([
+    undefined,
+    'Downloads',
+    sampleFolder,
+    'week.zip',
+  ])
 })
