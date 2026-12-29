@@ -85,6 +85,7 @@ async function phone() {
     new AbortController().signal,
   )
   return {
+    native,
     counts,
     server,
     service,
@@ -146,6 +147,27 @@ it.each([true, false])(
       await device.service.resumeAll()
     }
     expect(device.counts.puts).toBe(before)
+    expect(device.server.writes.length).toBe(0)
+  },
+)
+
+it.each([true, false])(
+  'reports a full phone when the sign-out cannot be saved (expiry %s)',
+  async (expired) => {
+    const device = await phone()
+    device.native.choose = () => Promise.resolve({ full: true })
+    if (expired) {
+      device.store.refusesToken = true
+      expect(await device.service.publish(TRIP)).toMatchObject({
+        kind: 'waiting',
+        reason: 'still-signed-in',
+      })
+    } else {
+      await expect(device.service.signOut()).rejects.toThrow(
+        'This phone is full. You are still signed in.',
+      )
+    }
+    expect(plannerSessions.load() !== null).toBe(true)
     expect(device.server.writes.length).toBe(0)
   },
 )

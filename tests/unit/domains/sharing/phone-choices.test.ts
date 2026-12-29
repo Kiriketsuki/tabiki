@@ -107,7 +107,7 @@ it('keeps the previous page value until the durable choice succeeds', async () =
   await startPhoneChoices(phone)
   phone.choose.mockRejectedValueOnce(new Error('Disk unavailable.'))
   await expect(plannerSessions.change!(null)).rejects.toMatchObject({
-    reason: 'unavailable',
+    reason: 'phone-choice',
   })
   expect(localStorage.getItem(KEY) === old).toBe(true)
   expect(await startPhoneChoices(phone)).toBe(true)
@@ -122,7 +122,7 @@ it('a delayed sign-in on an older page cannot replace a later decision', async (
   const newer = session()
   await plannerSessions.change!(Promise.resolve(newer))
   later.resolve(session())
-  await expect(pending).rejects.toMatchObject({ reason: 'unavailable' })
+  await expect(pending).rejects.toMatchObject({ reason: 'phone-choice' })
   expect(phone.choose).toHaveBeenCalledOnce()
   expect(plannerSessions.load()?.signInId === newer.signInId).toBe(true)
 })
@@ -244,6 +244,7 @@ it('keeps the next page when a durable sign-in reply arrives out of order', asyn
   const choose = phone.choose.getMockImplementation()!
   phone.choose.mockImplementationOnce(async (request) => {
     const answer = await choose(request)
+    if ('full' in answer) throw new Error('Expected space.')
     accepted.resolve(answer)
     await pause.promise
     return answer
@@ -292,4 +293,44 @@ it('reads new notes after a damaged record without clearing an older unverified 
   expect(await startPhoneChoices(phone)).toBe(true)
   expect(readTripNote('tabiki:waiting-files')).toBe('later')
   expect(localStorage.getItem('tabiki:test-day')).toBe('leave this copy')
+})
+
+it.each(['-', 'new'])(
+  'checks the saved decision after a lost reply (%s)',
+  async (kind) => {
+    const phone = makePhone()
+    const a = session()
+    localStorage.setItem(KEY, JSON.stringify(a))
+    await startPhoneChoices(phone)
+    const choose = phone.choose.getMockImplementation()!
+    phone.choose.mockImplementationOnce(async (request) => {
+      await choose(request)
+      throw new Error('Lost reply.')
+    })
+    const later = kind === '-' ? null : session()
+    await plannerSessions.change!(later ? Promise.resolve(later) : null)
+    expect(plannerSessions.load()?.signInId === later?.signInId).toBe(true)
+    expect(phone.choices).toHaveBeenCalledWith({ confirm: true })
+    expect(phone.choose).toHaveBeenCalledTimes(1)
+    await plannerSessions.change!(Promise.resolve(session()))
+    expect(plannerSessions.load() !== null).toBe(true)
+  },
+)
+
+it('never treats a lost answer as a sign-out of a later planner', async () => {
+  const phone = makePhone()
+  const a = session(),
+    b = session()
+  localStorage.setItem(KEY, JSON.stringify(a))
+  await startPhoneChoices(phone)
+  const choose = phone.choose.getMockImplementation()!
+  phone.choose.mockImplementationOnce(async (request) => {
+    await choose({ ...request, signInId: b.signInId })
+    localStorage.setItem(KEY, JSON.stringify(b))
+    throw new Error('Lost reply.')
+  })
+  await expect(plannerSessions.change!(null)).rejects.toThrow()
+  expect(localStorage.getItem(KEY) === JSON.stringify(b)).toBe(true)
+  await startPhoneChoices(phone)
+  expect(plannerSessions.load()?.signInId === b.signInId).toBe(true)
 })

@@ -356,8 +356,33 @@ public final class TripRemovalTest {
         }
     }
 
+    private static void spaceForChoices() throws Exception {
+        try (Phone p = new Phone()) {
+            String old = p.removal().choices(id()).revision;
+            Path spare = p.privateFolder.resolve("removal-spare");
+            check(Files.size(spare) == 16384, "No room reserved.");
+            TripRemoval monitor = new TripRemoval(p.db.toFile(), p.home.toFile(), p.privateFolder.toFile(),
+                p.restore.toFile(), directory -> check(!Files.exists(spare), "A sign-out kept the reserve."));
+            TripRemoval.Choice out = monitor.select(old, "-");
+            check(Files.size(spare) == 16384, "No reserve after sign-out.");
+            TripRemoval.Choice next = monitor.select(out.revision, id());
+            check(Files.size(spare) == 16384, "No reserve after sign-in.");
+            TripRemoval full = new TripRemoval(p.db.toFile(), p.home.toFile(), p.privateFolder.toFile(),
+                p.restore.toFile(), directory -> { throw new IOException("EDQUOT"); });
+            try {
+                full.select(next.revision, "-");
+                throw new AssertionError("Did not report the full phone.");
+            } catch (TripRemoval.Full expected) {
+                int before = p.calls;
+                check(p.removal().confirm().signInId.equals("-"), "Lost the write before the flush.");
+                check(p.calls == before + 1 && Files.size(spare) == 16384, "A lost answer needs a flush.");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         choices();
+        spaceForChoices();
         for (int at = 1; at <= 6; at++) {
             interruptedChoice(true, at);
             interruptedChoice(false, at);

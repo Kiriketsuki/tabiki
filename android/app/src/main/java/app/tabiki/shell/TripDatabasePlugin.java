@@ -137,6 +137,7 @@ public class TripDatabasePlugin extends Plugin {
     public void choices(PluginCall call) {
         transition(call, removal -> {
             try {
+                if (call.getBoolean("confirm", false)) return answer(removal.confirm());
                 return answer(removal.choices(call.getString("adopt")));
             } catch (TripRemoval.Full full) {
                 JSObject result = new JSObject();
@@ -148,7 +149,15 @@ public class TripDatabasePlugin extends Plugin {
 
     @PluginMethod
     public void choose(PluginCall call) {
-        transition(call, removal -> answer(removal.select(call.getString("revision"), call.getString("signInId"))));
+        transition(call, removal -> {
+            try {
+                return answer(removal.select(call.getString("revision"), call.getString("signInId")));
+            } catch (TripRemoval.Full full) {
+                JSObject result = new JSObject();
+                result.put("full", true);
+                return result;
+            }
+        });
     }
 
     @PluginMethod

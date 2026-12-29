@@ -298,8 +298,12 @@ export class PublishWork {
       if (sessions.change) {
         try {
           await sessions.change(null)
-        } catch {
-          return { kind: 'waiting', reason: 'unavailable' }
+        } catch (error) {
+          return {
+            kind: 'waiting',
+            reason:
+              error instanceof ShareStoreError ? error.reason : 'unavailable',
+          }
         }
       } else sessions.save(null)
     }

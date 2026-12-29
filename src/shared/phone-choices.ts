@@ -5,9 +5,13 @@ export interface PhoneChoice {
   readonly signInId: string
 }
 
+export class PhoneChoiceFull extends Error {}
+
+type Answer = PhoneChoice | { full: true }
+
 export interface PhoneDecisions {
-  choices(call: { adopt?: string }): Promise<PhoneChoice | { full: true }>
-  choose(call: { revision: string; signInId: string }): Promise<PhoneChoice>
+  choices(call: { adopt?: string; confirm?: boolean }): Promise<Answer>
+  choose(call: { revision: string; signInId: string }): Promise<Answer>
 }
 
 const NOTES = [
@@ -113,9 +117,29 @@ export async function chooseOnPhone(
     !(signInId === '-' || isSignInId(signInId))
   )
     throw new Error('The sign-in changed.')
-  const selected = check(
-    await phone.choose({ revision: before.revision, signInId }),
-  )
+  // Losing the answer does not tell us whether the write reached disk.
+  // Ask for a flush of the existing record only. Never repeat a choice.
+  const answer = await phone
+    .choose({ revision: before.revision, signInId })
+    .catch(() => null)
+  let selected: PhoneChoice
+  if (answer && !('full' in answer)) {
+    selected = check(answer)
+  } else {
+    if (current !== before) throw new Error('Another screen started.')
+    const saved = await phone.choices({ confirm: true })
+    if ('full' in saved)
+      throw new Error('The phone could not confirm the choice.')
+    selected = check(saved)
+    if (
+      answer &&
+      current === before &&
+      selected.revision === before.revision &&
+      selected.generation === before.generation &&
+      selected.signInId === before.signInId
+    )
+      throw new PhoneChoiceFull()
+  }
   if (
     current !== before ||
     selected.revision === before.revision ||
@@ -138,14 +162,54 @@ export async function phoneStillAllows(signInId: string): Promise<boolean> {
   )
     return true
   // The other screen made a newer choice. Its copy on the page belongs to it.
-  current = undefined
+  current =
+    next.generation === before.generation && next.signInId === '-'
+      ? next
+      : undefined
   return false
+}
+
+/** The dialog may offer a sign-out before the first record fits on disk.
+ * This is never permission to use the sign-in for sharing. */
+export function pendingSignInForDelete() {
+  const id = full?.adopt
+  return id && isSignInId(id) ? id : undefined
 }
 
 /** A phone already full at upgrade can try to record its choice after making room. */
 export async function choiceForDelete(retry: boolean) {
-  if (phone && full && retry) await openPhoneChoices(phone, full.adopt)
+  if (phone && full && retry) {
+    const { adopt } = full
+    await openPhoneChoices(phone, adopt)
+    if (
+      current &&
+      (current.generation !== '0' ||
+        (current.signInId !== '-' && current.signInId !== adopt))
+    )
+      throw new Error('The phone changed.')
+    return current ?? null
+  }
   if (full) return null
-  if (!current) throw new Error('The phone did not confirm the choice.')
-  return current
+  const before = current
+  if (!phone || !before)
+    throw new Error('The phone did not confirm the choice.')
+  const saved = await phone.choices({})
+  if (
+    'full' in saved ||
+    current !== before ||
+    check(saved).generation !== before.generation
+  )
+    throw new Error('The phone changed.')
+  // A sign-out may have reached disk even if the page lost both answers.
+  // A different sign-in or a replacement database needs fresh confirmation.
+  if (saved.revision === before.revision && saved.signInId === before.signInId)
+    return before
+  if (
+    saved.signInId !== '-' ||
+    before.signInId === '-' ||
+    saved.revision === before.revision
+  )
+    throw new Error('The sign-in changed.')
+  current = saved
+  return saved
 }

@@ -68,7 +68,7 @@ final class TripRemoval {
 
     private static final class Damaged extends IOException {}
 
-    /** Only a failure at the first write permits the page to make room and try again. */
+    /** The page can make room for a delete or explain why a choice could not be saved. */
     static final class Full extends IOException {}
 
     private static boolean full(Exception failure) {
@@ -181,15 +181,27 @@ final class TripRemoval {
         // First upgrade only. Never adopt a restored, missing or unreadable sign-in.
         if (adopt == null) throw new IOException();
         Choice first = new Choice(random(), "0", present(restored) ? "-" : adopt);
+        return saveChoice(new Note(Stage.RETIRED, random(), first, false));
+    }
+
+    private Choice saveChoice(Note note) throws Exception {
         try {
             Files.deleteIfExists(spare.toPath());
-            save(new Note(Stage.RETIRED, random(), first, false));
+            save(note);
             reserve();
         } catch (Exception fault) {
             if (full(fault)) throw new Full();
             throw fault;
         }
-        return first;
+        return note.choice;
+    }
+
+    /** A lost answer can follow a rename but precede the last folder flush. */
+    Choice confirm() throws Exception {
+        Choice saved = choices(null);
+        sync.folder(mark.getParentFile());
+        reserve();
+        return saved;
     }
 
     private Note expected(String revision) throws Exception {
@@ -201,8 +213,7 @@ final class TripRemoval {
     Choice select(String revision, String signInId) throws Exception {
         Note note = expected(revision);
         Choice updated = new Choice(random(), note.choice.generation, signInId);
-        save(new Note(note.stage, note.id, updated, false));
-        return updated;
+        return saveChoice(new Note(note.stage, note.id, updated, false));
     }
 
     /** A failure before removal must leave the tickets and the database together. */

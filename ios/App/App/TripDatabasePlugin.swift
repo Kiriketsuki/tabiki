@@ -134,6 +134,7 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func choices(_ call: CAPPluginCall) {
         transition(call) { removal in
             do {
+                if call.getBool("confirm") == true { return try Self.answer(removal.confirm()) }
                 return try Self.answer(removal.choices(call.getString("adopt")))
             } catch is TripRemoval.Full {
                 return ["full": true]
@@ -143,7 +144,11 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func choose(_ call: CAPPluginCall) {
         transition(call) { removal in
-            try Self.answer(removal.select(call.getString("revision"), call.getString("signInId")))
+            do {
+                return try Self.answer(removal.select(call.getString("revision"), call.getString("signInId")))
+            } catch is TripRemoval.Full {
+                return ["full": true]
+            }
         }
     }
 

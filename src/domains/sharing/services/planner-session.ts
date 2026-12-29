@@ -3,6 +3,7 @@ import {
   isSignInId,
   openPhoneChoices,
   phoneChoice,
+  PhoneChoiceFull,
   phoneStillAllows,
   type PhoneDecisions,
 } from '@/shared/phone-choices'
@@ -77,8 +78,10 @@ async function change(next: Promise<PlannerSession> | null) {
   const previous = session ? localStorage.getItem(KEY) : null
   try {
     await chooseOnPhone(before, session?.signInId ?? '-')
-  } catch {
-    throw new ShareStoreError('unavailable')
+  } catch (error) {
+    if (error instanceof PhoneChoiceFull)
+      throw new ShareStoreError(session ? 'phone-full' : 'still-signed-in')
+    throw new ShareStoreError('phone-choice')
   }
   if (!session) {
     if (before) forgetPhoneSession(before.signInId)
@@ -96,7 +99,7 @@ async function verify(signInId: string) {
   try {
     if (await phoneStillAllows(signInId)) return
   } catch {
-    throw new ShareStoreError('unavailable')
+    throw new ShareStoreError('phone-choice')
   }
   throw new ShareStoreError('cancelled')
 }

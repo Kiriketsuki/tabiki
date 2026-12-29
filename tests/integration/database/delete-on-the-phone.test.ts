@@ -66,8 +66,51 @@ describe('Delete all trips in the phone app', () => {
     expect(phone.deleteFiles).not.toHaveBeenCalled()
   })
 
-  it('can make room for the upgrade before a confirmed delete', async () => {
+  it('can delete on the same page after the phone saved a sign-out but lost the reply', async () => {
+    const revision = crypto.randomUUID()
+    choices.mockResolvedValueOnce({ ...current, signInId: '-', revision })
+    await deleteDatabases(current.signInId)
+    expect(phone.deleteTrips).toHaveBeenCalledExactlyOnceWith({
+      revision,
+      signOut: true,
+    })
+  })
+
+  it.each(['trip', 'planner'])(
+    'refuses the old delete after a different %s',
+    async (change) => {
+      const next = { ...current, revision: crypto.randomUUID() }
+      if (change === 'trip') next.generation = crypto.randomUUID()
+      else next.signInId = crypto.randomUUID()
+      choices.mockResolvedValueOnce(next)
+      await expect(deleteDatabases()).rejects.toThrow()
+      expect(phone.deleteTrips).not.toHaveBeenCalled()
+      expect(phone.deleteFiles).not.toHaveBeenCalled()
+    },
+  )
+
+  it('uses the sign-out choice after making room on a full first start', async () => {
     choices.mockResolvedValueOnce({ full: true })
+    await openPhoneChoices(bridge, current.signInId)
+    await deleteDatabases(current.signInId)
+    expect(choices).toHaveBeenLastCalledWith({ adopt: current.signInId })
+    expect(phone.deleteTrips).toHaveBeenCalledExactlyOnceWith({
+      revision: current.revision,
+      signOut: true,
+    })
+  })
+
+  it('keeps the trips of a later planner while making room at the first start', async () => {
+    choices.mockResolvedValueOnce({ full: true })
+    await openPhoneChoices(bridge, '-')
+    await expect(deleteDatabases()).rejects.toThrow('phone changed')
+    expect(phone.deleteTrips).not.toHaveBeenCalled()
+  })
+
+  it('can make room for the upgrade before a confirmed delete', async () => {
+    choices
+      .mockResolvedValueOnce({ full: true })
+      .mockResolvedValueOnce({ ...current, signInId: '-' })
     await openPhoneChoices(bridge, '-')
     await deleteDatabases()
     expect(phone.deleteTrips).toHaveBeenCalledExactlyOnceWith({

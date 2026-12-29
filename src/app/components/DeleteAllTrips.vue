@@ -11,6 +11,7 @@ import {
   PhoneFullError,
 } from '@/shared/db/delete-databases'
 import { isPhoneApp } from '@/shared/phone-app'
+import { pendingSignInForDelete } from '@/shared/phone-choices'
 import {
   deleteTraces,
   noteDelete,
@@ -95,7 +96,9 @@ async function eraseAll(): Promise<void> {
 }
 
 async function wipe(): Promise<void> {
-  shownSignIn.value = sharing?.sessions.load()?.signInId
+  shownSignIn.value =
+    sharing?.sessions.load()?.signInId ??
+    (isPhoneApp() ? pendingSignInForDelete() : undefined)
   signsOut.value = false
   // The text above the button says what goes away.
   const isSure = await ask({

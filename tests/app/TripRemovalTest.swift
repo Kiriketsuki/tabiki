@@ -139,7 +139,13 @@ import Foundation
         let b = UUID().uuidString.lowercased()
         let first = try phone.work.choices(a)
         try check(phone.work.choices(b).signInId == a, "The upgrade ran twice.")
+        let spare = phone.mark.deletingLastPathComponent().appendingPathComponent("removal-spare")
+        try check(Data(contentsOf: spare).count == 16384, "No reserve at the first start.")
+        try files.removeItem(at: spare)
+        try Data([7]).write(to: spare)
         let out = try phone.work.select(first.revision, "-")
+        try check(Data(contentsOf: spare).count == 16384, "The sign-out did not replace the reserve.")
+        try check(phone.work.confirm().revision == out.revision, "The phone lost the sign-out.")
         let second = try phone.work.select(out.revision, b)
         do {
             _ = try phone.work.select(first.revision, "-")

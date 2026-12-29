@@ -179,15 +179,28 @@ final class TripRemoval {
         if let note = try current() { return note.choice }
         guard let adopt else { throw Failure.unfinished }
         let first = try Choice(Self.random(), "0", Self.present(device) ? adopt : "-")
+        return try saveChoice(Note(.retired, Self.random(), first))
+    }
+
+    private func saveChoice(_ note: Note) throws -> Choice {
         do {
             try remove(spare)
-            try save(Note(.retired, Self.random(), first))
+            try save(note)
             try? reserve()
         } catch {
             if Self.outOfSpace(error) { throw Full() }
             throw error
         }
-        return first
+        return note.choice
+    }
+
+    /// A lost answer can follow a rename but precede the last folder flush.
+    func confirm() throws -> Choice {
+        let saved = try choices(nil)
+        try Self.sync(folder)
+        try Self.sync(home)
+        try? reserve()
+        return saved
     }
 
     private func expected(_ revision: String?) throws -> Note {
@@ -199,8 +212,7 @@ final class TripRemoval {
         guard let signInId else { throw Failure.unfinished }
         let note = try expected(revision)
         let updated = try Choice(Self.random(), note.choice.generation, signInId)
-        try save(Note(note.stage, note.id, updated))
-        return updated
+        return try saveChoice(Note(note.stage, note.id, updated))
     }
 
     func delete(_ revision: String?, _ signOut: Bool, _ close: () -> Void) throws -> Bool {
