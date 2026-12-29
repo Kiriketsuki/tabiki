@@ -203,7 +203,7 @@ public class TripFilesPlugin extends Plugin {
                 syncFolder(root().getParentFile());
             }
             deleteFolder(waiting());
-            removePhotos();
+            if (waiting().exists()) throw new IOException("The phone kept some ticket files.");
             return new JSObject();
         });
     }

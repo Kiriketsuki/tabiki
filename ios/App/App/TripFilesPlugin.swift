@@ -216,8 +216,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
                 try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))
                 try sync(home())
             }
-            try? deleteFolder(waiting())
-            try removePhotos()
+            try deleteFolder(waiting())
             return [:]
         }
     }
