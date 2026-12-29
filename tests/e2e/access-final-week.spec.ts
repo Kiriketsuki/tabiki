@@ -22,7 +22,8 @@ async function tabTo(page:Page, target:Locator, log:string[], label:string) {
     const check=()=>page.evaluate(()=>{
       const e=document.activeElement
       if(!e||e===document.body)return ''
-      const frame=e.tagName==='CANVAS'?e.closest('[data-trip-map-surface]')?.querySelector('.trip-map-surface__frame'):null
+      const map=e.tagName==='CANVAS'?e.closest('[data-trip-map-surface]'):null
+      const frame=map?.querySelector('.trip-map-surface__frame')
       const style=getComputedStyle(frame??e)
       // The time, unlike the middle of a long name, must show at the start of each stop.
       const start=e.classList.contains('stop')?e.querySelector('.stop__start'):null
@@ -30,7 +31,12 @@ async function tabTo(page:Page, target:Locator, log:string[], label:string) {
       const box=start?.getBoundingClientRect()??title??e.getBoundingClientRect()
       const x=Math.max(0,box.left)+Math.max(0,Math.min(innerWidth,box.right)-Math.max(0,box.left))/2
       const y=Math.max(0,box.top)+Math.max(0,Math.min(innerHeight,box.bottom)-Math.max(0,box.top))/2
-      const seen=(start??e).contains(document.elementFromPoint(x,y))
+      let seen=(start??map??e).contains(document.elementFromPoint(x,y))
+      if(map && frame && e.closest('.open-day__map')){
+        // A pin belongs to the map. Check both ends and both sides of its focus line.
+        const r=frame.getBoundingClientRect()
+        seen=seen&&[r.left+7,r.right-7].every(side=>[r.top+7,r.bottom-7].every(end=>map.contains(document.elementFromPoint(side,end))))
+      }
       const name=e.getAttribute('aria-label')??e.textContent?.trim().slice(0,34)??''
       return [e.tagName,name,seen?'':'covered',style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2?'':'no outline'].join(' ').trim()
     })
