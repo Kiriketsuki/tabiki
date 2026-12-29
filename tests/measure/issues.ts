@@ -13,6 +13,7 @@ export type Finding = {
   path?: readonly number[]
   words?: readonly string[]
   value?: number
+  n?: number
   limit?: number
   unit?: string
 }
@@ -40,6 +41,7 @@ export function ticket(f: Finding) {
   if (f.kind === 'metric') {
     ok(typeof f.name === 'string' && /^[a-z][a-z0-9.-]{0,47}$/.test(f.name))
     ok(typeof f.unit === 'string' && /^[a-zA-Z%]{1,16}$/.test(f.unit))
+    ok(f.n === undefined || (Number.isSafeInteger(f.n) && f.n > 0))
     ok(typeof f.limit === 'number' && Number.isFinite(f.limit) && f.limit >= 0)
     ok(
       typeof f.value === 'number' &&
@@ -49,6 +51,7 @@ export function ticket(f: Finding) {
     key = 'metric/' + f.name + '/' + f.unit
     title = f.name + ' exceeds its limit'
     symptom = `${f.name} reached ${f.value} ${f.unit}.`
+    if (f.n !== undefined) symptom += ` Sample count ${f.n}.`
     step =
       'Run **Measure Tabiki** on the same commit. The measurement always follows the fixed sample route.'
     expected = `${f.name} stays at or below ${f.limit} ${f.unit}.`
@@ -102,7 +105,9 @@ export function ticket(f: Finding) {
         : 'See the replay folder.',
     'The fingerprint is `' + fingerprint + '`.',
     ...(f.kind === 'metric'
-      ? [`<!-- tabiki-limit ${f.name} ${f.unit} ${f.limit} -->`]
+      ? [
+          `<!-- tabiki-limit ${f.name} ${f.unit} ${f.limit}${f.n === undefined ? '' : ' ' + f.n} -->`,
+        ]
       : []),
     marker,
   ].join('\n\n')

@@ -80,7 +80,13 @@ void test('only seven different faults with real repeats and repairs can close t
 })
 
 void test('after a repair, check the original limit even if history changes', () => {
-  const point = { name: 'firefox.import.p95', value: 88, unit: 'ms', limit: 72 }
+  const point = {
+    name: 'firefox.save.p95',
+    value: 88,
+    unit: 'ms',
+    limit: 72,
+    n: 96,
+  }
   const data = {
     run: 28,
     at: '2026-12-29T17:00:00Z',
@@ -98,6 +104,20 @@ void test('after a repair, check the original limit even if history changes', ()
     body: ticket(before[0]).body,
   }
   deepStrictEqual(numbers({ ...data, alarms: [] }, proof, [issue]), before)
+  // After batching, the next six saves cannot reopen a repair with the old 96-save limit.
+  const batch = { ...point, n: 6 }
+  deepStrictEqual(
+    numbers({ ...data, alarms: [], points: [batch] }, proof, [issue]),
+    [],
+  )
+  const confirmed = numbers(
+    { ...data, alarms: [batch], points: [batch] },
+    proof,
+    [issue],
+  )
+  equal(confirmed.length, 1)
+  equal(ticket(confirmed[0]).fingerprint, ticket(before[0]).fingerprint)
+  throws(() => ticket({ ...before[0], n: 0 }))
   equal(
     numbers({ ...data, alarms: [], points: [{ ...point, value: 72 }] }, proof, [
       issue,

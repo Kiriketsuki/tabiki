@@ -72,7 +72,13 @@ export function walk(data: Summary, proof: Proof): Finding | undefined {
   }
 }
 
-type Point = { name: string; unit: string; value: number; limit: number | null }
+type Point = {
+  name: string
+  unit: string
+  value: number
+  limit: number | null
+  n?: number
+}
 type Judgment = {
   run: number
   at: string
@@ -95,6 +101,7 @@ export function numbers(result: Judgment, proof: Proof, issues: Issue[]) {
       value,
       unit,
       limit,
+      n: point.n,
       seed: 0,
     }
     const { marker } = ticket(f)
@@ -115,12 +122,13 @@ export function numbers(result: Judgment, proof: Proof, issues: Issue[]) {
     const previous = result.previousAt ? Date.parse(result.previousAt) : 0
     if (!(previous < closed && closed <= Date.parse(result.at))) continue
     const match =
-      /<!-- tabiki-limit ([a-z][a-z0-9.-]{0,47}) ([a-zA-Z%]{1,16}) ([0-9.e+-]{1,30}) -->/.exec(
+      /<!-- tabiki-limit ([a-z][a-z0-9.-]{0,47}) ([a-zA-Z%]{1,16}) ([0-9.e+-]{1,30})(?: (\d{1,16}))? -->/.exec(
         issue.body,
       )
     if (!match) continue
+    const n = match[4] === undefined ? undefined : Number(match[4])
     const point = result.points.find(
-      (p) => p.name === match[1] && p.unit === match[2],
+      (p) => p.name === match[1] && p.unit === match[2] && p.n === n,
     )
     const limit = Number(match[3])
     if (point && limit >= 0 && point.value > limit)

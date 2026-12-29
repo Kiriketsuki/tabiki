@@ -44,6 +44,8 @@ The writer checks both open and closed issues. It acts only on its own reports.
 It opens at most three issues with the label `auto-found` at a time.
 A return of the fault opens the old issue again. A fourth fault stays in the run report.
 Only a run that GitHub created after the repair can open the issue again.
+The first check after a repair can use the old time limit only when its sample count still matches.
+If the count changes, the judge needs a new calibration. A later alarm still uses the same issue.
 The proof includes the seed, the trace and the picture. Download the proof within 30 days.
 For a walk, read the steps in the issue or in `walk.md`. The steps use fixed action names.
 Seed zero in a report about a number means the fixed route in **Measure Tabiki**.
