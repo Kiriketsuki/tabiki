@@ -1,9 +1,9 @@
 import { File } from 'node:buffer'
 import { saveFile } from '@/shared/save-file'
+import { forgetUnconfirmedBackup } from '@/domains/trip-data/adapters/backup-notes'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   backupTurns,
-  forgetUnconfirmedBackup,
   keepContents,
   lastBackup,
   lastContents,
