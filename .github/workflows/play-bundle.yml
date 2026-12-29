@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: play-bundle-${{ github.ref }}
+  group: play-bundle-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:

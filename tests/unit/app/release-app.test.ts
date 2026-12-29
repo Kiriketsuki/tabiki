@@ -35,7 +35,9 @@ function workflow(name: string) {
   expect(source).not.toContain('secrets:')
   expect(source).not.toContain('test-app.yml')
   const file = parse(source) as {
+    name: string
     on: Record<string, unknown>
+    concurrency: { group: string }
     permissions: Record<string, string>
     jobs: Record<string, Job>
   }
@@ -52,6 +54,21 @@ it('runs on a release tag or by hand, never on a branch push', () => {
     push: { tags: ['v[0-9]+.[0-9]+.[0-9]+'] },
     workflow_dispatch: null,
   })
+})
+
+it('keeps a separate phone or archive run from cancelling a release on the same tag', () => {
+  const release = workflow('release-app')
+  const groups = [release.concurrency.group]
+  for (const name of ['play-bundle', 'iphone-archive', 'iphone-app']) {
+    const file = workflow(name)
+    // GitHub gives a called workflow the name of its caller.
+    for (const caller of [file.name, release.name]) {
+      groups.push(
+        file.concurrency.group.replace('${{ github.workflow }}', caller),
+      )
+    }
+  }
+  expect(new Set(groups.map((group) => group.toLowerCase())).size).toBe(7)
 })
 
 it('signs only the checked bundle from this tag in a separate job', () => {

@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-archive-${{ github.ref }}
+  group: iphone-archive-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
