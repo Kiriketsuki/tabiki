@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Locator } from '@playwright/test'
+import { closeWithDriver } from './android-driver'
 import {
   adb,
   APP,
@@ -17,7 +18,7 @@ import {
   startFlightMode,
   stopApp,
 } from './android-phone'
-import { chooseDownloads } from './android-picker'
+import { cancelDocument, chooseDownloads } from './android-picker'
 import { darkPoints, DARK_POINTS } from './android-picture'
 import { checkImport, pickerFiles } from './picker/files'
 
@@ -36,19 +37,9 @@ async function show(button: Locator) {
   await phone.wait(documents, limit)
 }
 
-/** Back can go up a folder. Never send it to Tabiki. */
 async function cancel(button: Locator) {
   await show(button)
-  for (let n = 0; n < 4; n++) {
-    await phone.wait(documents, limit)
-    adb('input', 'keyevent', 'KEYCODE_BACK')
-    try {
-      await phone.wait(documents, { state: 'gone', timeout: 5000 })
-      break
-    } catch (error) {
-      if (n === 3) throw error
-    }
-  }
+  await cancelDocument(phone)
   await expect(button).toBeEnabled()
 }
 
@@ -62,7 +53,8 @@ async function pick(button: Locator, name: keyof typeof files) {
   }
   try {
     await phone.wait(here, { timeout: 4000 })
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
     await chooseDownloads(phone, 'Open from')
     await phone.tap({ ...documents, text: folder }, limit)
   }
@@ -70,7 +62,7 @@ async function pick(button: Locator, name: keyof typeof files) {
   await phone.wait(file, limit)
   await picture(name)
   await phone.tap({ ...file, enabled: true }, limit)
-  await phone.wait(documents, { state: 'gone', ...limit })
+  await phone.wait({ pkg: APP }, limit)
   console.log('OK  Android returned from Files with ' + name)
 }
 
@@ -150,6 +142,9 @@ try {
   await picture('fault').catch(() => undefined)
   throw error
 } finally {
-  flightMode('disable')
-  await phone.close()
+  try {
+    flightMode('disable')
+  } finally {
+    await closeWithDriver(phone)
+  }
 }
