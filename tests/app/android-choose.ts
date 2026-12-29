@@ -63,7 +63,7 @@ async function pick(button: Locator, name: keyof typeof files) {
   try {
     await phone.wait(here, { timeout: 4000 })
   } catch {
-    await chooseDownloads(phone)
+    await chooseDownloads(phone, 'Open from')
     await phone.tap({ ...documents, text: folder }, limit)
   }
   const file = { ...documents, text: name }
