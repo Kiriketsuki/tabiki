@@ -120,11 +120,17 @@ public final class WorkLineTest {
         }
     }
 
-    public static void main(String[] args) throws InterruptedException {
-        keepsTheOrder();
-        refusesALateCall();
-        letsNoCallBehindTheLastWork();
-        answersEachCallInARace();
+    public static void main(String[] args) {
+        try {
+            keepsTheOrder();
+            refusesALateCall();
+            letsNoCallBehindTheLastWork();
+            answersEachCallInARace();
+        } catch (Throwable fault) {
+            fault.printStackTrace();
+            // After a fault, a line can still wait for work, and Java would never end.
+            System.exit(1);
+        }
         System.out.println("OK  A closed line refuses each late call and ends no thread");
     }
 }
