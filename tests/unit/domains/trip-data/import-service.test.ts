@@ -13,6 +13,7 @@ vi.mock('@/lib/trkip-format/ids/generate-id', async () => {
 
 // Import after mock registration so the mock is active
 import { ImportService } from '@/domains/trip-data/services/import-service'
+import type { ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { makeMockAdapter } from '@test/helpers/makeMockAdapter'
 import type { FullTrip } from '@/domains/trip/models/persisted'
 
@@ -437,19 +438,16 @@ items: []
 
   it('reads existing IDs in one transaction and skips attachment queries when none exist', async () => {
     const readerQueries: string[] = []
-    const transaction = vi.fn(
-      async <T>(
-        run: (reader: {
-          execute: (sql: string, params?: unknown[]) => Promise<never[]>
-        }) => Promise<T>,
-      ) =>
-        run({
-          execute: (sql: string) => {
-            readerQueries.push(sql)
-            return Promise.resolve([])
-          },
-        }),
-    )
+    const transactionSpy = vi.fn()
+    const transaction: NonNullable<ISqliteAdapter['transaction']> = (run) => {
+      transactionSpy()
+      return run({
+        execute: (sql: string) => {
+          readerQueries.push(sql)
+          return Promise.resolve([])
+        },
+      })
+    }
     const db = makeMockAdapter({ transaction })
     const findExistingTrip = vi.fn().mockResolvedValue(null)
     const service = new ImportService(db, findExistingTrip, existsBySlug)
@@ -457,7 +455,7 @@ items: []
     const result = await service.importTrip(makeValidInput())
 
     expect(result.status).toBe('success')
-    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(transactionSpy).toHaveBeenCalledTimes(1)
     expect(db.execute).not.toHaveBeenCalled()
     expect(
       readerQueries.some((sql) => sql.includes('booking_attachments')),
@@ -469,19 +467,16 @@ items: []
 
   it('reads saved attachment paths and checks missing files when attachments exist', async () => {
     const readerQueries: string[] = []
-    const transaction = vi.fn(
-      async <T>(
-        run: (reader: {
-          execute: (sql: string, params?: unknown[]) => Promise<never[]>
-        }) => Promise<T>,
-      ) =>
-        run({
-          execute: (sql: string) => {
-            readerQueries.push(sql)
-            return Promise.resolve([])
-          },
-        }),
-    )
+    const transactionSpy = vi.fn()
+    const transaction: NonNullable<ISqliteAdapter['transaction']> = (run) => {
+      transactionSpy()
+      return run({
+        execute: (sql: string) => {
+          readerQueries.push(sql)
+          return Promise.resolve([])
+        },
+      })
+    }
     const db = makeMockAdapter({
       transaction,
       execute: vi.fn().mockResolvedValue([
@@ -509,7 +504,7 @@ items: []
     )
 
     expect(result.status).toBe('success')
-    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(transactionSpy).toHaveBeenCalledTimes(1)
     expect(
       readerQueries.some((sql) => sql.includes('WHERE bookings.trip_id = ?')),
     ).toBe(true)

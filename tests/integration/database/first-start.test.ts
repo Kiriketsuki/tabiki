@@ -124,7 +124,7 @@ describe('The first start on a new phone', () => {
 
   it('skips data-repair SQL on a brand-new empty database', async () => {
     const app = await openEmpty()
-    const baseTx = app.db.transaction!.bind(app.db)
+    const baseTx = app.db.transaction.bind(app.db)
     const executed: string[] = []
     vi.spyOn(app.db, 'transaction').mockImplementation((run) =>
       baseTx((reader) =>
