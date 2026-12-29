@@ -241,14 +241,15 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await importSample(page)
       const margin = page.locator('.map-margin')
       const first = await restingCamera(page)
-      const height = await margin.evaluate((node) => node.offsetHeight)
+      const height = await margin.evaluate(
+        (node) => node.getBoundingClientRect().height,
+      )
       const top = () =>
         margin.evaluate((node) => node.getBoundingClientRect().y)
       const y = await top()
-      await margin.evaluate(
-        (node, px) => (node.style.minHeight = px + 'px'),
-        height + 48,
-      )
+      await margin.evaluate((node, px) => {
+        node.style.minHeight = px + 'px'
+      }, height + 48)
       await expect.poll(top).toBeLessThan(y)
       const added = await restingCamera(page)
       await margin.evaluate((node) => node.style.removeProperty('min-height'))
