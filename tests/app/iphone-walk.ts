@@ -150,7 +150,8 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   let log = ''
   const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
-  const end = Date.now() + (how || phase === 'empty' ? 240_000 : LIMIT)
+  // The cold start and restore can take minutes. The stop clock starts on the page.
+  const end = Date.now() + LIMIT
   const until = async (words: RegExp) => {
     while (!words.test(log) && Date.now() < end) await wait(how ? 10 : 500)
   }
@@ -206,11 +207,14 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
     }
     await until(/WALK (END|FAULT)/)
     if (how && !log.includes('WALK FAULT')) {
+      if (!log.includes('WALK END'))
+        throw new Error(name + ' did not finish within the page limit.')
       await until(/WALK END [^\r\n]* at \d{13}/)
       const sent = Number(/WALK END [^\r\n]* at (\d{13})/.exec(log)?.[1])
-      if (!sent || sent > Date.now() || missingLine(phase, log)) {
+      const missing = missingLine(phase, log)
+      if (missing) throw new Error('Missing page check: ' + missing)
+      if (!sent || sent > Date.now())
         throw new Error('No valid time for the final page check.')
-      }
       // Keep all screenshots and simulator queries out of the direct stop.
       if (how !== 'stop') simctl('launch', PHONE, 'com.apple.springboard')
       const home = Date.now()

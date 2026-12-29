@@ -148,6 +148,7 @@ async function walk(): Promise<void> {
     await restoreBackup()
     sampleNotes()
     await untilSeen('driver')
+    say('STEP Both sample trips are ready')
     await deleteOne()
     await reportCount('After one')
     return say(SAID.other + ' at ' + Date.now())
