@@ -11,7 +11,7 @@ import {
   type PhoneChoice,
   type PhoneDecisions,
 } from '@/shared/phone-choices'
-import { deleteLateTraces } from '@/shared/db/delete-traces'
+import { deleteLateTraces, deleteTraces } from '@/shared/db/delete-traces'
 import {
   lastBackup,
   lastContents,
@@ -170,6 +170,7 @@ it.each([true, false])(
     await startPhoneChoices(phone)
     localStorage.setItem('trkip:plain-letters', 'on')
     phone.erase(end)
+    await deleteTraces()
     for (let start = 0; start < 2; start++) {
       localStorage.setItem(KEY, JSON.stringify(a))
       for (const key of keys) localStorage.setItem(key, 'old')
