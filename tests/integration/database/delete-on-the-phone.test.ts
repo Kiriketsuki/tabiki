@@ -59,6 +59,7 @@ describe('Delete all trips in the phone app', () => {
           expect(phone.clearCamera).toHaveBeenCalledOnce()
           expect(deleteDatabase).not.toHaveBeenCalled()
           expect(remove).toHaveBeenCalledExactlyOnceWith(map)
+          expect(removeItem).toHaveBeenCalledOnce()
           expect(removeItem).toHaveBeenCalledWith(
             'tabiki:saved-map:portugal/sample',
           )

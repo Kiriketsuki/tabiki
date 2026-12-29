@@ -50,13 +50,13 @@ export async function deleteDatabases(): Promise<void> {
 async function makeRoomForDelete() {
   if (!('caches' in globalThis)) return
   try {
-    const { forgetTripMap, tripOfMapCache, withMapAccess } =
+    const { forgetMapTiles, tripOfMapCache, withMapAccess } =
       await import('@/domains/map/services/saved-map')
     const trips = new Set((await caches.keys()).map(tripOfMapCache))
     for (const trip of trips) {
       if (!trip) continue
       try {
-        await withMapAccess(trip, () => forgetTripMap(trip, true))
+        await withMapAccess(trip, () => forgetMapTiles(trip))
       } catch {
         // Skip a busy map. The other maps can still free space.
       }

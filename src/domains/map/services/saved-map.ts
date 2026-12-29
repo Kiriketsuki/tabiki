@@ -224,6 +224,12 @@ export function hasMapRecord(trip: string) {
 
 // Unlike removing a single map, deleting the trip also removes interrupted saves.
 export async function forgetTripMap(trip: string, savedOnly = false) {
+  await forgetMapTiles(trip, savedOnly)
+  forgetWalks(trip)
+}
+
+/** A phone short of space can drop tiles and still keep the walking times. */
+export async function forgetMapTiles(trip: string, savedOnly = true) {
   if (globalThis.caches) {
     for (const name of await caches.keys()) {
       if (!name.startsWith(prefix(trip))) continue
@@ -231,7 +237,6 @@ export async function forgetTripMap(trip: string, savedOnly = false) {
     }
   }
   localStorage.removeItem(storageKey(trip))
-  forgetWalks(trip)
 }
 
 export function saveMap(
