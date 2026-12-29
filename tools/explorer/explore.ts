@@ -9,7 +9,7 @@ import {
   type Fault,
   type Trip,
 } from './walk.ts'
-import { prepareDrill, tripChanged } from './drill.ts'
+import { prepareDrill, tripState } from './drill.ts'
 
 const marker = 'Tabiki sample words'
 const surfaces =
@@ -200,13 +200,10 @@ export async function explore(
     await page.locator('.trip-detail__banner--tappable').waitFor()
     // The map adds controls while the app saves the 31 routes after the import.
     stage('routes')
-    await page.waitForFunction(
-      () =>
-        (window as TracePage).finishedSpans.filter((s) => s.name === 'save')
-          .length >= 32,
-      undefined,
-      { polling: 100, timeout: 20_000 },
-    )
+    await page.waitForFunction(tripState, 'routes' as const, {
+      polling: 100,
+      timeout: 20_000,
+    })
     stage('map')
     await page.waitForFunction(
       () =>
@@ -240,9 +237,10 @@ export async function explore(
         node.dispatchEvent(new Event('input', { bubbles: true }))
       })
     }
-    const changed = await tripChanged(
-      page,
-      mode === 'plant' && i === 2 && fault === 'early-save',
+    const plant = mode === 'plant' && i === 2 && fault === 'early-save'
+    const changed = await page.evaluate(
+      tripState,
+      plant ? ('plant' as const) : ('watch' as const),
     )
     const state = await inspect(page)
     trial.screen = state.screen

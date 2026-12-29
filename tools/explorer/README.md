@@ -68,7 +68,8 @@ That container has neither Bloodwright nor Blood Browser.
 The normal walk chooses its own way.
 Task pushes use seed `867362119` from [the first failed replay](https://github.com/Kiriketsuki/tabiki/actions/runs/52406969671).
 The first drill chose among controls while the page could still change. The check refused to confirm the fault.
-Now the walk waits for the map and the 32 saves before it chooses a control.
+Now the walk waits for the map and checks all 31 stored routes before it chooses a control.
+It accepts a single batch or separate writes.
 
 ## One comparison at phone width
 
