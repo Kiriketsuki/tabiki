@@ -2,7 +2,14 @@
 import { plainReason } from '@/domains/trip-data/services/plain-error'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperBar, PaperButton, PaperPage } from '@/shared/ui/paper'
-import { computed, inject, nextTick, provide, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  nextTick,
+  provide,
+  ref,
+} from 'vue'
 import { RouterView, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTabDirection } from '../composables/useTabDirection'
 import { DB_KEY, TRIP_ACTIONS_KEY } from '@/domains/trip-data/injection-keys'
@@ -17,7 +24,10 @@ import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import TestDay from '@/domains/today/components/TestDay.vue'
 import RadialFab from '@/app/components/RadialFab.vue'
 import { useTripContextStore } from '@/domains/trip/stores/trip-context-store'
-import NewTripModal from '@/domains/trip/components/NewTripModal.vue'
+
+const NewTripModal = defineAsyncComponent(
+  () => import('@/domains/trip/components/NewTripModal.vue'),
+)
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +39,7 @@ const addStop = useAddStopStore()
 const testDay = useTestDayStore()
 
 const isModalOpen = ref(false)
+const hasOpenedModal = ref(false)
 const createError = ref<string | null>(null)
 const radialRef = ref<InstanceType<typeof RadialFab> | null>(null)
 const importPage = { name: 'import' }
@@ -43,6 +54,7 @@ function openNewTrip(opener?: EventTarget | null): void {
     else radialRef.value?.focus()
   }
   createError.value = null
+  hasOpenedModal.value = true
   isModalOpen.value = true
 }
 
@@ -209,6 +221,7 @@ async function onModalSubmit(payload: {
       </PaperBar>
 
       <NewTripModal
+        v-if="hasOpenedModal"
         :open="isModalOpen"
         :error-message="createError"
         @close="onModalClose"

@@ -1,4 +1,9 @@
-import { addDays, format, isValid, parse } from 'date-fns'
+import {
+  addDays,
+  makeLocalDate,
+  parseIsoDate,
+  shortMonthNumber,
+} from '@/shared/date-helpers'
 
 export type ParseDateResult = { ok: true; date: Date } | { ok: false }
 
@@ -6,32 +11,44 @@ function normalizeWhitespace(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
 
-function normalizeSlashValue(value: string): string {
-  return normalizeWhitespace(value)
-    .split('/')
-    .map((segment) => String(Number(segment)))
-    .join('/')
+function parseNamedMonth(input: string): Date | null {
+  const dayFirst = /^(\d{1,2}) ([a-z]{3}) (\d{4})$/i.exec(input)
+  if (dayFirst) {
+    const month = shortMonthNumber(dayFirst[2])
+    return month
+      ? makeLocalDate(Number(dayFirst[3]), month, Number(dayFirst[1]))
+      : null
+  }
+  const monthFirst = /^([a-z]{3}) (\d{1,2}) (\d{4})$/i.exec(input)
+  if (monthFirst) {
+    const month = shortMonthNumber(monthFirst[1])
+    return month
+      ? makeLocalDate(Number(monthFirst[3]), month, Number(monthFirst[2]))
+      : null
+  }
+  return null
 }
 
-function parseExact(
-  input: string,
-  token: string,
-  {
-    referenceDate = new Date(),
-    normalize = normalizeWhitespace,
-  }: {
-    referenceDate?: Date
-    normalize?: (value: string) => string
-  } = {},
-): Date | null {
-  const normalized = normalize(input)
-  const parsed = parse(normalized, token, referenceDate)
-
-  if (!isValid(parsed)) {
-    return null
+function parseSlashDate(input: string, yearFrom: Date): Date | null {
+  const full = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input)
+  if (full) {
+    const first = Number(full[1])
+    const second = Number(full[2])
+    const year = Number(full[3])
+    return (
+      makeLocalDate(year, second, first) ?? makeLocalDate(year, first, second)
+    )
   }
-
-  return normalize(format(parsed, token)) === normalized ? parsed : null
+  const partial = /^(\d{1,2})\/(\d{1,2})$/.exec(input)
+  if (partial) {
+    const first = Number(partial[1])
+    const second = Number(partial[2])
+    const year = yearFrom.getFullYear()
+    return (
+      makeLocalDate(year, second, first) ?? makeLocalDate(year, first, second)
+    )
+  }
+  return null
 }
 
 function readText(input: string, yearFrom: Date): ParseDateResult {
@@ -44,7 +61,7 @@ function readText(input: string, yearFrom: Date): ParseDateResult {
   const lowered = trimmed.toLowerCase()
   const today = new Date()
 
-  const iso = parseExact(trimmed, 'yyyy-MM-dd')
+  const iso = parseIsoDate(trimmed)
   if (iso) {
     return { ok: true, date: iso }
   }
@@ -59,41 +76,22 @@ function readText(input: string, yearFrom: Date): ParseDateResult {
 
   const relative = /^\+(\d+)d$/.exec(lowered)
   if (relative) {
+    const offset = Number.parseInt(relative[1] ?? '0', 10)
+    if (!Number.isSafeInteger(offset) || offset > 400_000) return { ok: false }
     return {
       ok: true,
-      date: addDays(today, Number.parseInt(relative[1] ?? '0', 10)),
+      date: addDays(today, offset),
     }
   }
 
-  const namedMonthPatterns = ['d MMM yyyy', 'MMM d yyyy'] as const
-  for (const token of namedMonthPatterns) {
-    const parsed = parseExact(trimmed, token, {
-      normalize: (value) => normalizeWhitespace(value).toLowerCase(),
-    })
-    if (parsed) {
-      return { ok: true, date: parsed }
-    }
+  const named = parseNamedMonth(trimmed)
+  if (named) {
+    return { ok: true, date: named }
   }
 
-  const slashPatterns = ['d/M/yyyy', 'M/d/yyyy'] as const
-  for (const token of slashPatterns) {
-    const parsed = parseExact(trimmed, token, {
-      normalize: normalizeSlashValue,
-    })
-    if (parsed) {
-      return { ok: true, date: parsed }
-    }
-  }
-
-  const partialPatterns = ['d/M', 'M/d'] as const
-  for (const token of partialPatterns) {
-    const parsed = parseExact(trimmed, token, {
-      referenceDate: yearFrom,
-      normalize: normalizeSlashValue,
-    })
-    if (parsed) {
-      return { ok: true, date: parsed }
-    }
+  const slashed = parseSlashDate(trimmed, yearFrom)
+  if (slashed) {
+    return { ok: true, date: slashed }
   }
 
   return { ok: false }

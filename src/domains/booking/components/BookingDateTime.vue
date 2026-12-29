@@ -2,7 +2,7 @@
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import DateField from '@/shared/ui/DateField.vue'
 import { PaperButton, PaperField } from '@/shared/ui/paper'
-import { isValid, parse } from 'date-fns'
+import { parseIsoDate } from '@/shared/date-helpers'
 import TimeField from '@/shared/ui/TimeField.vue'
 import { SAVED_TIME } from '@/shared/ui/saved-time'
 import { useFormCheck } from '@/shared/ui/form-checks'
@@ -25,7 +25,7 @@ function readParts(value: string) {
   // Older data holds a time alone, such as "19:00".
   if (SAVED_TIME.test(value)) return { date: '', time: value }
   const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](.*))?$/)
-  return match && isValid(parse(match[1], 'yyyy-MM-dd', new Date()))
+  return match && parseIsoDate(match[1]) !== null
     ? { date: match[1], time: match[2] ?? '' }
     : null
 }
