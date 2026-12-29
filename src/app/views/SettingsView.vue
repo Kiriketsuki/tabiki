@@ -16,6 +16,7 @@ import {
   onBeforeUnmount,
   useTemplateRef,
   watch,
+  type ComponentPublicInstance,
 } from 'vue'
 import RestoreDialog from '@/domains/trip-data/components/RestoreDialog.vue'
 import type { RestoreQuestion } from '@/domains/trip-data/services/backup-comparison'
@@ -55,8 +56,7 @@ import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 const props = defineProps<{ licences?: boolean }>()
 
 // The link leaves the page while the licences are open. Both ways back use it.
-const licenceLink =
-  useTemplateRef<InstanceType<typeof RouterLink>>('licenceLink')
+const licenceLink = useTemplateRef<ComponentPublicInstance>('licenceLink')
 watch(
   () => props.licences,
   (open, wasOpen) => {

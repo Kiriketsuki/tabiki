@@ -117,5 +117,5 @@ export function useOpenAllDays(
 
   // Another tab keeps the open days, so none of them may get lost.
   onBeforeUnmount(finish)
-  return { open, finish, cancel }
+  return { open, finish, cancel, showButton }
 }
