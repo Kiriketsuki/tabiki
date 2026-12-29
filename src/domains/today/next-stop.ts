@@ -1,6 +1,6 @@
 import { addDaysISO } from '@/domains/itinerary/utils/date-iso'
 import { localDate } from '@/shared/clock'
-import { findToday, resolveZones } from './time-zones'
+import { datedDays, findToday, resolveZones } from './time-zones'
 import { buildTimeline, firstDate, isTimed, lastDate } from './timeline'
 import type { TimedStop, TodayStop, TodayTrip } from './timeline'
 
@@ -131,7 +131,8 @@ export function todayDate(
   if (today) return today.date
 
   const zones = resolveZones(trip, phoneZone).days
-  const [lastDateBefore] = trip.days
+  const days = datedDays(trip.days)
+  const [lastDateBefore] = days
     .map((day) => ({
       planned: day.date,
       local: localDate(now, zones.get(day.id)?.end ?? phoneZone),
@@ -141,6 +142,7 @@ export function todayDate(
   if (lastDateBefore) return lastDateBefore.local
 
   const phoneDate = localDate(now, phoneZone)
+  if (days.length === 0) return phoneDate
   const dayBefore = addDaysISO(firstDate(trip), -1)
-  return trip.days.length === 0 || phoneDate < dayBefore ? phoneDate : dayBefore
+  return phoneDate < dayBefore ? phoneDate : dayBefore
 }

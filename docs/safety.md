@@ -46,6 +46,10 @@ Both apps show [local pages](../scripts/shell-pages.mjs) in a web view. The phon
 
 After you open a shared trip, the phone can include its link secret in a normal backup at Apple or Google. The [viewer](../src/domains/sharing/repositories/FollowedTripRepository.ts) keeps it in the trip database.
 
+Someone with the unlocked iPhone and a trusted Mac can [read its log](https://support.apple.com/guide/console/log-messages-cnsl1012/1.1/mac/27). Apple can receive diagnostics if the owner [shares a report](https://support.apple.com/en-us/108971).
+
+The virtual iPhone can miss log messages and the crash report of the app. [Check both on a real iPhone with the signed app](iphone-app.md#a-link-from-a-chat) before the file for Apple goes online.
+
 - [Android](android-app.md) accepts tickets through the system file picker and share menu. Its [backup rules](../android/app/src/main/res/xml/backup_rules.xml) allow the database and its journal in an encrypted cloud backup. A direct transfer to another phone can include tickets.
 - The [iPhone test app](iphone-app.md) accepts files through the system. It allows the trip database in iCloud and asks the phone to leave tickets and web data out. [Apple explains who can read the backup](https://support.apple.com/en-us/102651). The [iPhone release checklist](https://github.com/Kiriketsuki/tabiki/issues/13) requires a change to the privacy page before release.
 
@@ -53,7 +57,7 @@ After you open a shared trip, the phone can include its link secret in a normal 
 
 A pull request can run its own code in a test. [GitHub limits access for a fork](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Use the sample trip for tests. Keep private files out of logs and pictures.
 
-The [test app workflow](../.github/workflows/test-app.yml) starts by hand. The build requires `main`. Only the separate sign job uses the `test-app` environment. Check its branch rule at GitHub after any change to repository settings.
+The [test app workflow](../.github/workflows/test-app.yml) starts by hand. The build requires `main`. Only the separate sign job uses the `test-app` environment. Another job puts a tested app behind the link, and it has no key. Check its branch rule at GitHub after any change to repository settings.
 
 When you update kTemplate, keep the full commit numbers in `uses` for external actions and reusable workflows.
 

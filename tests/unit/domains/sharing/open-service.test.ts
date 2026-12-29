@@ -154,6 +154,21 @@ describe('OpenService', () => {
     expect(await viewer.trips.findAll()).toHaveLength(1)
   })
 
+  it('keeps the values of a failed save out of the log', async () => {
+    await publish(1)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(viewer.followed, 'replace').mockRejectedValue(new Error(secret))
+      expect(await viewer.service.open(secret)).toEqual({
+        kind: 'problem',
+        problem: 'not-saved',
+      })
+      expect(log).toHaveBeenCalledWith('[sharing] A shared trip was not saved.')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('opens the saved copy with no signal', async () => {
     await publish(1)
     const id = await openedId()

@@ -21,6 +21,20 @@ After that, the check opens Tabiki itself and takes a picture.
 
 The virtual iPhone itself can fail, for example when it ends its browser before the first page. The run then says so, and the test starts one time again on a new phone. A test that fails on a good phone never starts again. `tests/app/on-iphone.sh` decides this.
 
+## A link from a chat
+
+SwiftUI gives a Universal Link to the app. It waits in memory until the page can show the cover. The page opens at `/s` without the secret. When the app leaves the screen, a plain sheet covers its window.
+
+The virtual iPhone has no Apple account. Only a temporary copy of the app registers `tabiki-check`. A small chat sends a harmless numbered marker through iOS. The simulator copy checks the whole marker. It then gives the complete HTTPS test link to the same handler as a real tap. The link comes from a temporary file inside that copy. The archive check rejects the test scheme.
+
+The test uses the same server in memory as Android. It checks the database and the app switcher. It asks the simulator to keep debug messages and searches the whole log after the walk. It counts the messages before and after each tap. A missing message gives a warning. An empty log or a match for part of a secret fails the test.
+
+The Mac ends a control process with the same signal as Tabiki. A report for this process alone says nothing about the app. The test checks each new crash file. It warns if the simulator gives no app report. It fails if a report for the app arrives but the test cannot read it or match it to the right process.
+
+The Mac checks both addresses against the local site file with [the Apple tool `swcutil`](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links). The simulator cannot prove how iOS delivers or logs a real Universal Link.
+
+Before the [Apple file](hosting.md#open-a-shared-trip-in-a-phone-app) goes online, use a [private test site](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.associated-domains) and a development profile. Add `?mode=developer` only to the test domain entries. On a real iPhone, turn on Associated Domains Development. Install the signed app. Tap both HTTPS addresses from Messages with a made-up trip. Check the cover, the whole link, the app switcher and the requests. Search the full live and saved logs, including debug messages, and any crash report for each part of the test secret. Keep the logs private. Stop if any part appears or either tap fails. Remove the test mode before release.
+
 ## The database
 
 The app keeps the trips in an SQLite file of the phone, as the [Android app](android-app.md#the-database) does. `TripDatabasePlugin.swift` uses the SQLite of the iPhone. The check runs the same rules, kills the app 20 times, and switches the phone off 2 times.

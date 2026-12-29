@@ -2,6 +2,9 @@
 # Runs one part of the tests on the virtual Android phone that runs now:
 #   bash tests/app/on-phone.sh walk|database|backup|both|flight|pages app-debug.apk
 #
+# Check the log in memory and keep it out of the pictures folder with
+#   bash tests/app/on-phone.sh links app-debug.apk
+#
 # The virtual phone itself can end or hang. Issue 470 holds the tests of that. So this
 # script leaves a file that says how the part ended, and phone-result.sh reads it.
 set -euo pipefail
@@ -25,12 +28,15 @@ fi
 
 phone=$(pgrep -o -f qemu-system)
 touch "$out/started"
-(while true; do
-  # A power cut ends the log, and the next turn starts it again.
-  adb wait-for-device logcat -v time '*:I' || true
-  sleep 1
-done) > "$out/phone-log.txt" 2>&1 &
-log=$!
+# The link test checks all buffers in memory. Never upload that log.
+if [ "$part" != links ]; then
+  (while true; do
+    # A power cut ends the log, and the next turn starts it again.
+    adb wait-for-device logcat -v time '*:I' || true
+    sleep 1
+  done) > "$out/phone-log.txt" 2>&1 &
+  log=$!
+fi
 
 run_test() {
   timeout --kill-after=30 "$test_limit" npx tsx "$@"
@@ -64,6 +70,7 @@ run_part() {
         run_test tests/app/android-both.ts
       ;;
     flight) run_test tests/app/android-flight.ts ;;
+    links) run_test tests/app/android-links.ts ;;
     *)
       echo "No part has the name $part."
       return 1
@@ -92,7 +99,7 @@ else
   { free -m; sudo dmesg --ctime | tail -80; } > "$out/machine.txt" || true
 fi
 
-kill "$log" || true
+if [ -n "${log:-}" ]; then kill "$log" || true; fi
 # The phone can say goodbye and still never end. The job would then wait for its limit.
 (sleep "$close_seconds"; kill -9 "$phone") > /dev/null 2>&1 &
 exit "$status"
