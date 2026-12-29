@@ -43,6 +43,11 @@ run_test() {
 }
 
 run_part() {
+  # This part installs the older version first. Never put the new one on in advance.
+  if [ "$part" = update ]; then
+    run_test tests/app/android-update.ts older-app/app-debug.apk "$apk"
+    return $?
+  fi
   if ! timeout 300 bash tests/app/install-android.sh "$apk" -r; then
     # The 16 KB image can lose Android itself before the app ever runs.
     # The shell still answers then. A crash after install stays a test failure.

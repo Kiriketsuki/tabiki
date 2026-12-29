@@ -85,6 +85,28 @@ In Chromium without a screen, a picture of the whole page can lose a part of the
 
 A new push to a pull request stops the older run of the same workflow for that pull request. A run by hand goes on. So wait for a result that you need, or collect your changes.
 
+## An edit during an Android update
+
+Run this check alone on a branch. It leaves the link to the test app alone.
+
+```sh
+gh workflow run android-app.yml --ref <branch> -f part=walk -f update=true
+```
+
+GitHub builds the [source of test build 7](https://github.com/Kiriketsuki/tabiki/actions/runs/52406946236) and the branch on one machine. Gradle gives both copies the same temporary signature.
+
+The phone opens the sample backup in flight mode. It changes a stop and takes a PDF from another app. The check leaves the file without a booking. It gives the phone ten seconds to write the note before it stops Tabiki.
+
+After the update, the note must name the file. The note cannot bring back the file. The check compares all 40 stops and their names. Only the original ticket can have a booking.
+
+For two test builds with the same signature, start a fresh virtual Android 15 phone with the Google APIs image. Use Linux with the Android build tools and the packages from `npm ci`. Start with build 7 or later.
+
+```sh
+npx tsx tests/app/android-update.ts older.apk newer.apk
+```
+
+The check needs no web view debugger. It does not cover a stop before the note reaches the disk, a store update or the iPhone.
+
 ## The test app behind the link
 
 [The Android app](android-app.md#make-a-new-test-app) says how to make a new build. People have it on their phones, so make one only when the owner of the project says so. Test the update too, because it must keep their trips.
