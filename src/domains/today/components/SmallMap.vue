@@ -125,10 +125,10 @@ async function draw(): Promise<void> {
   }
 }
 
-/** A signal that comes back can finish the picture. The box keeps its place. */
+/** The signal can change while Today checks the tiles. */
 function onSignal(): void {
-  online.value = true
-  if (state.value === 'failed') void draw()
+  online.value = navigator.onLine
+  if (online.value && state.value === 'failed') void draw()
 }
 function onReturn(): void {
   if (document.visibilityState === 'visible') online.value = navigator.onLine
@@ -141,6 +141,7 @@ onMounted(() => {
     if (width > 0 && height > 0) size.value = { width, height }
   })
   window.addEventListener('online', onSignal)
+  window.addEventListener('offline', onSignal)
   document.addEventListener('visibilitychange', onReturn)
 })
 watch(
@@ -156,6 +157,7 @@ onUnmounted(() => {
   drawing?.abort()
   observer?.disconnect()
   window.removeEventListener('online', onSignal)
+  window.removeEventListener('offline', onSignal)
   document.removeEventListener('visibilitychange', onReturn)
 })
 
