@@ -44,6 +44,54 @@ test('plain letters change names on the trip, Today and a booking', async ({
   await expect(title).toHaveCSS('font-family', /Tabiki Hand/)
 })
 
+test('with less motion the booking title and link change with the paper', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await fillPhone(page)
+  await page.goto(booking(flight))
+  const back = page.getByRole('link', { name: 'Back to bookings' })
+  await expect(back).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Flight to Lisbon' }),
+  ).toBeVisible()
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    // Read the first frame of the new paper. A later check can miss old ink.
+    const watch = await back.evaluateHandle((link) => {
+      const sheet = link.closest('.paper-page')
+      const title = sheet?.querySelector('.paper-title h1 bdi')
+      if (!sheet || !title) throw new Error('The booking has no title.')
+      const color = (part: Element) => getComputedStyle(part).color
+      const previous = getComputedStyle(sheet).backgroundColor
+      const oldInk = color(link)
+      const first = new Promise<string[]>((resolve) => {
+        const read = () => {
+          const paper = getComputedStyle(sheet)
+          if (paper.backgroundColor === previous) requestAnimationFrame(read)
+          else resolve([paper.color, color(link), color(title)])
+        }
+        requestAnimationFrame(read)
+      })
+      return { first, oldInk }
+    })
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-theme',
+      colorScheme,
+    )
+    const [oldInk, ink, link, title] = await watch.evaluate(async (change) => [
+      change.oldInk,
+      ...(await change.first),
+    ])
+    await watch.dispose()
+    expect(ink).not.toBe(oldInk)
+    expect(link).toBe(ink)
+    expect(title).toBe(ink)
+  }
+})
+
 test.describe('Theme at start', () => {
   test('a reload of the trips page keeps the dark theme', async ({
     emptyPage,
