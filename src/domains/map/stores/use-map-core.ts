@@ -36,8 +36,6 @@ const OLD_CENTER: [number, number] = [103.8198, 1.3521]
 const OLD_ZOOM = 2.2
 const START_TOLERANCE = 0.01
 const EDGE_PADDING_PX = 56
-// A late notice can change the first view even when the camera has no flight.
-const FIRST_LAYOUT_MS = 480
 /** A pin stands on its point, so it needs its whole height above the point. */
 const PIN_HEIGHT_PX = 20
 // A full sheet hides the whole map, and MapLibre cannot fit stops into no space.
@@ -280,34 +278,24 @@ export const useMapCoreStore = defineStore('map-core', () => {
       canvas.clientWidth !== box.clientWidth
     const maxInsetPx = box.clientHeight * MAX_INSET_SHARE
     const bottom = Math.min(insetPx, maxInsetPx)
-    const changePadding = instance.getPadding().bottom !== bottom
+    const previousBottom = instance.getPadding().bottom ?? 0
+    const changePadding = previousBottom !== bottom
     if (!resize && !changePadding) return
 
-    // A notice can shorten the page before the map has measured its new height.
-    const stoppedFit = runningFit
+    // A notice changes the frame. After the first measurement, a change
+    // to the sheet alone must keep the zoom. Both calls below send moveend.
+    const fit = runningFit
     if (resize) instance.resize()
     if (changePadding) instance.setPadding({ bottom })
-    if (stoppedFit) {
-      fitToCoordinates(stoppedFit.coordinates, stoppedFit.options, instance)
+    if (fit && (resize || previousBottom === 0 || !fit.options.atOnce)) {
+      fitToCoordinates(fit.coordinates, fit.options, instance)
     }
   }
 
-  /**
-   * The trip sheet can still change its height while the page opens.
-   * Keep the first fit long enough to measure again. Both fits stay instant.
-   */
+  // The first view follows the frame until another move ends it. A later
+  // flight follows the sheet only while the camera is still moving.
   function rememberFit(instance: MapLibreMap, fit: Fit): void {
-    if (!fit.options.atOnce) {
-      runningFit = instance.isEasing() ? fit : null
-      return
-    }
-    runningFit = fit
-    setTimeout(
-      () => {
-        if (runningFit === fit) runningFit = null
-      },
-      Math.max(FIRST_LAYOUT_MS, cameraDuration('travel')),
-    )
+    runningFit = fit.options.atOnce || instance.isEasing() ? fit : null
   }
 
   function fitToCoordinates(

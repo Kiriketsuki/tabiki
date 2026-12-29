@@ -55,6 +55,7 @@ const mapCore = useMapCoreStore()
 
 let mapInstance: MapLibreMap | null = null
 let resizeObserver: ResizeObserver | null = null
+let resizeFrame = 0
 let local: ReturnType<typeof savedStyle> | undefined
 let generation = 0
 const showingPaper = ref(false)
@@ -64,6 +65,7 @@ let lastPlace: MapViewportState | null = null
 let stopTheme: (() => void) | undefined
 
 function releaseMap() {
+  cancelAnimationFrame(resizeFrame)
   generation++
   showingPaper.value = false
   showsTrip = false
@@ -273,7 +275,13 @@ onMounted(() => {
 
   if (containerRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
-      mapCore.setBottomInset(props.bottomInsetPx, mapInstance)
+      if (!mapInstance) return
+      // The sheet also measures this frame. Let its new height arrive first.
+      // If the height stays the same, the map still needs the new size.
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        mapCore.setBottomInset(props.bottomInsetPx, mapInstance)
+      })
     })
     resizeObserver.observe(containerRef.value)
   }
@@ -309,7 +317,7 @@ watch(
 
 watch(
   () => props.bottomInsetPx,
-  (insetPx) => mapCore.setBottomInset(insetPx),
+  (insetPx) => mapCore.setBottomInset(insetPx, mapInstance),
 )
 
 onUnmounted(() => {
