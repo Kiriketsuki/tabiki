@@ -9,9 +9,11 @@ These steps follow the Google guides on 29 December 2026.
 Google lists no extra fee or fixed wait unless a step says so.
 
 **On your phone now.** Start in Firefox. If a button is missing, open the [Firefox menu](https://support.mozilla.org/en-US/kb/how-do-i-change-desktop-view-firefox-android) and turn on **Desktop site**.
-Keep the signing step for a trusted computer. Windows works for Android.
+For the Google phone check, a second screen helps you scan the code. You can get the signed file in Firefox.
 
 ### The free account for Tabiki Test
+
+**Free.** If Google accepts the package name, you can allow up to 50 phones to install and update Tabiki Test.
 
 [Google started its checks](https://developer.android.com/developer-verification/guides) on **30 September 2026** in Brazil, Indonesia, Singapore and Thailand.
 There, participating stores can refuse new installs from developers who have not passed the checks.
@@ -50,6 +52,8 @@ Google plans a worldwide rollout in 2027. It gives no exact date for direct down
 
 ### Android on Google Play
 
+**US$25 once.** At the end, a friend can install Tabiki through a private invitation to the Google Play test.
+
 For the [internal test](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en), you need a Play account, an app entry, a signed file and a list of testers.
 Your friends install Tabiki for free. They need no developer account. You can finish the store page later.
 
@@ -58,7 +62,7 @@ Your friends install Tabiki for free. They need no developer account. You can fi
    Google refuses prepaid cards. Choose **Personal** if you publish as an individual.
 
 2. **Check your identity in Firefox.** Link your personal Google payments profile. Match your legal name and address to your documents.
-   [Choose a developer name](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en), such as `Tabiki`.
+   For the [developer name](https://support.google.com/googleplay/android-developer/answer/13628312?hl=en), use the same name as on the privacy page.
    Play shows that name, your legal name, country and developer email address. Some regions show more. Check the preview.
    Use a separate public address for Tabiki. Give Google a private contact address and phone number. Enter each code when Google asks.
    [Upload your official ID](https://support.google.com/googleplay/android-developer/answer/10841920?hl=en) only in the Google form if it asks.
@@ -81,12 +85,16 @@ Your friends install Tabiki for free. They need no developer account. You can fi
    Tap **Save changes** and **Create**. Tick the list. Enter the Tabiki support address for feedback. Tap **Save changes**.
    The test allows up to **100 people** including you.
 
-6. **Sign on your computer.** Use the [checked files from GitHub](#check-the-files-from-github) and [sign the Android file](#sign-the-android-file) with your own upload key.
-   This makes `tabiki-upload.aab`. Keep the key and passwords off GitHub. Use the same key for future uploads.
+6. **Download the signed file from Release app in Firefox.** Sign in to GitHub. Open [Release app](https://github.com/Kiriketsuki/tabiki/actions/workflows/release-app.yml) and choose the run for this version.
+   If the report says **Android signing skipped**, you have no signed file from this run. The [first key](#set-up-signing-on-github) needs your separate approval.
+   Check the version, the commit and both phone results before you approve signing.
+   Anyone who signs in to GitHub can [download the files](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) of this public project for 14 days. The private key stays out.
+   Tap [Review deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments), select **play-upload** and tap **Approve and deploy**. That button allows only the signature.
+   When the job passes, tap **tabiki-upload.aab** in the report. Keep that file for step 7.
 
-7. **Start only the internal test on your computer.** Under **Internal testing > Releases**, tap [Create new release](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en).
+7. **Start only the internal test in Firefox.** Under **Internal testing > Releases**, tap [Create new release](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en).
    Keep the default [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en). Let Google make the keys for the phones.
-   Upload only `tabiki-upload.aab`. Check `app.tabiki`, the version and the build number. Keep the release name that Google suggests.
+   Tap **Upload**. In **Downloads**, choose only `tabiki-upload.aab`. Check `app.tabiki`, the version and the build number. Keep the release name that Google suggests.
    For the first test, type `Plan a trip and share it with your group.` in the English release notes.
    Tap **Next**. Check the preview and warnings. Fix any errors. Confirm **Internal testing** before you start the rollout.
    If Google offers **Save**, open **Publishing overview** afterwards. Check the list and send only this test for review.
@@ -139,14 +147,14 @@ A certificate identifies a key. You can share the public certificate. Keep the p
 
 | Key                            | Who makes it and where it stays                                                                                                                                         | If you lose it or someone else gets it                                                                                                                                                           |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Android upload key             | You make it on your computer. Keep two encrypted copies apart.                                                                                                          | Stop uploads. Secure the account. Ask Google to [reset the upload key](#replace-an-upload-key).                                                                                                  |
+| Android upload key             | With your approval, the developer makes it on a private computer. You keep the backups. Only the protected `play-upload` job needs a copy for signing.                  | If you lose it or someone steals it, stop signing. Google can [reset the upload key](#replace-an-upload-key). You can replace it and keep the same app.                                          |
 | Google Play app signing keys   | Google makes and keeps them. They sign the copies on phones.                                                                                                            | Download lost public certificates again. For a suspected leak, contact Play support and [check key upgrades](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en).      |
 | Tabiki Test key                | With your approval, a coding agent made it on your computer. You keep a copy there. Only [Test App](android-app.md#make-a-new-test-app) on `main` uses the GitHub copy. | Stop updates. Recover the original key from your copy. If both copies vanish, no build can update that app. Back up its trips.                                                                   |
 | Apple Distribution certificate | Your Mac makes the private key. Apple issues the certificate. Keep both in Keychain and in two encrypted backups.                                                       | Restore a lost copy. If none remains or the key leaks, [revoke the certificate](https://developer.apple.com/help/account/certificates/revoke-a-certificate/), replace it and renew the profiles. |
 
 If a key leaks, secure the account and check recent uploads before you do anything else.
 For Tabiki Test, warn testers and check the download before anyone installs it.
-Keep new signing keys out of GitHub. Never reuse the test key for Tabiki.
+Only the Android upload key can go into the new protected environment with your approval. Never reuse the test key for Tabiki.
 
 ## 3. What GitHub does for the developer
 
@@ -154,7 +162,7 @@ The [Release app workflow](../.github/workflows/release-app.yml) ignores ordinar
 A version tag starts the Android bundle, the iPhone archive and both virtual phones.
 The Android phone runs packages from the bundle with a temporary signature. The virtual iPhone runs a separate build.
 GitHub reports both checksums only after both builds and both phone tests pass.
-It stops before signing. It leaves the Tabiki Test link alone.
+By default, it stops there. The owner can approve a separate signature for Android. No job sends an app to a store or changes the Tabiki Test link.
 
 ### Check the files from GitHub
 
@@ -171,7 +179,28 @@ A version tag also starts the [public GitHub release](../.github/workflows/relea
 A new run gives both apps a new build number. A second try in the same run keeps the number.
 Check the last number in each store before you sign. Never send the same number twice.
 
-### Sign the Android file
+### Set up signing on GitHub
+
+Wait for the Play account and the owner's separate approval for this key.
+The owner needs no Android Studio or terminal to download a signed file.
+An ordinary push, a manual run or a missing fingerprint keeps the signing job off.
+
+1. Make a new upload key on a private computer only after approval. Use a PKCS12 file, the alias `upload` and one password for both.
+   Use RSA with at least 2048 bits and a life of at least 25 years. Keep two encrypted copies apart and save the password separately.
+2. [Limit release tags](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) to the owner. In GitHub, open [Settings > Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+   Create `play-upload`. Under **Required reviewers**, choose the owner. Turn off the option for administrators to bypass the rules.
+   Choose **Selected branches and tags**. Add only a **Tag** rule for `v*.*.*`. Save the rules.
+3. In **Environment secrets** for `play-upload` only, add `PLAY_UPLOAD_KEYSTORE` with the file in Base64 and `PLAY_UPLOAD_PASSWORD` with its password.
+   Never send these values in a message or put them in a repository secret, a file in Git or a log.
+4. Check the upload certificate against the private copy. Set [the repository variable](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables) `PLAY_UPLOAD_SHA256` last.
+   Use the public SHA-256 fingerprint of the upload certificate, with 64 hex digits and no colons.
+   [GitHub cannot test a secret in a job condition](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets). Clear the variable first to stop future signing jobs.
+5. For each tag, the workflow checks that the commit belongs to `main`. Before approval, compare it with the commit that passed review.
+   The signing job takes only `tabiki-unsigned-android` from this run and compares the bundle with the reported SHA-256 value.
+   It checks the certificate, signs a new file and checks each entry against the upload key. It runs no project or package code.
+   The job removes the temporary key file before it saves `tabiki-upload.aab`. It keeps the original bundle too.
+
+### Sign the Android file by hand
 
 Only the owner signs. On a trusted computer, install [Android Studio](https://developer.android.com/studio/publish/app-signing) and open the Android project.
 
@@ -187,14 +216,17 @@ Only the owner signs. On a trusted computer, install [Android Studio](https://de
    jarsigner -verify -verbose -certs tabiki-upload.aab
    ```
 
-4. After the first upload, check **Play app signing**. [Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) checks the upload signature and signs the copies for phones.
-   The default uses two keys together for Android 17 and later, plus one key for earlier phones.
-   For [links to shared trips](hosting.md#open-a-shared-trip-in-a-phone-app), copy all three public app signing fingerprints into `PLAY_APP_SHA256`.
-   Keep the colons and separate the fingerprints with commas. Leave the upload certificate out.
+### After the first upload by either route
+
+Check **Play app signing**. [Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) checks the upload signature and signs the copies for phones.
+The default uses two keys together for Android 17 and later, plus one key for earlier phones.
+For [links to shared trips](hosting.md#open-a-shared-trip-in-a-phone-app), copy all three public app signing fingerprints into `PLAY_APP_SHA256`.
+Keep the colons and separate the fingerprints with commas. Leave the upload certificate out.
 
 ### Replace an upload key
 
-Make a new upload key on a trusted computer. In the folder with the new file, export its public certificate.
+Clear `PLAY_UPLOAD_SHA256` and cancel pending signing jobs. Make a new upload key on a trusted computer.
+In the folder with the new file, export its public certificate. Use your own filename in place of `upload.jks`.
 
 ```sh
 keytool -exportcert -rfc -keystore upload.jks -alias upload -file upload.pem
@@ -202,6 +234,7 @@ keytool -exportcert -rfc -keystore upload.jks -alias upload -file upload.pem
 
 The owner opens [Play app signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en), then **Upload key certificate > Request upload key reset**.
 Give the reason and upload only `upload.pem`. Tap **Request**. Wait for confirmation before the next upload.
+If you use GitHub for signing, replace both environment secrets. Check the new certificate and set its public fingerprint last.
 The app signing keys stay the same, so phones can still get updates.
 After any app signing key upgrade, update the public fingerprints and check updates on older and newer phones.
 
@@ -266,6 +299,7 @@ Use a development profile with Associated Domains. Keep this test separate from 
 
 ### Check each store copy
 
+- On both phones, open a booking. Tap **Take photo**, say no to the camera and come back. Check that the app still shows the booking.
 - Check the app name, the store link, a shared trip, the map and a ticket. Try flight mode. Close the app and open it again.
 - If you use Tabiki Test, first save a backup ZIP there. Keep that app and the ZIP. In Tabiki, tap **Settings > Restore**. Choose the ZIP. Check the trips and tickets.
 - Use a sample trip for an update from the same store. Check that the update keeps it. Check the licences in Settings.

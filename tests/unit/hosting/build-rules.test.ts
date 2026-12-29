@@ -135,15 +135,18 @@ it.each(['android-app.yml', 'play-bundle.yml', 'iphone-app.yml'])(
   },
 )
 
-it('gives only the sign job access to the test app environment', () => {
+it.each([
+  ['test-app', 'test-app.yml/sign'],
+  ['play-upload', 'release-app.yml/sign-android'],
+])('gives just one signing job access to %s', (target, expected) => {
   const jobs = workflows.flatMap(({ file, workflow }) =>
     Object.entries(workflow.jobs).flatMap(([job, { environment }]) => {
       const name =
         typeof environment === 'string' ? environment : environment?.name
-      return name === 'test-app' ? [`${file}/${job}`] : []
+      return name === target ? [`${file}/${job}`] : []
     }),
   )
-  expect(jobs).toEqual(['test-app.yml/sign'])
+  expect(jobs).toEqual([expected])
 })
 
 it('installs the publishing tool from its own lock before sign-in', () => {
