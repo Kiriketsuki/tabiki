@@ -44,18 +44,33 @@ export function useOpenAllDays(
       ? entries().find((day) => bottomInPage(day, page) > EDGE_PX)
       : undefined
 
+  /** A tap keeps the day in view. The keys keep the button in view instead. */
+  function readingPlace(page: HTMLElement): HTMLElement | undefined {
+    const button = page.querySelector<HTMLElement>(
+      '.day-list__all:focus-visible',
+    )
+    if (
+      button &&
+      topInPage(button, page) < page.clientHeight &&
+      bottomInPage(button, page) > EDGE_PX
+    )
+      return button
+    return firstInSight(page)
+  }
+
   /** The days above the reader grow too, and the reader must stay at one place. */
   async function keepPlace(change: () => Promise<void>): Promise<void> {
     const page = pageOfList()
-    const day = firstInSight(page)
-    if (!page || !day) return change()
-    const before = topInPage(day, page)
+    if (!page) return change()
+    const place = readingPlace(page)
+    if (!place) return change()
+    const before = topInPage(place, page)
     // The browser must not move the list for the same reason a second time.
     page.style.setProperty('overflow-anchor', 'none')
     await change()
     // The list scrolls slowly for a person, and here nobody may see a move.
     page.scrollBy({
-      top: topInPage(day, page) - before,
+      top: topInPage(place, page) - before,
       behavior: 'instant',
     })
     page.style.removeProperty('overflow-anchor')
