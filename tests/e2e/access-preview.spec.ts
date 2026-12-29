@@ -35,6 +35,94 @@ async function settle(page: Page) {
     for(const n of document.querySelectorAll('body *'))if(n.firstChild)void getComputedStyle(n).color
   })
 }
+async function observe(p:Page) {
+  return p.evaluateHandle(()=>{
+    const selector='[role=status],[role=alert],[aria-live=polite],[aria-live=assertive]'
+    const log:string[][]=[]
+    const known=new Set<Element>(document.querySelectorAll(selector))
+    const messages=new Map<Element,string>()
+    new MutationObserver(()=>{
+      for(const item of document.querySelectorAll(selector)){
+        const text=(item.textContent??'').trim().replace(/\s+/g,' ').slice(0,140)
+        if(text&&messages.get(item)!==text)log.push([known.has(item)?'updated':'new',item.getAttribute('role')??item.getAttribute('aria-live')??'',text])
+        known.add(item)
+        messages.set(item,text)
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['role','aria-live']})
+    return log
+  })
+}
+
+test('the same update after a slow page and a lost signal',async({page:p})=>{
+  await stubNetwork(p)
+    // Only the worker belongs to this test. The notice belongs to the built app.
+    await p.addInitScript(()=>{
+      const registration=Object.assign(new EventTarget(),{active:new EventTarget(),waiting:null as EventTarget|null,update:()=>Promise.resolve()})
+      const service=Object.assign(new EventTarget(),{
+        controller:{postMessage(){}},
+        getRegistration:()=>Promise.resolve(registration),
+        ready:new Promise(()=>{}),
+      })
+      Object.defineProperty(navigator,'serviceWorker',{value:service,configurable:true})
+      window.addEventListener('update-ready',()=>{
+        registration.waiting=new EventTarget()
+        registration.dispatchEvent(new Event('updatefound'))
+      })
+    })
+
+  const words='A new version of Tabiki is ready.'
+  let release=()=>{}
+  const wait=new Promise<void>(done=>release=done)
+  await p.route(/\/assets\/ImportView.*\.js/,async route=>{
+    await wait
+    await route.continue()
+  })
+  await p.goto('/')
+  await expect(p.getByText('Your trips',{exact:true})).toBeVisible()
+  const log=await observe(p)
+  await p.evaluate(()=>window.dispatchEvent(new Event('update-ready')))
+  const text=p.getByText(words,{exact:true})
+  const action=button(p,'Update')
+  await expect(text).toBeVisible()
+  await expect(action).toBeEnabled()
+  const bar=p.locator('.page-notice__bar')
+  const first=await bar.boundingBox()
+  const line=p.locator('.page-notice [aria-live="polite"]')
+  await expect(line).toHaveText(words)
+  const firstLine=await line.elementHandle()
+  const point=async (name:string)=>{
+    await settle(p)
+    const info={name,live:await line.innerText(),same:await line.evaluate((el,first)=>el===first,firstLine),box:await bar.boundingBox(),messages:await log.jsonValue()}
+    keep('same-update-'+name+'-events',info)
+    console.log(name+' update count '+info.messages.filter(row=>row[2]===words).length+' same line '+info.same+' box '+JSON.stringify(info.box))
+    await p.screenshot({path:out+'/same-update-'+name+'.png'})
+    expect.soft(info.messages.filter(row=>row[2]===words).length,name).toBe(1)
+    expect.soft(info.same,name).toBe(true)
+    if(name!=='first')expect.soft(info.live,name).toBe('')
+    await expect(text).toBeVisible()
+    await expect(action).toBeEnabled()
+  }
+  await point('first')
+  try {
+    await choose(p,/New trip or import/)
+    await choose(p,'Import a trip')
+    await expect(line).toHaveText('Loading…')
+  }finally{release()}
+  await expect(p.locator('.import-flow')).toBeVisible()
+  await expect(text).toBeVisible()
+  await point('slow')
+  const signal=(up:boolean)=>p.evaluate(online=>{
+    Object.defineProperty(navigator,'onLine',{value:online,configurable:true})
+    window.dispatchEvent(new Event(online?'online':'offline'))
+  },up)
+  await signal(false)
+  await expect(text).toHaveCount(0)
+  await signal(true)
+  await expect(text).toBeVisible()
+  await point('signal')
+  await expect(bar).toBeVisible()
+  expect.soft(await bar.boundingBox()).toEqual(first)
+})
 async function shape(page:Page) {
   await settle(page)
   return page.evaluate(() => {
