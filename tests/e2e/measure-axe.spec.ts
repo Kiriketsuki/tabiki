@@ -120,7 +120,9 @@ test('the booking link on a change of paper', async ({ page }) => {
           await frame()
         })
         const first = await measure()
-        await page.screenshot()
+        await page.screenshot({
+          path: `pictures/ink/${visit}-${cycle}-${colorScheme}.png`,
+        })
         const painted = await measure()
         await page.evaluate(axe.source)
         const fresh = await measure()
@@ -136,7 +138,7 @@ test('the booking link on a change of paper', async ({ page }) => {
         expect(painted.after).toEqual(colors)
         expect(fresh.before).toEqual(colors)
         expect(fresh.after).toEqual(colors)
-        expect(fresh.fail).toBe(0)
+        expect.soft(fresh.fail).toBe(0)
       }
     }
   }
