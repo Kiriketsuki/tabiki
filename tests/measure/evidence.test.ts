@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, throws } from 'node:assert/strict'
 import { test } from 'node:test'
-import { faults } from '../../tools/explorer/walk.ts'
+import { drillSteps, faults } from '../../tools/explorer/walk.ts'
 import { numbers, walk, type Drill } from './evidence.ts'
 import { ticket, type Issue } from './issues.ts'
 
@@ -22,12 +22,20 @@ void test('only seven different faults with real repeats and repairs can close t
     engine: 'chromium',
     trace: '2'.repeat(32),
   } as const
-  const repaired = { ...replay, trace: '3'.repeat(32), fault: undefined }
-  const drills = faults.map((fault) => ({
-    trial: { ...trial, fault },
-    replay: { ...replay, fault },
-    repaired,
-  }))
+  const drills = faults.map((fault) => {
+    const words = drillSteps(fault)
+    const steps = { words, path: words.map((_, i) => i + 1) }
+    return {
+      trial: { ...trial, ...steps, fault },
+      replay: { ...replay, ...steps, fault },
+      repaired: {
+        ...replay,
+        ...steps,
+        trace: '3'.repeat(32),
+        fault: undefined,
+      },
+    }
+  })
   const record = {
     seed: 559,
     replay,
@@ -41,10 +49,11 @@ void test('only seven different faults with real repeats and repairs can close t
   deepStrictEqual(drill?.words, ['Edit trip'])
   throws(() => walk({ ...record, drills: drills.slice(1) }, proof))
   const last = drills.at(-1)!
+  const { repaired } = last
   const replace = (entry: Drill) =>
     walk({ ...record, drills: [...drills.slice(0, -1), entry] }, proof)
   throws(() => replace(drills[0]))
-  throws(() => replace({ ...last, repaired: { ...repaired, path: [0] } }))
+  throws(() => replace({ ...last, repaired: { ...repaired, path: [1, 0] } }))
   throws(() => replace({ ...last, repaired: { ...repaired, stage: 'walk' } }))
   throws(() =>
     replace({ ...last, repaired: { ...repaired, trace: replay.trace } }),

@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict'
 import { test } from 'node:test'
-import { faults } from '../../tools/explorer/walk.ts'
+import { drillSteps, faults } from '../../tools/explorer/walk.ts'
 import { notify } from './notify.ts'
 import { ticket, type Issue } from './issues.ts'
 
@@ -9,19 +9,21 @@ void test('the complete drill creates one issue, links it and closes it across t
     engine: 'playwright',
     stage: 'complete',
     seed: 559,
-    path: [3],
-    words: ['Edit trip'],
     trace: '1'.repeat(32),
     screen: 'a'.repeat(16),
     fault: 'missing-name',
   }
   const summary = JSON.stringify({
     seed: 559,
-    drills: faults.map((fault) => ({
-      trial: { ...replay, engine: 'blood', fault, trace: '2'.repeat(32) },
-      replay: { ...replay, fault },
-      repaired: { ...replay, fault: undefined, trace: '3'.repeat(32) },
-    })),
+    drills: faults.map((fault) => {
+      const words = drillSteps(fault)
+      const visit = { ...replay, words, path: words.map((_, i) => i + 3) }
+      return {
+        trial: { ...visit, engine: 'blood', fault, trace: '2'.repeat(32) },
+        replay: { ...visit, fault },
+        repaired: { ...visit, fault: undefined, trace: '3'.repeat(32) },
+      }
+    }),
   })
   const actions: string[] = []
   const list: Issue[] = []
