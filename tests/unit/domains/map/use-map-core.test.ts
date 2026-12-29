@@ -219,6 +219,52 @@ describe('useMapCoreStore', () => {
     },
   )
 
+  it.each([false, true])(
+    'keeps the first view through a slow map and a later notice with reduced motion set to %s',
+    (reduce) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('matchMedia', () => ({ matches: reduce }))
+      const { map, store } = fakeMap(520)
+      const instance = map as unknown as MapLibreMap
+      store.detachMap()
+      store.setBottomInset(308, instance)
+      store.fitToCoordinates(STOPS, { atOnce: true }, instance)
+
+      // The map fits the trip before the style loads.
+      vi.advanceTimersByTime(5000)
+      store.attachMap(instance)
+      map.state.height = 479
+      store.setBottomInset(285)
+      expect(map.fitBounds).toHaveBeenCalledTimes(2)
+      expect(map.fitBounds.mock.calls[1]?.[1].duration).toBe(0)
+
+      // The notice can leave long after the camera comes to rest.
+      vi.advanceTimersByTime(60000)
+      map.state.height = 520
+      store.setBottomInset(308)
+      expect(map.fitBounds).toHaveBeenCalledTimes(3)
+      expect(map.fitBounds.mock.calls[2]?.[1].duration).toBe(0)
+      expect(store.hasSavedViewport()).toBe(false)
+    },
+  )
+
+  it.each([
+    ['a drag', { originalEvent: {} }],
+    ['a zoom button', PERSON_MOVE],
+  ] as const)('keeps the chosen view when a notice follows %s', (_, event) => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    store.handleMoveEnd(event)
+    const chosen = store.getSavedViewport()
+    expect(chosen).not.toBeNull()
+    map.state.height = 479
+    store.setBottomInset(285)
+    expect(map.fitBounds).toHaveBeenCalledOnce()
+    expect(store.getSavedViewport()).toEqual(chosen)
+    expect(mockLocalStorage.setItem).toHaveBeenCalledOnce()
+  })
+
   it('finishes a drag before it makes room for a notice', () => {
     const { map, store } = fakeMap(520)
     store.setBottomInset(308)
