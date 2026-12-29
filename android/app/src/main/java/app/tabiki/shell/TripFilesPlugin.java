@@ -21,6 +21,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 
 /**
  * The attached files of the bookings. A file gets its name only when all of it is on
@@ -29,17 +30,20 @@ import java.util.UUID;
 @CapacitorPlugin(name = "TripFiles")
 public class TripFilesPlugin extends Plugin {
 
+    private static final ScreenLock FILES = new ScreenLock();
     private final WorkLine line = new WorkLine();
+    private ScreenLock.Screen screen;
     private DocumentExport exports;
 
-    private interface Work {
-        JSObject run() throws Exception;
+    private void inLine(PluginCall call, Callable<JSObject> work) {
+        submit(call, () -> screen.use(work));
     }
 
-    private void inLine(PluginCall call, Work work) {
+    /** Answer the page only after the worker has let go of the files. */
+    private void submit(PluginCall call, Callable<JSObject> work) {
         line.execute(() -> {
             try {
-                call.resolve(work.run());
+                call.resolve(work.call());
             } catch (Exception error) {
                 String message = error.getMessage();
                 call.reject(message != null ? message : error.toString());
@@ -96,7 +100,8 @@ public class TripFilesPlugin extends Plugin {
 
     @Override
     public void load() {
-        line.execute(() -> {
+        screen = FILES.open();
+        line.execute(() -> screen.ifCurrent(() -> {
             deleteFolder(waiting());
             deleteFolder(reports());
             try {
@@ -104,7 +109,7 @@ public class TripFilesPlugin extends Plugin {
             } catch (IOException ignored) {
                 // A later choice and Delete all trips try again.
             }
-        });
+        }));
         exports = new DocumentExport(bridge);
     }
 
@@ -118,36 +123,46 @@ public class TripFilesPlugin extends Plugin {
     public void shareReport(PluginCall call) {
         line.execute(() -> {
             try {
-                String text = need(call, "text");
-                if (text.length() > 16384) throw new IOException();
-                deleteFolder(reports());
-                File folder = new File(reports(), UUID.randomUUID().toString());
-                make(folder);
-                File report = new File(folder, "tabiki-report.txt");
-                try (FileOutputStream out = new FileOutputStream(report)) {
-                    out.write(text.getBytes(StandardCharsets.UTF_8));
-                }
-                Uri uri = FileProvider.getUriForFile(
-                    getContext(), getContext().getPackageName() + ".fileprovider", report);
-                Intent send = new Intent(Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                send.setClipData(ClipData.newRawUri(report.getName(), uri));
-                getActivity().runOnUiThread(() -> {
-                    try {
-                        getActivity().startActivity(Intent.createChooser(send, null));
-                        call.resolve();
-                    } catch (RuntimeException error) {
-                        line.execute(() -> deleteFolder(folder));
-                        call.reject("The share menu did not open.");
-                    }
-                });
+                Runnable share = screen.use(() -> prepareReport(call));
+                getActivity().runOnUiThread(screen.menu(line, share, () -> call.reject(WorkLine.CLOSED)));
             } catch (Exception error) {
-                deleteFolder(reports());
-                call.reject("The report file is not available.");
+                screen.ifCurrent(() -> deleteFolder(reports()));
+                call.reject(screen.current() ? "The report file is not available." : WorkLine.CLOSED);
             }
         }, () -> call.reject(WorkLine.CLOSED));
+    }
+
+    private Runnable prepareReport(PluginCall call) throws IOException {
+        String text = need(call, "text");
+        if (text.length() > 16384) throw new IOException();
+        deleteFolder(reports());
+        File folder = new File(reports(), UUID.randomUUID().toString());
+        make(folder);
+        File report = new File(folder, "tabiki-report.txt");
+        try (FileOutputStream out = new FileOutputStream(report)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        Uri uri = FileProvider.getUriForFile(
+            getContext(), getContext().getPackageName() + ".fileprovider", report);
+        Intent send = new Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(report.getName(), uri));
+        return () -> {
+            try {
+                getActivity().startActivity(Intent.createChooser(send, null));
+                call.resolve();
+            } catch (RuntimeException error) {
+                line.execute(() -> screen.ifCurrent(() -> deleteFolder(folder)));
+                call.reject("The share menu did not open.");
+            }
+        };
+    }
+
+    /** Capacitor creates a photo outside this line. Let both screens finish cleanup first. */
+    void beforeCamera(Runnable open, Runnable cancel) {
+        line.execute(() -> getActivity().runOnUiThread(screen.menu(line, open, cancel)), cancel);
     }
 
     private void removePhotos() throws IOException {
@@ -256,29 +271,34 @@ public class TripFilesPlugin extends Plugin {
         });
     }
 
-    /** One new name takes all files away at once. The next start deletes what stays. */
     @PluginMethod
     public void deleteAll(PluginCall call) {
-        inLine(call, () -> {
+        submit(call, () -> {
             try {
-                make(waiting());
-                if (root().exists()) {
-                    Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
-                    syncFolder(root().getParentFile());
-                }
-                deleteFolder(waiting());
-                if (waiting().exists()) throw new IOException("The phone kept some ticket files.");
+                return screen.use(this::removeLocalFiles);
             } finally {
-                // A read-only report folder must not keep a partial export on the phone.
-                try {
-                    deleteFolder(reports());
-                    if (reports().exists()) throw new IOException("The report is still on the phone.");
-                } finally {
-                    exports.clear();
-                }
+                // A slow document provider must never hold the ticket lock.
+                screen.requireCurrent();
+                exports.clear();
             }
-            return new JSObject();
         });
+    }
+
+    /** One new name takes all tickets away at once. The next start deletes what stays. */
+    private JSObject removeLocalFiles() throws IOException, ErrnoException {
+        try {
+            make(waiting());
+            if (root().exists()) {
+                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+                syncFolder(root().getParentFile());
+            }
+            deleteFolder(waiting());
+            if (waiting().exists()) throw new IOException("The phone kept some ticket files.");
+        } finally {
+            deleteFolder(reports());
+            if (reports().exists()) throw new IOException("The report is still on the phone.");
+        }
+        return new JSObject();
     }
 
     private static File[] filesIn(File folder) {
