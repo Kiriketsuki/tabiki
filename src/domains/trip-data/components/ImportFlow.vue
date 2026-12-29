@@ -238,7 +238,7 @@ async function onApplyMerge(
 
 /* Back and Import can each take a line of text taller than a button. */
 .import-step :deep(button) {
-  scroll-margin-block-end: max(2 * var(--paper-hit), 3rem);
+  scroll-margin-block-end: var(--paper-actions-room);
 }
 
 @keyframes import-step {

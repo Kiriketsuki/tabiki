@@ -57,7 +57,7 @@ function severityIcon(severity: ValidationIssue['severity']): string {
     <component
       :is="allIssues.length > 0 ? 'button' : 'div'"
       :type="allIssues.length > 0 ? 'button' : undefined"
-      class="answer__summary"
+      class="paper-summary"
       :aria-expanded="allIssues.length > 0 ? expanded : undefined"
       @click="toggle"
     >
@@ -96,52 +96,8 @@ function severityIcon(severity: ValidationIssue['severity']): string {
   gap: var(--paper-gap);
 }
 
-.answer__summary {
-  display: flex;
-  align-items: center;
-  gap: var(--paper-gap);
-  inline-size: 100%;
-  min-block-size: var(--paper-hit);
-  color: var(--paper-pen);
-  text-align: start;
-}
-
-.answer[data-state='success'] .answer__summary {
+.answer[data-state='success'] .paper-summary {
   color: var(--paper-stamp);
-}
-
-.answer__summary strong {
-  flex: 1;
-  font: var(--paper-title);
-}
-
-.answer__summary small {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--paper-unit);
-}
-
-/* When Show needs the space of a word, put it on the next line. */
-@container (width < 15.5rem) {
-  .answer__summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .answer__summary strong {
-    font-size: min(2rem, 24cqi);
-    line-height: 1.25;
-  }
-
-  /* Everything is the longest word of the three answers. */
-  .answer[data-state='success'] strong {
-    font-size: min(2rem, 18cqi);
-  }
-
-  .answer__summary small {
-    grid-column: 2;
-    justify-self: end;
-  }
 }
 
 .answer svg {

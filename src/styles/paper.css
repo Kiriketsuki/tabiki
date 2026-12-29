@@ -15,6 +15,8 @@
   --paper-fit-time: 700 min(2rem, 42cqi) / 1.25 var(--font-body);
   /* Three rows of choices and two lines of the list below them. */
   --paper-list-room: 9rem;
+  /* Two actions at the foot can each have text taller than a button. */
+  --paper-actions-room: max(2 * var(--paper-hit), 3rem);
   --paper-text: 400 1.0625rem/1.5rem var(--font-body);
   --paper-small: 400 0.8125rem/1.25rem var(--font-body);
   --paper-hand: 'Tabiki Hand', var(--font-body);

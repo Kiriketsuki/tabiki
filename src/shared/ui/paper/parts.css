@@ -609,6 +609,51 @@ select:disabled {
 .paper-message[data-kind='test'] {
   padding-inline: var(--paper-margin);
 }
+/* On a short screen the largest letters need the space beside OK. */
+@media (height < 480px) {
+  .paper-message--short-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+/* A sign, a short answer and an optional choice to show the details. */
+.paper-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--paper-gap);
+  inline-size: 100%;
+  min-block-size: var(--paper-hit);
+  color: var(--paper-pen);
+  text-align: start;
+}
+.paper-summary > strong {
+  flex: 1;
+  font: var(--paper-title);
+}
+.paper-summary > small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--paper-unit);
+}
+/* When Show needs the space of a word, put it on the next line. */
+@container (width < 15.5rem) {
+  .paper-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .paper-summary > strong {
+    font-size: min(2rem, 24cqi);
+    line-height: 1.25;
+  }
+  /* The longer answer, Everything is fine, has no choice below it. */
+  .paper-summary > strong:last-child {
+    font-size: min(2rem, 18cqi);
+  }
+  .paper-summary > small {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
 .paper-tag.tabiki-stamp {
   color: var(--paper-stamp);
   font-weight: 700;
