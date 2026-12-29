@@ -78,6 +78,11 @@ watch(
   background: var(--paper-panel);
 }
 
+/* A line without an action does not take taps. The notice box can still scroll. */
+.page-notice__bar:not(:has(button)) {
+  pointer-events: none;
+}
+
 .page-notice__bar:has(button) > :first-child {
   flex: 1 1 var(--paper-words);
   /* Keep short words and their action together in the middle of the bar. */
