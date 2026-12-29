@@ -9,10 +9,6 @@ export async function seriousFaults(
   page: Page,
   screen: string,
 ): Promise<string[]> {
-  if (screen.startsWith('shared trip,')) {
-    const copy = page.getByRole('button', { name: 'Copy link', exact: true })
-    console.log('Copy link before axe', screen, await copy.count())
-  }
   const { violations } = await new AxeBuilder({ page })
     .exclude('.maplibregl-canvas')
     .disableRules(LEFT_OUT)

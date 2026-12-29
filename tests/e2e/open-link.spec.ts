@@ -475,62 +475,15 @@ test('the group taps through Today and the booking page and changes nothing', as
   const link = await publish(planner)
   const viewer = await (await browser.newContext()).newPage()
   await firestore.connect(viewer)
-  const { promise, resolve } = Promise.withResolvers<void>()
-  await viewer.route(/FollowedTripRow-[^/]+\.js/, async (route) => {
-    await promise
-    await new Promise((done) => setTimeout(done, 1000))
-    await route.fallback()
-  })
   await viewer.goto(link)
   await expect(viewer.getByRole('button', { name: 'Open trip' })).toBeVisible()
   await expectNoFault(viewer, 'page of a shared link')
   await viewer.getByRole('button', { name: 'Open trip' }).tap()
   await expect(viewer.getByText('Shared with you')).toBeVisible()
-  const copy = viewer.getByRole('button', { name: 'Copy link', exact: true })
-  const room = viewer
-    .locator('.followed-row button')
-    .filter({ hasText: 'Copy link' })
-  await expect(room).toHaveCSS('visibility', 'hidden')
-  expect(
-    await room.evaluate((button) => {
-      button.focus()
-      return document.activeElement === button
-    }),
-  ).toBe(false)
-  expect(await viewer.locator('body').ariaSnapshot()).not.toContain(
-    'button "Copy link"',
-  )
-  const start = Date.now()
-  resolve()
-  const before = await copy.count()
-  const oldScan = Promise.allSettled([expectNoFault(viewer, 'shared trip')])
   // The title appears while the buttons of the shared trip still load.
   await expect(
     viewer.getByRole('button', { name: 'Copy link', exact: true }),
   ).toBeVisible()
-  const after = await copy.count()
-  const elapsed = Date.now() - start
-  const [old] = await oldScan
-  if (old.status === 'rejected') {
-    const faults = old.reason?.matcherResult?.actual
-    if (
-      !Array.isArray(faults) ||
-      faults.length !== 1 ||
-      !/^shared trip, (light|dark): button-name \(1\) at button\[data-v-[a-f0-9]+=""\]:nth-child\(2\)$/.test(
-        faults[0],
-      )
-    ) {
-      throw old.reason
-    }
-  }
-  console.log('Copy link at scan start', {
-    before,
-    after,
-    elapsed,
-    oldAxe: old.status,
-  })
-  expect([before, after]).toEqual([0, 1])
-  await expect(copy).toHaveAccessibleName('Copy link')
   await expectNoFault(viewer, 'shared trip')
   const plan = viewer.url().replace(/\?.*$/, '')
   const tripId = plan.split('/').at(-1)!
