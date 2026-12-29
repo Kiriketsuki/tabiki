@@ -270,6 +270,21 @@ describe('useMapCoreStore', () => {
     },
   )
 
+  it('fits the last measurement when the frame changes before the sheet', () => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    map.state.height = 479
+    store.setBottomInset(308)
+    store.setBottomInset(285)
+    expect(map.fitBounds).toHaveBeenCalledTimes(3)
+
+    map.state.height = 520
+    store.setBottomInset(308)
+    expect(map.fitBounds).toHaveBeenCalledTimes(4)
+    expect(store.hasSavedViewport()).toBe(false)
+  })
+
   it.each([
     ['a drag', { originalEvent: {} }],
     ['a zoom button', PERSON_MOVE],
