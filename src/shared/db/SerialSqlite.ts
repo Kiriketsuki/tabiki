@@ -1,9 +1,25 @@
 import { logger } from '@/shared/logger'
+import { recordFault, recordTime } from '@/shared/report-log'
 import type { SqliteAdapterRow, SqliteReader } from './SqliteAdapter'
 
 export interface Statement {
   readonly sql: string
   readonly params?: unknown[]
+}
+
+// Observe only the outcome and duration. No SQL or values go into the report.
+function timeSave<T>(task: Promise<T>, didWrite = () => true): Promise<T> {
+  const start = performance.now()
+  const finish = (failed: boolean) => {
+    if (!didWrite()) return
+    recordTime('save', performance.now() - start)
+    if (failed) recordFault('fault:save')
+  }
+  void task.then(
+    () => finish(false),
+    () => finish(true),
+  )
+  return task
 }
 
 /**
@@ -39,7 +55,10 @@ export abstract class SerialSqlite {
     params: unknown[] = [],
   ): Promise<SqliteAdapterRow[]> {
     this.assertReady()
-    return this.#enqueue(() => this.run(sql, params))
+    const task = this.#enqueue(() => this.run(sql, params))
+    return /^\s*(INSERT|REPLACE|UPDATE|DELETE)\b/i.test(sql)
+      ? timeSave(task)
+      : task
   }
 
   /**
@@ -52,11 +71,15 @@ export abstract class SerialSqlite {
     statements: Array<{ sql: string; params?: unknown[] }>,
     check?: (db: SqliteReader) => Promise<void>,
   ): Promise<void> {
-    return this.transaction(async (db) => {
+    // A check can stop a save because another window already made the change.
+    let checked = !check
+    const task = this.transaction(async (db) => {
       await check?.(db)
+      checked = true
       // The check can fill the parameters of a statement, so read them only now.
       for (const { sql, params = [] } of statements) await this.run(sql, params)
     })
+    return timeSave(task, () => checked)
   }
 
   /** Use the supplied reader for all queries so they hold one SQLite lock. */

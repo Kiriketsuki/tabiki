@@ -1,6 +1,7 @@
 import { requestLock } from '@/shared/page-away'
 import { forgetWalks } from '@/domains/route/services/saved-walks'
 import { cacheKey } from '@/shared/cache-key'
+import { MAP_PREFIX } from './map-notes'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import {
   MAX_OVERVIEW_ZOOM,
@@ -35,7 +36,6 @@ export interface SavedMap {
   readonly savedAt: string
 }
 
-const MAP_PREFIX = 'tabiki:saved-map:'
 const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
 const localKey = (key: string) => cacheKey('/__map/' + key)

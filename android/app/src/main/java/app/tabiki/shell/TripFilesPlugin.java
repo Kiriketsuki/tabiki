@@ -1,10 +1,14 @@
 package app.tabiki.shell;
 
+import android.content.ClipData;
+import android.content.Intent;
 import android.net.Uri;
+import android.os.Environment;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Base64;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -15,9 +19,8 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * The attached files of the bookings. A file gets its name only when all of it is on
@@ -26,7 +29,8 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TripFiles")
 public class TripFilesPlugin extends Plugin {
 
-    private final ExecutorService line = Executors.newSingleThreadExecutor();
+    private final WorkLine line = new WorkLine();
+    private DocumentExport exports;
 
     private interface Work {
         JSObject run() throws Exception;
@@ -40,7 +44,7 @@ public class TripFilesPlugin extends Plugin {
                 String message = error.getMessage();
                 call.reject(message != null ? message : error.toString());
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     /**
@@ -92,8 +96,87 @@ public class TripFilesPlugin extends Plugin {
 
     @Override
     public void load() {
-        line.execute(() -> deleteFolder(waiting()));
+        line.execute(() -> {
+            deleteFolder(waiting());
+            deleteFolder(reports());
+            try {
+                removePhotos();
+            } catch (IOException ignored) {
+                // A later choice and Delete all trips try again.
+            }
+        });
+        exports = new DocumentExport(bridge);
     }
+
+    private File reports() {
+        return new File(getContext().getCacheDir(), "tabiki-reports");
+    }
+
+    /** A reader can open the file after the chooser closes. Keep it until the next
+     * share, start or deletion. A right to read one report cannot open the next. */
+    @PluginMethod
+    public void shareReport(PluginCall call) {
+        line.execute(() -> {
+            try {
+                String text = need(call, "text");
+                if (text.length() > 16384) throw new IOException();
+                deleteFolder(reports());
+                File folder = new File(reports(), UUID.randomUUID().toString());
+                make(folder);
+                File report = new File(folder, "tabiki-report.txt");
+                try (FileOutputStream out = new FileOutputStream(report)) {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+                Uri uri = FileProvider.getUriForFile(
+                    getContext(), getContext().getPackageName() + ".fileprovider", report);
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri(report.getName(), uri));
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(Intent.createChooser(send, null));
+                        call.resolve();
+                    } catch (RuntimeException error) {
+                        line.execute(() -> deleteFolder(folder));
+                        call.reject("The share menu did not open.");
+                    }
+                });
+            } catch (Exception error) {
+                deleteFolder(reports());
+                call.reject("The report file is not available.");
+            }
+        }, () -> call.reject(WorkLine.CLOSED));
+    }
+
+    private void removePhotos() throws IOException {
+        CameraPhotos.clear(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES));
+    }
+
+    @PluginMethod
+    public void clearCamera(PluginCall call) {
+        inLine(call, () -> {
+            removePhotos();
+            return new JSObject();
+        });
+    }
+
+    void watchPage() {
+        if (exports != null) bridge.addWebViewListener(exports);
+    }
+
+    @PluginMethod
+    public void beginExport(PluginCall call) { exports.begin(call); }
+
+    @PluginMethod
+    public void appendExport(PluginCall call) { exports.append(call); }
+
+    @PluginMethod
+    public void saveExport(PluginCall call) { exports.save(call); }
+
+    @PluginMethod
+    public void discardExport(PluginCall call) { exports.discard(call); }
 
     @PluginMethod
     public void append(PluginCall call) {
@@ -177,12 +260,23 @@ public class TripFilesPlugin extends Plugin {
     @PluginMethod
     public void deleteAll(PluginCall call) {
         inLine(call, () -> {
-            make(waiting());
-            if (root().exists()) {
-                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
-                syncFolder(root().getParentFile());
+            try {
+                make(waiting());
+                if (root().exists()) {
+                    Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+                    syncFolder(root().getParentFile());
+                }
+                deleteFolder(waiting());
+                if (waiting().exists()) throw new IOException("The phone kept some ticket files.");
+            } finally {
+                // A read-only report folder must not keep a partial export on the phone.
+                try {
+                    deleteFolder(reports());
+                    if (reports().exists()) throw new IOException("The report is still on the phone.");
+                } finally {
+                    exports.clear();
+                }
             }
-            deleteFolder(waiting());
             return new JSObject();
         });
     }
@@ -199,6 +293,7 @@ public class TripFilesPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if (exports != null) exports.close();
         line.shutdown();
     }
 }

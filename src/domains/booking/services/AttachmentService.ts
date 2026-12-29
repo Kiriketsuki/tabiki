@@ -4,6 +4,7 @@ import type {
   PersistedBookingAttachment,
 } from '@/domains/booking/models/persisted'
 import { logger } from '@/shared/logger'
+import { recordFault } from '@/shared/report-log'
 import { attachmentStore } from './attachment-store'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -96,7 +97,12 @@ export class AttachmentService {
     if (parts.length !== 2 || !parts.every(Boolean)) {
       throw new Error('Invalid attachment path.')
     }
-    await (await attachmentStore()).add(path, file)
+    try {
+      await (await attachmentStore()).add(path, file)
+    } catch (error) {
+      recordFault('fault:ticketSave')
+      throw error
+    }
     // Each new file comes through here: from the person, a backup or an import.
     if (isPdf({ mime_type: file.type, filename: path })) {
       void import('./pdf-viewer')
@@ -127,6 +133,16 @@ export class AttachmentService {
       file_path: path,
       size_bytes: input.file.size,
       created_at: new Date().toISOString(),
+    }
+  }
+
+  /** Call this to open or prepare a ticket. A restore can ask about an absent file. */
+  async readTicket(path: string): Promise<Blob> {
+    try {
+      return await this.readAttachment(path)
+    } catch (error) {
+      recordFault('fault:ticket')
+      throw error
     }
   }
 

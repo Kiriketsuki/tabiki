@@ -19,11 +19,13 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ios/**
+      - tests/app/SaveDialogTest.swift
       - scripts/native-licences.mjs
       - tests/app/native-licences.py
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
+      - tests/app/iphone-archive.py
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/links/**
@@ -80,6 +82,11 @@ jobs:
           VITE_CONTACT: ${{ vars.VITE_CONTACT }}
           VITE_PLACE_SERVER: ${{ vars.VITE_PLACE_SERVER }}
 
+      - name: Check the answers of the Files dialog
+        run: |
+          swiftc ios/App/App/SaveDialog.swift tests/app/SaveDialogTest.swift -o "$RUNNER_TEMP/save-dialog"
+          "$RUNNER_TEMP/save-dialog"
+
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app
         run: |
@@ -103,6 +110,7 @@ jobs:
           PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
         run: |
           app=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          python3 tests/app/iphone-archive.py --app "$app"
           python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
           cmp "$app/public/web-licences.json" build/licences/web.json
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'

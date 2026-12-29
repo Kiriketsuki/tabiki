@@ -13,6 +13,14 @@ describe('The lines of the walk on the virtual iPhone', () => {
     expect(missingLine('setup', SETUP)).toBeUndefined()
     expect(missingLine('open', OPEN)).toBeUndefined()
     expect(missingLine('offline', OFFLINE)).toBeUndefined()
+    expect(missingLine('save', log(SAID.save))).toBeUndefined()
+    expect(missingLine('save-restart', log(SAID.saveRestart))).toBeUndefined()
+    expect(missingLine('save', OPEN)).toBe(SAID.save)
+    expect(missingLine('save-restart', log(SAID.save))).toBe(SAID.saveRestart)
+    expect(missingLine('report', log(SAID.report))).toBeUndefined()
+    expect(missingLine('report', OFFLINE)).toBe(SAID.report)
+    expect(missingLine('cleanup', log(SAID.cleanup))).toBeUndefined()
+    expect(missingLine('cleanup', log(SAID.report))).toBe(SAID.cleanup)
   })
 
   it('fail when a later start brings the trip again', () => {

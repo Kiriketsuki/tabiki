@@ -78,7 +78,11 @@ export async function testDatabase(
     let inside = 0
     let half = 0
     const first = seen.whole
-    for (let index = 0; index < times; index++) {
+    // A phone can have bad luck with each kill. It then gets the same number again.
+    const isEnough = (index: number) =>
+      index >= times && (!isSudden || inside > 0 || index >= 2 * times)
+    let index = 0
+    for (; !isEnough(index); index++) {
       await wait(Math.random() * LONGEST_WAIT)
       // The others come at any moment, also in the pause right after a save.
       await run(index % 2 === 1)
@@ -100,7 +104,7 @@ export async function testDatabase(
     if (isSudden && inside === 0)
       throw new Error(`No kill came inside a save: ${name}`)
     console.log(
-      `OK  ${name}: ${times} times, ${inside} of them inside a save, ` +
+      `OK  ${name}: ${index} times, ${inside} of them inside a save, ` +
         `${half} left half a save on the disk, ${seen.whole - first} saves, ` +
         `each trip and ticket whole`,
     )

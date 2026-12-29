@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The camera writes a photo of a ticket here. No other folder is open. -->
+<!-- A ticket from the camera and the file that a person chooses to share. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-files-path
         name="photos"
         path="Pictures" />
+    <cache-path name="reports" path="tabiki-reports/" />
 </paths>

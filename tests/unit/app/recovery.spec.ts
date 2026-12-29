@@ -4,6 +4,7 @@ import { routeLocationKey } from 'vue-router'
 import { expect, it, vi } from 'vitest'
 import App from '@/app/App.vue'
 import { logger } from '@/shared/logger'
+import { reportLog } from '@/shared/report-log'
 
 const frame = vi.hoisted(() => ({ failsIn: 'setup' }))
 
@@ -35,10 +36,17 @@ it.each(['setup', 'render'])(
       expect(app.get('h1').text()).toBe('Tabiki could not open this page.')
       expect(app.text()).toContain('Your trips are still on this device.')
       expect(app.get('button').text()).toBe('Try again')
+      // The report also works if the separate file for backup never arrives.
+      expect(app.text()).toContain('Make a report')
+      expect(reportLog()?.faults.at(-1)?.code).toBe('frame')
+      expect(localStorage.getItem('tabiki:report')).not.toContain(
+        'Sample frame error',
+      )
       expect(app.text()).not.toContain('Sample frame error')
       expect(log).toHaveBeenCalled()
       app.unmount()
     } finally {
+      localStorage.removeItem('tabiki:report')
       log.mockRestore()
     }
   },

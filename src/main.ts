@@ -10,6 +10,7 @@ import '@/shared/install-prompt'
 import { untilPageStays } from './app/leaving'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
+import { forgetUnconfirmedBackup } from '@/domains/trip-data/adapters/backup-notes'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,
@@ -22,6 +23,7 @@ import { migrations } from '@/shared/db/migrations'
 import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
+import { recordFault, recordTime } from '@/shared/report-log'
 import { isPhoneApp } from '@/shared/phone-app'
 import { lookForLostFiles } from '@/shared/incoming-file'
 import { checkLostFiles } from './app/lost-files'
@@ -158,6 +160,7 @@ async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
   const started = measure?.('start') // @measure
   await deleteLateTraces()
+  forgetUnconfirmedBackup()
   lookForLostWords()
   lookForLostFiles()
   const app = createApp(App)
@@ -192,12 +195,14 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     opened?.(true) // @measure
     await untilPageStays()
+    recordFault('fault:database')
     console.error('Failed to initialize SQLite adapter at startup', error)
     app.provide(DATABASE_FAILED_KEY, true)
   }
 
   stopAnnouncing()
   app.mount('#app')
+  recordTime('start', performance.now())
   started?.() // @measure
   void watchAppCopy()
   if (isPhoneApp()) startPhoneParts()

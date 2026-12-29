@@ -6,14 +6,14 @@ When a draft changes the shell or its tests, GitHub builds and checks the packag
 
 ## The parts
 
-| Android (`android-app.yml`) | What it does                                                                       | Time   |
-| --------------------------- | ---------------------------------------------------------------------------------- | ------ |
-| `walk`                      | Uses the app as a person does, updates it, and ends its page                       | 10 min |
-| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket | 13 min |
-| `backup`                    | Copies the phone and restores it, also while the app saves                         | 10 min |
-| `both`                      | Puts Tabiki and Tabiki Test on one phone, and looks if each keeps its own trip     | 4 min  |
-| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart    | 7 min  |
-| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report        | 4 min  |
+| Android (`android-app.yml`) | What it does                                                                             | Time   |
+| --------------------------- | ---------------------------------------------------------------------------------------- | ------ |
+| `walk`                      | Uses the app as a person does, updates it, and ends its page                             | 10 min |
+| `database`                  | Kills the app 20 times, cuts the power 6 times, and looks for each trip and ticket       | 13 min |
+| `backup`                    | Copies the phone and restores it, also while the app saves                               | 10 min |
+| `both`                      | Puts Tabiki and Tabiki Test on one phone, looks if each keeps its trip, and freezes apps | 4 min  |
+| `flight`                    | Opens a trip, its saved map and a ticket without a signal, also after a restart          | 7 min  |
+| `links`                     | Opens a shared trip from a chat and checks the phone log and a crash report              | 4 min  |
 
 The Play bundle uses the Android parts without `links`, and adds `pages` for a phone with 16 KB memory pages.
 
@@ -63,6 +63,8 @@ In Chromium without a screen, a picture of the whole page can lose a part of the
 **A web view does not see everything.** Without the right `ACCESS_NETWORK_STATE`, the page on Android always believes that it has a signal. When an app behaves in a strange way, look at the rights in the manifest first. The web view can also miss a signal that goes in the second of its start. So use `startFlightMode` before you open the app.
 
 **A note in `localStorage` comes late to the disk.** The web view of Android writes several notes together, as [the source of Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/services/storage/dom_storage/local_storage_impl.cc) shows. The default delay is five seconds. A batch can reach the disk earlier or later. If the app closes before that, the older note comes back. The database has a save on the disk at once, so ask it when the answer must be right.
+
+**Android can put its own window over the app.** One example is "Pixel Launcher isn't responding". It darkens the page below it, and it takes the taps. So take each picture with `takePicture` in `android-windows.ts`. It taps "Wait" for another app, and it fails at once when Android names our own app. A picture of a fault comes without it, so that the window stays visible.
 
 **The page can end while the shell lives on.** After that, Playwright still shows the old page. Close the connection and make a new one, as `android-lost-page.ts` does.
 

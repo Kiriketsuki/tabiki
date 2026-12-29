@@ -12,8 +12,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -26,7 +24,7 @@ public class TripDatabasePlugin extends Plugin {
 
     private static final String FILE = "tabiki.db";
 
-    private final ExecutorService line = Executors.newSingleThreadExecutor();
+    private final WorkLine line = new WorkLine();
     private SQLiteConnection connection;
 
     private interface Work {
@@ -41,7 +39,7 @@ public class TripDatabasePlugin extends Plugin {
                 String message = error.getMessage();
                 call.reject(message != null ? message : error.toString());
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     private File file() {
@@ -139,7 +137,6 @@ public class TripDatabasePlugin extends Plugin {
     /** The app closes for good, so nobody can finish the work in the line. */
     @Override
     protected void handleOnDestroy() {
-        line.execute(this::closeConnection);
-        line.shutdown();
+        line.finish(this::closeConnection);
     }
 }

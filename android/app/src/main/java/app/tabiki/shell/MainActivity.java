@@ -1,11 +1,15 @@
 package app.tabiki.shell;
 
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 public class MainActivity extends BridgeActivity {
 
@@ -31,7 +35,21 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() == null) return;
         // The web view is white until the page paints. So the paper behind it must show.
         getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
+        // An older web view can close the picker without a change or cancel event.
+        // Tell the page so it can remove the photo that Capacitor made before the tap.
+        getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> reply, FileChooserParams options) {
+                return super.onShowFileChooser(view, files -> {
+                    if (files == null || files.length == 0) getBridge().triggerWindowJSEvent("tabikiFileCancelled");
+                    reply.onReceiveValue(files);
+                }, options);
+            }
+        });
         getBridge().addWebViewListener(new PageKeeper(this::openAgain));
+        // Capacitor installs its list of page listeners after it loads the plugins.
+        var plugin = getBridge().getPlugin("TripFiles");
+        if (plugin != null && plugin.getInstance() instanceof TripFilesPlugin files) files.watchPage();
         String page = lostPage;
         lostPage = null;
         if (page != null) getBridge().getWebView().loadUrl(page);
