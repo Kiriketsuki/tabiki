@@ -36,17 +36,26 @@ export async function countNotes(id: string) {
   const maps = (await caches.keys()).filter((name) =>
     name.startsWith('tabiki-map-' + id + ':'),
   )
+  let entries = 0
   let tiles = 0
+  let matching = 0
   for (const name of maps) {
     if (!(await caches.has(name))) continue
     const cache = await caches.open(name)
     for (const key of await cache.keys()) {
-      if ((await cache.match(key))?.ok) tiles++
+      entries++
+      const response = await cache.match(key)
+      if (response?.ok) {
+        tiles++
+        if ((await response.text()) === id) matching++
+      }
     }
   }
   return {
     caches: maps.length,
+    entries,
     tiles,
+    matching,
     map: Number(localStorage.getItem('tabiki:saved-map:' + id) !== null),
     walks: Number(localStorage.getItem('tabiki:walks:' + id) !== null),
     view: Number(localStorage.getItem('trkip:map:viewport:' + id) !== null),

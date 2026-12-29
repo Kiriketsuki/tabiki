@@ -77,7 +77,7 @@ async function check(left: Copies) {
 }
 
 /** The test starts in Settings, after the restore of twoTrips(). */
-export async function deleteOne() {
+export async function prepareTrips() {
   await text('restored 2 trips')
   await tap('Dark', '.settings__colours')
   await until(
@@ -85,6 +85,17 @@ export async function deleteOne() {
     () => localStorage.getItem('trkip:theme') === 'dark',
   )
   await saveMaps()
+}
+
+export const checkBoth = () => check('both')
+export const checkSecond = () => check('second')
+
+export async function deleteOne() {
+  await prepareTrips()
+  await removeFirstTrip()
+}
+
+export async function removeFirstTrip() {
   await openTrip()
   const edit = await until('the trip name', () =>
     document.querySelector<HTMLElement>('.trip-detail__banner--tappable'),

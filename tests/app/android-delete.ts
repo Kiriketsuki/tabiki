@@ -77,25 +77,49 @@ async function start() {
   })
   await expect(page.getByText(/restored 2 trips/)).toBeVisible()
   await page.evaluate(sampleNotes)
-  await run(page, 'deleteOne')
+  await run(page, 'prepareTrips')
   return page
 }
 
-async function first(how: Close) {
+const both = async (page: Page) => ({
+  original: await count(page, 'portugal-sample'),
+  kept: await count(page, 'second'),
+})
+
+/** Read the same two maps after a restart without a delete, then remove one. */
+async function control() {
   let page = await start()
-  const before = await count(page, 'portugal-sample')
-  await picture('one-' + how)
+  await run(page, 'checkBoth')
+  const before = await both(page)
+  await picture('two-later')
+  await close('later')
+  page = await openApp(phone)
+  await expect(page.locator('[data-trip-id="second"]')).toBeVisible()
+  const after = await both(page)
+  console.log('Sample control', JSON.stringify({ before, after }))
+  await run(page, 'checkBoth')
+  await first('later', page, 'control-later')
+}
+
+async function first(how: Close, page: Page, label: string) {
+  await run(page, 'removeFirstTrip')
+  const before = await both(page)
+  await picture('one-' + label)
   await close(how)
   page = await openApp(phone)
   await expect(page.locator('[data-trip-id="second"]')).toBeVisible()
   await run(page, 'checkKeptFiles')
-  const after = await count(page, 'portugal-sample')
-  const kept = await count(page, 'second')
-  console.log('Sample ' + how, JSON.stringify({ before, after, kept }))
-  return { page, after }
+  const after = await both(page)
+  console.log('Sample ' + label, JSON.stringify({ before, after }))
+  await run(page, 'checkSecond')
+  expect(after.original.caches).toBe(0)
+  expect(after.original.tiles).toBe(0)
+  expect(after.original.map).toBe(0)
 }
 
-async function last(page: Page, how: Close) {
+async function last(how: Close) {
+  let page = await start()
+  await run(page, 'removeFirstTrip')
   await page.evaluate(sampleSession)
   await run(page, 'askToDeleteAll')
   const signOut = page.getByRole('checkbox', {
@@ -142,21 +166,20 @@ async function last(page: Page, how: Close) {
 try {
   await startFlightMode()
   const failures: unknown[] = []
-  for (const how of ['stop', 'home', 'later'] as const) {
+  const measure = async (name: string, step: () => Promise<void>) => {
     try {
-      const { page, after } = await first(how)
-      // Separate the first two last-trip checks from the single-trip restarts.
-      if (how !== 'later') stopApp()
-      await last(how === 'later' ? page : await start(), how)
-      expect(after.caches).toBe(0)
-      expect(after.tiles).toBe(0)
-      expect(after.map).toBe(0)
+      await step()
     } catch (error) {
       failures.push(error)
-      await picture('fault-' + how).catch(() => undefined)
+      await picture('fault-' + name).catch(() => undefined)
     } finally {
       stopApp()
     }
+  }
+  await measure('control', control)
+  for (const how of ['later', 'home', 'stop'] as const) {
+    await measure('one-' + how, async () => first(how, await start(), how))
+    await measure('all-' + how, () => last(how))
   }
   if (failures.length) throw new AggregateError(failures, 'Check each restart.')
 } finally {
