@@ -47,17 +47,25 @@ final class ReadTabiki: XCTestCase {
             XCTFail("Settings has no link to the licences.")
             return
         }
+        // XCTest can call a link hittable when the bar covers its centre.
+        // Keep the tap above the bar and away from the other links.
+        let addButton = app.buttons["Add. New trip or import"]
+        func linkInView() -> Bool {
+            guard licences.exists, addButton.exists else { return false }
+            let frame = licences.frame
+            return frame.minY >= 0 && frame.maxY < addButton.frame.minY && licences.isHittable
+        }
         for _ in 0..<18 {
-            if licences.isHittable { break }
+            if linkInView() { break }
             app.swipeUp()
             sleep(1)
         }
         photo("settings-end")
-        guard licences.isHittable else {
+        guard linkInView() else {
             XCTFail("The link to the licences is out of sight.")
             return
         }
-        licences.tap()
+        licences.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let back = app.buttons["Back to Settings"]
         let part = find("Find a part or licence")
         XCTAssertTrue(back.waitForExistence(timeout: 20))
@@ -86,6 +94,6 @@ final class ReadTabiki: XCTestCase {
         XCTAssertTrue(licences.waitForExistence(timeout: 20))
         sleep(2)
         photo("licences-back")
-        XCTAssertTrue(licences.isHittable)
+        XCTAssertTrue(linkInView())
     }
 }
