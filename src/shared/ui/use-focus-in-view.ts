@@ -6,9 +6,10 @@ export function useFocusInView(root: WatchSource<HTMLElement | null>): void {
     if (!panel || typeof ResizeObserver === 'undefined') return
     const reveal = () => {
       const field = document.activeElement
+      // A tap on Back can restore focus without the keyboard focus line.
       if (
         field === panel ||
-        !field?.matches(':focus-visible') ||
+        !field?.matches(':focus-visible, [data-follow-focus]') ||
         !panel.contains(field)
       )
         return

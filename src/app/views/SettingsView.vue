@@ -410,6 +410,7 @@ const currency = computed({
         <br />
         <RouterLink
           ref="licenceLink"
+          data-follow-focus
           class="settings__privacy"
           to="/settings?show=licences"
         >
