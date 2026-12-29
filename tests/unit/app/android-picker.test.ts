@@ -1,9 +1,18 @@
 // @vitest-environment node
 import type { AndroidDevice } from '@playwright/test'
 import { expect, it, vi } from 'vitest'
-import { chooseDownloads, saveDocument } from '@test/app/android-picker'
+import { adb, APP } from '@test/app/android-phone'
+import {
+  cancelDocument,
+  chooseDownloads,
+  saveDocument,
+} from '@test/app/android-picker'
 
-vi.mock('@test/app/android-phone', () => ({ START_LIMIT: 1000 }))
+vi.mock('@test/app/android-phone', () => ({
+  APP: 'app.tabiki.test',
+  adb: vi.fn(),
+  START_LIMIT: 1000,
+}))
 
 const stale = new Error(
   'androidDevice.tap: androidx.test.uiautomator.StaleObjectException',
@@ -40,8 +49,8 @@ it('finds a fresh Downloads row only while the drawer stays open', async () => {
     'Downloads',
   ])
   expect(wait).toHaveBeenLastCalledWith(
-    expect.objectContaining({ text: 'Save to' }),
-    expect.objectContaining({ state: 'gone' }),
+    expect.objectContaining({ desc: /Show roots|Open navigation drawer/ }),
+    { timeout: 1000 },
   )
 })
 
@@ -66,4 +75,51 @@ it('propagates other failures and never repeats Save', async () => {
   tap.mockClear().mockRejectedValueOnce(stale)
   await expect(saveDocument(phone)).rejects.toBe(stale)
   expect(tap).toHaveBeenCalledOnce()
+})
+
+it('taps Save once and waits for Tabiki to return', async () => {
+  const { phone, tap, wait } = picker()
+  await saveDocument(phone)
+  expect(tap).toHaveBeenCalledOnce()
+  expect(wait).toHaveBeenCalledWith({ pkg: APP }, { timeout: 1000 })
+})
+
+it('leaves the app alone after Back closes Files', async () => {
+  const { phone, wait } = picker()
+  vi.mocked(adb).mockClear()
+  await cancelDocument(phone)
+  expect(adb).toHaveBeenCalledOnce()
+  expect(wait).toHaveBeenCalledWith({ pkg: APP }, { timeout: 3000 })
+})
+
+it('presses Back again only when Files still has the screen', async () => {
+  const { phone, wait } = picker()
+  vi.mocked(adb).mockClear()
+  wait.mockRejectedValueOnce(timeout)
+  await cancelDocument(phone)
+  expect(adb).toHaveBeenCalledTimes(2)
+  expect(wait.mock.calls.map(([row]) => row.pkg)).toEqual([
+    APP,
+    /.*documentsui/,
+    APP,
+  ])
+  expect(wait.mock.calls[1][0]).toEqual({ pkg: /.*documentsui/ })
+})
+
+it('waits for a slow return when Files has already closed', async () => {
+  const { phone, wait } = picker()
+  vi.mocked(adb).mockClear()
+  wait.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout)
+  await cancelDocument(phone)
+  expect(adb).toHaveBeenCalledOnce()
+  expect(wait).toHaveBeenLastCalledWith({ pkg: APP }, { timeout: 1000 })
+})
+
+it('never sends a second Back when the connection fails', async () => {
+  const { phone, wait } = picker()
+  vi.mocked(adb).mockClear()
+  const fault = new Error('Device is closed')
+  wait.mockRejectedValueOnce(fault)
+  await expect(cancelDocument(phone)).rejects.toBe(fault)
+  expect(adb).toHaveBeenCalledOnce()
 })
