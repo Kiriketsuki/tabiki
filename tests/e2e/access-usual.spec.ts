@@ -943,3 +943,51 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
   }
  })
 }
+
+// Keep the focus in view when the text grows with the question or the licence already open.
+for(const [stage,port] of [['before',4174],['after',4173]] as const){
+ test.describe('Text grows on an open page '+stage,()=>{
+  test.use({baseURL:'http://127.0.0.1:'+port})
+  const dir='pictures/headings/'+stage
+  mkdirSync(dir,{recursive:true})
+  for(const width of [320,390,565]){
+   for(const name of ['keep-trips','licence-name']){
+    test(name+' at '+width,async({page})=>{
+     page.setDefaultTimeout(15_000)
+     await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+     const target=name==='keep-trips'?button(page,'Keep my trips'):page.locator('summary').filter({hasText:partName})
+     if(name==='keep-trips'){
+       await fillPhone(page)
+       await choose(page,'Delete all trips')
+       await expect(page.getByRole('group',{name:'Delete all trips?'}).getByRole('button',{name:'Delete all trips'})).toBeEnabled()
+     }else{
+       const open=await appSettings(page)
+       await open.press('Enter')
+       await target.press('Enter')
+       await expect(page.locator('.licences__terms')).toHaveText(/Full text for native/)
+     }
+     const facts:Record<string,unknown>={}
+     for(const size of [100,200,312]){
+       await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
+       await settle(page)
+       for(const colorScheme of ['light','dark'] as const){
+         await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+         await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+         await settle(page)
+         const box=await target.evaluate(el=>{
+           const b=el.getBoundingClientRect()
+           const hit=(y:number)=>el.contains(document.elementFromPoint(b.left+b.width/2,y))
+           return {active:el===document.activeElement,focus:el.matches(':focus-visible'),head:hit(b.top+2),middle:hit(b.top+b.height/2),foot:hit(b.bottom-2),y:b.top,bottom:b.bottom}
+         })
+         const key=[name,size,width,colorScheme].join('-')
+         facts[key]=box
+         writeFileSync(dir+'/'+name+'-'+width+'.log',JSON.stringify(facts))
+         await page.screenshot({path:dir+'/'+key+'.png',animations:'disabled'})
+         if(stage==='after')expect.soft(box.active&&box.middle,key+' focus').toBe(true)
+       }
+     }
+    })
+   }
+  }
+ })
+}

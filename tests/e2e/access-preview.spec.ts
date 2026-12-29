@@ -10,7 +10,8 @@ import { installSeededDb } from '@test/helpers/seeded-db'
 import { instantAt } from '@/shared/clock'
 
 test.use({ ...phone, reducedMotion: 'reduce' })
-test.describe.configure({ timeout: 540_000, retries: 0 })
+test.describe.configure({ timeout: 120_000, retries: 0 })
+test.beforeEach(({page})=>{page.setDefaultTimeout(15000)})
 const out = 'pictures/access'
 mkdirSync(out, { recursive: true })
 function keep(name: string, data: unknown) {
@@ -370,11 +371,17 @@ for(const name of ['licences','licence','licence-none','licence-failed']){
     if(name==='licences'||name==='licence-failed')await pathOfFocus('in',3)
     await measure(page,name)
     await biggest(page)
+    await page.screenshot({path:out+'/'+name+'-grown.png'})
     if(name==='licence'||name==='licences'){
       const field=page.getByRole('searchbox',{name:'Find a part or licence'})
       await field.focus()
       await page.keyboard.press('Tab')
       steps.push(await focusHere(page))
+      await page.screenshot({path:out+'/'+name+'-target.png'})
+      if(name==='licence'){
+        await page.locator('.licences__terms').scrollIntoViewIfNeeded()
+        await page.screenshot({path:out+'/'+name+'-terms.png'})
+      }
     }
     await back.press('Enter')
     await expect(open).toBeVisible()
@@ -413,6 +420,7 @@ test('delete-all',async({page})=>{
     await expect(question.getByRole('button',{name:'Delete all trips'})).toBeEnabled()
     await settle(page)
     events.push(await focusHere(page))
+    await page.screenshot({path:out+'/keep-'+action+'.png'})
     if(action==='Escape')await page.keyboard.press('Escape')
     else if(action==='Back')await page.goBack()
     else await page.keyboard.press('Enter')
@@ -435,12 +443,15 @@ test('skipped-value',async({page})=>{
   await measure(page,'skipped-value')
   await biggest(page)
   await warning.focus()
+  await page.screenshot({path:out+'/skipped-control.png'})
   const events=[await focusHere(page)]
   for(let i=0;i<3;i++){
     await page.keyboard.press('Tab')
     events.push(await focusHere(page))
   }
   keep('skipped-value-events',events)
+  await issue.scrollIntoViewIfNeeded()
+  await page.screenshot({path:out+'/skipped-detail.png'})
 })
 
 for(const name of ['fixed-time','backup-words','add-actions']){
