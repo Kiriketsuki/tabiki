@@ -37,9 +37,18 @@ export async function forgetGoneTrips(
       if (error instanceof MapBusy) continue
       throw error
     }
-    useMapCoreStore().forgetViewport(tripId)
-    usePreferencesStore().forgetTrip(tripId)
-    forgetSeenPlan(tripId)
-    forgetComingTrip(tripId)
+    forgetTripNotes(tripId)
   }
+}
+
+export function forgetTripNotes(tripId: string) {
+  useMapCoreStore().forgetViewport(tripId)
+  const settings = usePreferencesStore()
+  if (
+    Object.hasOwn(settings.sheetDetentByTrip, tripId) ||
+    Object.hasOwn(settings.onboardingDismissedTrips, tripId)
+  )
+    settings.forgetTrip(tripId)
+  forgetSeenPlan(tripId)
+  forgetComingTrip(tripId)
 }

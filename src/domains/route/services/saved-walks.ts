@@ -9,7 +9,7 @@ export interface Walk {
   readonly meters: number
 }
 
-const PREFIX = 'tabiki:walks:'
+export const WALKS_PREFIX = 'tabiki:walks:'
 
 const isLength = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -40,7 +40,7 @@ export function walkBetween(
 export function savedWalks(tripId: string): readonly Walk[] {
   try {
     const saved: unknown = JSON.parse(
-      localStorage.getItem(PREFIX + tripId) ?? '[]',
+      localStorage.getItem(WALKS_PREFIX + tripId) ?? '[]',
     )
     return Array.isArray(saved) ? saved.filter(isWalk) : []
   } catch {
@@ -51,7 +51,7 @@ export function savedWalks(tripId: string): readonly Walk[] {
 /** Returns false when the phone has no space. The line then stays away. */
 export function saveWalks(tripId: string, walks: readonly Walk[]): boolean {
   try {
-    localStorage.setItem(PREFIX + tripId, JSON.stringify(walks))
+    localStorage.setItem(WALKS_PREFIX + tripId, JSON.stringify(walks))
     return true
   } catch {
     return false
@@ -60,7 +60,7 @@ export function saveWalks(tripId: string, walks: readonly Walk[]): boolean {
 
 export function forgetWalks(tripId: string): void {
   try {
-    localStorage.removeItem(PREFIX + tripId)
+    localStorage.removeItem(WALKS_PREFIX + tripId)
   } catch {
     // Without access to the storage there is nothing to forget.
   }

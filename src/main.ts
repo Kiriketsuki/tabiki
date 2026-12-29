@@ -141,6 +141,12 @@ async function provideDatabase(
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
   afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
+  if (isPhoneApp())
+    afterFirstScreen(() => {
+      import('./app/phone-trip-notes')
+        .then(({ forgetMissingTripNotes }) => forgetMissingTripNotes(db))
+        .catch(() => logger.error('[phone] could not check the trip notes'))
+    })
   keepTripsAtStart()
 
   const tripRepo = new TripRepository(db)
