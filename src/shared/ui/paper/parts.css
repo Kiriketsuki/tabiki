@@ -1,3 +1,11 @@
+/* On an iPhone one em of this font follows the size in Settings. */
+.paper-system-size {
+  position: fixed;
+  visibility: hidden;
+  width: 1em;
+  font: -apple-system-body;
+}
+
 /* The page owns the top and sides. Only the navigation strip pads the bottom. */
 .paper-page,
 .paper-window {

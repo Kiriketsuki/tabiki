@@ -54,7 +54,8 @@ function followTextSize(): void {
       size > 17 ? `${(size / 17) * 100}%` : ''
   }
   fit()
-  new ResizeObserver(fit).observe(measure)
+  if (typeof ResizeObserver === 'undefined') measure.remove()
+  else new ResizeObserver(fit).observe(measure)
 }
 
 /** The clock and the signs of the phone stay readable on day and on night paper. */

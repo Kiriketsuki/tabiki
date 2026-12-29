@@ -47,14 +47,6 @@
   --paper-hand: var(--font-body);
 }
 
-/* On an iPhone one em of this font follows the size in Settings. */
-.paper-system-size {
-  position: fixed;
-  visibility: hidden;
-  width: 1em;
-  font: -apple-system-body;
-}
-
 :root,
 [data-theme='light'] {
   --paper-bg: #f8f3e4;

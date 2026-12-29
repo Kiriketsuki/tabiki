@@ -71,9 +71,10 @@ describe('The bars of the phone', () => {
   it('reads the first size even when the phone cannot report a change', async () => {
     vi.stubGlobal('CSS', { supports: () => true })
     vi.stubGlobal('ResizeObserver', undefined)
-    vi.spyOn(HTMLSpanElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 34, 0),
-    )
+    vi.spyOn(
+      HTMLSpanElement.prototype,
+      'getBoundingClientRect',
+    ).mockReturnValue(new DOMRect(0, 0, 34, 0))
     await start('ios')
     expect(document.documentElement.style.fontSize).toBe('200%')
     expect(document.querySelector('.paper-system-size')).toBeNull()
