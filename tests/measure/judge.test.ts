@@ -1,7 +1,7 @@
-import { deepEqual, equal, throws } from 'node:assert/strict'
+import { deepEqual, equal, ok, throws } from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { steps, summarize, type Run } from './numbers.ts'
+import { browsers, steps, summarize, type Run } from './numbers.ts'
 import { calibrate, judge } from './judge.ts'
 
 function run(id: number, time = 100, faults = 0): Run {
@@ -39,7 +39,14 @@ void test('the recorded trials cover all core measures and distinguish one delay
   const times = profile.ranges[key].values
   function sample(id: number, time: number) {
     const result = run(id)
-    result.browsers.webkit = structuredClone(result.browsers.webkit)
+    for (const name of browsers) {
+      result.browsers[name] = structuredClone(result.browsers[name])
+      for (const step of steps) {
+        const n = profile.ranges[[name, step, 'p50'].join('.')].n
+        ok(n !== undefined && Number.isSafeInteger(n) && n > 0)
+        result.browsers[name].steps[step].n = n
+      }
+    }
     result.browsers.webkit.steps.save.p95 = time
     return result
   }
@@ -71,12 +78,54 @@ void test('calibration needs ten distinct runs of one commit with the same metri
     trials.map((r) => r.run),
   )
   deepEqual(noise.ranges['chromium.start.p50'], {
+    n: 1,
     min: 96,
     median: 100.5,
     max: 105,
     unit: 'ms',
     values: [96, 97, 98, 99, 100, 101, 102, 103, 104, 105],
   })
+})
+
+void test('a batch of 31 routes and 31 separate writes cannot share a save limit', () => {
+  const key = 'webkit.save.p95'
+  const saves = ['webkit.save.p50', key]
+  function sample(id: number, n: number, ms = 100) {
+    const r = run(id)
+    r.browsers.webkit = structuredClone(r.browsers.webkit)
+    r.browsers.webkit.steps.save = { n, p50: ms, p95: ms }
+    return r
+  }
+  const old = trials.map((r) => sample(r.run, 96, 5000))
+  const batch = trials.map((r) => sample(r.run, 6))
+  const profile = calibrate(batch)
+  const before = sample(30, 6, 300)
+  const after = sample(31, 6, 400)
+  const older = [...batch, before]
+  for (const report of [
+    judge(after, older, calibrate(old)),
+    judge(after, [...batch, sample(30, 96, 300)], profile),
+    judge(after, [...old, before], profile),
+  ]) {
+    deepEqual(report.missing, saves)
+    deepEqual(report.watch, [])
+    deepEqual(report.alarms, [])
+  }
+  equal(profile.ranges[key].n, 6)
+  const mixed = judge(
+    after,
+    [...batch.slice(0, 5), ...old.slice(5), before],
+    profile,
+  )
+  deepEqual(
+    mixed.alarms.map((alarm) => alarm.name),
+    saves,
+  )
+  equal(mixed.alarms[0].n, 6)
+  equal(mixed.alarms[0].baseline, 100)
+  throws(() => judge(sample(31, 0), older, profile))
+  delete profile.ranges[key].n
+  deepEqual(judge(after, older, profile).missing, [key])
 })
 
 void test('a short sample cannot set the noise for all future runs', () => {

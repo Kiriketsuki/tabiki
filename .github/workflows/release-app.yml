@@ -1,0 +1,219 @@
+name: Release app
+
+# A normal push never builds the store files. A run by hand checks the whole
+# process before the owner makes a tag. No job can send a file to a store.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check the version and the public settings
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: check
+        env:
+          SHARING: ${{ vars.VITE_FIREBASE_PROJECT_ID != '' && vars.VITE_FIREBASE_API_KEY != '' }}
+        run: |
+          set -o pipefail
+          version=$(bash scripts/app-version.sh | sed -n 's/^APP_VERSION=//p')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a version tag like v1.0.0."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              echo "::error::The app version must match the tag."
+              exit 1
+            fi
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+              echo "::error::Choose a version tag on a commit from main."
+              exit 1
+            }
+          fi
+          if [[ "$SHARING" != true ]]; then
+            echo "::error::Sharing needs the public Firebase settings. See docs/hosting.md."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    uses: ./.github/workflows/play-bundle.yml
+    with:
+      release: true
+
+  archive:
+    needs: version
+    uses: ./.github/workflows/iphone-archive.yml
+
+  iphone:
+    needs: version
+    uses: ./.github/workflows/iphone-app.yml
+    with:
+      release: true
+
+  next:
+    name: What the owner still needs
+    needs: [version, android, archive, iphone]
+    if: always() && !cancelled() && github.event.deleted != true
+    outputs:
+      sha256: ${{ steps.report.outputs.sha256 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Get both unsigned files from this run
+        id: files
+        if: >-
+          needs.android.result == 'success' && needs.archive.result == 'success' && needs.iphone.result == 'success' &&
+          needs.android.outputs.phone == 'success' && needs.iphone.outputs.phone == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tabiki-unsigned-*
+          path: store
+          merge-multiple: true
+
+      - name: Report both files before signing
+        id: report
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PASSED: ${{ steps.files.outcome == 'success' }}
+          UPLOAD_READY: ${{ vars.PLAY_UPLOAD_SHA256 != '' }}
+        run: |
+          set -o pipefail
+          if [[ ! -s store/tabiki.aab || ! -s store/Tabiki.xcarchive.zip ]]; then
+            PASSED=false
+          fi
+          if [[ "$PASSED" == true ]]; then
+            sums=$(cd store && sha256sum tabiki.aab Tabiki.xcarchive.zip)
+            echo "sha256=${sums%% *}" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              echo '## Run by hand. Use a tag for the release.'
+            fi
+            if [[ "$PASSED" == true ]]; then
+              echo "## Tabiki $VERSION, build $GITHUB_RUN_NUMBER"
+              echo "Both apps passed the virtual phone checks at commit $GITHUB_SHA."
+              echo 'Android ran packages from this bundle with a temporary signature.'
+              echo 'The virtual iPhone ran a separate build for the simulator.'
+              echo 'The simulator can miss messages. Check the log and crash report on a signed iPhone before you turn on links.'
+              echo 'Test both store downloads on real phones before you invite anyone.'
+              echo
+              echo 'Download **tabiki-unsigned-android** and **tabiki-unsigned-iphone** within 14 days.'
+              echo
+              echo 'Compare these SHA-256 values with the files after you open each download.'
+              echo
+              echo '```'
+              echo "$sums"
+              echo '```'
+            else
+              echo '## Stop here. A build or a phone check did not pass.'
+              echo 'Do not sign any file from this run.'
+            fi
+            echo
+            echo 'The two original files have no signature. No store received a file.'
+            echo
+            if [[ "$GITHUB_EVENT_NAME" != push ]]; then
+              echo 'Android signing skipped. Only a version tag can ask for a signature.'
+            elif [[ "$UPLOAD_READY" != true ]]; then
+              echo 'Android signing skipped. The owner has not set up the upload key.'
+            elif [[ "$PASSED" == true ]]; then
+              echo 'Check the tag and commit before you approve play-upload. Only the owner signs.'
+            fi
+            echo '- Google Play needs a developer account and a private upload key.'
+            echo '- Apple needs a developer account, a Mac and a signing certificate with its private key.'
+            echo '- The owner must approve the privacy and export answers, the signatures and each upload.'
+            echo
+            echo "[Read the steps for the owner]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/release-app.md)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$PASSED" = true
+
+  # Set the public fingerprint last. GitHub cannot read a secret in a job condition.
+  sign-android:
+    name: Sign the Android bundle for the owner
+    needs: next
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      vars.PLAY_UPLOAD_SHA256 != '' && needs.next.outputs.sha256 != ''
+    environment: play-upload
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tabiki-unsigned-android
+          path: input
+
+      - name: Compare the bundle with the report from this run
+        id: check
+        env:
+          BUNDLE_SHA256: ${{ needs.next.outputs.sha256 }}
+        run: |
+          [[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  input/tabiki.aab\n' "$BUNDLE_SHA256" | sha256sum --check --strict
+
+      - name: Check the upload certificate, sign and verify every entry
+        id: sign
+        env:
+          CERTIFICATE: ${{ vars.PLAY_UPLOAD_SHA256 }}
+          KEY_FILE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$KEY_FILE" || -z "$KEY_PASSWORD" || ! "$CERTIFICATE" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo '::error::Check the Play upload key, password and public fingerprint.'
+            exit 1
+          fi
+          key="$RUNNER_TEMP/upload.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_FILE" | base64 --decode > "$key"
+          unset KEY_FILE
+          actual=$(keytool -exportcert -keystore "$key" -storepass:env KEY_PASSWORD -alias upload | sha256sum)
+          if [[ "${actual%% *}" != "${CERTIFICATE,,}" ]]; then
+            echo '::error::The upload certificate differs from the one the owner chose.'
+            exit 1
+          fi
+          jarsigner -keystore "$key" -storepass:env KEY_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar tabiki-upload.aab input/tabiki.aab upload
+          jarsigner -verify -strict -keystore "$key" -storepass:env KEY_PASSWORD tabiki-upload.aab upload
+
+      - name: Keep the signed bundle as one file
+        id: signed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: tabiki-upload.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Give the owner the download
+        id: link
+        env:
+          DOWNLOAD: ${{ steps.signed.outputs.artifact-url }}
+        run: |
+          {
+            echo "Download [tabiki-upload.aab]($DOWNLOAD) within 14 days."
+            echo 'Only the owner can send it to Google Play. No file went to a store.'
+            sha256sum tabiki-upload.aab
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -80,6 +80,7 @@ describe('SettingsView', () => {
       'New trips',
       'Tips for the first trip',
       'Test a travel day',
+      'Something is wrong?',
       'Delete all trips',
     ])
   })

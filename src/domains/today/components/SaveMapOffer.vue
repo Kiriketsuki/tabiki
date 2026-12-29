@@ -13,7 +13,7 @@ import type { FullTrip } from '@/domains/trip/models/persisted'
 import { logger } from '@/shared/logger'
 import SaveMapLine from '@/domains/map/components/SaveMapLine.vue'
 
-defineProps<{ trip: FullTrip; savedMap: SavedMap | null }>()
+defineProps<{ trip: FullTrip; savedMap?: SavedMap | null }>()
 const emit = defineEmits<{ saved: [] }>()
 
 // The panel brings the map code, so it loads only after a tap.
@@ -47,10 +47,12 @@ const readSignal = () => (online.value = navigator.onLine)
 onMounted(() => {
   window.addEventListener('online', readSignal)
   window.addEventListener('offline', readSignal)
+  document.addEventListener('visibilitychange', readSignal)
 })
 onUnmounted(() => {
   window.removeEventListener('online', readSignal)
   window.removeEventListener('offline', readSignal)
+  document.removeEventListener('visibilitychange', readSignal)
 })
 const text = computed(() =>
   state.value === 'failed'
@@ -60,6 +62,6 @@ const text = computed(() =>
 </script>
 
 <template>
-  <SaveMapLine v-if="online && !savedMap" :text="text" @click="open" />
+  <SaveMapLine v-if="online && savedMap === null" :text="text" @click="open" />
   <Panel v-if="state === 'open'" ref="panel" :trip="trip" panel-only />
 </template>

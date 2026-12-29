@@ -1,12 +1,21 @@
 name: iPhone App
 
-# Builds the test app for a virtual iPhone and tests what works inside it.
+# Builds Tabiki Test for a virtual iPhone. Release app calls it for Tabiki.
 # docs/iphone-app.md explains the results.
 #
 # It runs by hand, and for a pull request that changes the iPhone shell. It uses
 # no secret. A build for a virtual iPhone cannot go on a real one.
 
 on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+    outputs:
+      phone:
+        description: Result of the offline walk on the virtual iPhone
+        value: ${{ jobs.iphone.outputs.walk }}
   workflow_dispatch:
     inputs:
       part:
@@ -19,12 +28,14 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ios/**
+      - tests/app/SaveDialogTest.swift
       - scripts/native-licences.mjs
       - tests/app/native-licences.py
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
       - tests/app/picker/**
+      - tests/app/iphone-archive.py
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/links/**
@@ -40,12 +51,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: iphone-app-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   iphone:
-    name: Test app
+    name: ${{ inputs.release && 'Tabiki on a virtual iPhone' || 'Test app' }}
+    outputs:
+      walk: ${{ steps.walk.outcome }}
+    env:
+      TABIKI_APP: ${{ inputs.release && 'store' || 'test' }}
     # Capacitor 9 names Xcode 27, but GitHub has too few Macs with an Apple processor, and
     # jobs ended without one. The app also builds with Xcode 26.6 on an Intel Mac. A build
     # for the store must use the machine xcode-27.
@@ -81,6 +96,11 @@ jobs:
           VITE_CONTACT: ${{ vars.VITE_CONTACT }}
           VITE_PLACE_SERVER: ${{ vars.VITE_PLACE_SERVER }}
 
+      - name: Check the answers of the Files dialog
+        run: |
+          swiftc ios/App/App/SaveDialog.swift tests/app/SaveDialogTest.swift -o "$RUNNER_TEMP/save-dialog"
+          "$RUNNER_TEMP/save-dialog"
+
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app
         run: |
@@ -104,6 +124,7 @@ jobs:
           PROJECT: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
         run: |
           app=build/ios/Build/Products/Debug-iphonesimulator/App.app
+          python3 tests/app/iphone-archive.py --app "$app"
           python3 tests/app/native-licences.py "$app" "$RUNNER_TEMP/xcode.txt"
           cmp "$app/public/web-licences.json" build/licences/web.json
           test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = '[1]'
@@ -115,6 +136,7 @@ jobs:
       - name: Give the walks their own log on the virtual iPhone
         id: phone
         if: >-
+          inputs.release ||
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'pull_request' && !github.event.pull_request.draft)
         run: |
@@ -162,6 +184,7 @@ jobs:
         run: npx tsx tests/app/iphone-backup.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 
       - name: Open the trip without a signal
+        id: walk
         if: steps.phone.outcome == 'success' && contains(fromJSON('["", "all", "walk"]'), inputs.part || '')
         run: bash tests/app/on-iphone.sh tests/app/iphone-walk.ts build/ios/Build/Products/Debug-iphonesimulator/App.app
 

@@ -1,4 +1,5 @@
 import { plainReason } from '@/domains/trip-data/services/plain-error'
+import { recordFault } from '@/shared/report-log'
 import { measure } from '@/shared/measure' // @measure
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -84,6 +85,8 @@ export const useImportStore = defineStore('import', () => {
       imported?.(true) // @measure
       phase.value = 'error'
       error.value = plainReason(e, IMPORT_FAILED)
+    } finally {
+      if (phase.value === 'error') recordFault('fault:import')
     }
   }
 
@@ -137,6 +140,7 @@ export const useImportStore = defineStore('import', () => {
       }
       phase.value = 'done'
     } catch (e: unknown) {
+      recordFault('fault:merge')
       phase.value = 'error'
       error.value = plainReason(e, MERGE_FAILED)
     }

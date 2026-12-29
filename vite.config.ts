@@ -71,6 +71,45 @@ function moveTags(address: string | undefined): HtmlTagDescriptor[] {
 
 let newAddress: string | undefined
 
+// Only the build knows which file and line contain each fault code. A report
+// never needs to read a stack, even when the fault comes from another script.
+function faultPlaces(): Plugin {
+  return {
+    name: 'fault-places',
+    apply: 'build',
+    // Vite adds a line for lazy imports after it makes the HTML. Count the
+    // lines after that step, while the offline worker can still see the change.
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset' || typeof page.source !== 'string') {
+          throw new Error('The report needs the main page of the build.')
+        }
+        const tags: string[] = []
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'chunk' || !file.code.includes('fault:')) continue
+          const name = /^assets\/([\w.-]+\.js)$/.exec(file.fileName)?.[1]
+          if (!name) continue
+          for (const [i, line] of file.code.split('\n').entries()) {
+            for (const [, code] of line.matchAll(
+              /["'`]fault:([a-zA-Z]+)["'`]/g,
+            )) {
+              tags.push(
+                `<meta name="tabiki-fault-${code}" content="${name}:${i + 1}">`,
+              )
+            }
+          }
+        }
+        page.source = page.source.replace(
+          '</head>',
+          tags.join('\n    ') + '\n  </head>',
+        )
+      },
+    },
+  }
+}
+
 function testTraces(): Plugin {
   let measured = false
   return {
@@ -220,6 +259,7 @@ function workerParts(): Plugin {
 export default defineConfig({
   plugins: [
     testTraces(),
+    faultPlaces(),
     vue(),
     tailwindcss(),
     {

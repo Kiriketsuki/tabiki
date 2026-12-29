@@ -8,17 +8,22 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
+  chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
+import { unpackBackup } from '../../src/domains/trip-data/adapters/backup-archive'
 import { chooseFiles } from './iphone-picker'
 import {
   APP,
@@ -88,6 +93,48 @@ const fileForThePage = (name: string): string => {
   return join(app, 'public', `${name}.txt`)
 }
 
+const exportFolder = () =>
+  join(
+    simctl('get_app_container', PHONE, APP, 'data').trim(),
+    'Library/Caches/tabiki-exports',
+  )
+
+/** Files has the complete ZIP. A tap on Save still needs a person. */
+async function checkFileInPicker() {
+  const folder = exportFolder()
+  const limit = Date.now() + 60_000
+  const zip = () => {
+    if (!existsSync(folder)) return
+    const [id] = readdirSync(folder)
+    if (!id) return
+    const entry = readdirSync(join(folder, id)).find((name) =>
+      /^tabiki-\d{4}-\d\d-\d\d\.zip$/.test(name),
+    )
+    if (entry) return join(folder, id, entry)
+  }
+  let file = zip()
+  while ((!file || !statSync(file).size) && Date.now() < limit) {
+    await wait(250)
+    file = zip()
+  }
+  if (!file) throw new Error('No ZIP for Files.')
+  await wait(4000)
+  const { trips, attachments, leftOut } = await unpackBackup(
+    new Uint8Array(readFileSync(file)),
+  )
+  const ticket = attachments.get('sample-flight-out/ticket.pdf')
+  if (
+    trips.length !== 1 ||
+    trips[0]?.trip.id !== 'portugal-sample' ||
+    trips[0].items.length !== 40 ||
+    leftOut?.files.length ||
+    leftOut?.trips.length ||
+    !ticket ||
+    !readFileSync('tests/fixtures/UniJIS-UTF16-H.pdf').equals(ticket)
+  )
+    throw new Error('Files needs the whole trip with the original ticket.')
+}
+
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string, phase: Phase): Promise<void> {
   for (const part of ['licences', 'map', 'day'])
@@ -130,6 +177,27 @@ async function walk(name: string, phase: Phase): Promise<void> {
       throw new Error(`The map is empty: ${name}`)
   }
   await until(/WALK (END|FAULT)/)
+  if (phase === 'report' && !log.includes('WALK FAULT')) {
+    const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+    const file = join(data, 'tmp/tabiki-reports/tabiki-report.txt')
+    const limit = Date.now() + 30_000
+    while (!existsSync(file) && Date.now() < limit) await wait(250)
+    const report = readFileSync(file, 'utf8')
+    if (
+      !report.includes('Stops: 40') ||
+      /Portugal|Lisbon|EXAMPLE1|ticket\.pdf/.test(report)
+    ) {
+      throw new Error('The report must hold only counts from the trip.')
+    }
+    // Give the system menu time to appear on the screen.
+    await wait(4_000)
+  }
+  if (phase === 'save' && !log.includes('WALK FAULT')) await checkFileInPicker()
+  if (
+    (phase === 'setup' || phase === 'save-restart' || phase === 'cleanup') &&
+    existsSync(exportFolder())
+  )
+    throw new Error('The private copy stayed on the phone.')
   picture('end')
   writeFileSync(join(OUT, `${name}.log`), log)
   app.kill()
@@ -162,7 +230,19 @@ await startPhone()
 simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
+// A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
+const cameraData = simctl('get_app_container', PHONE, APP, 'data').trim()
+const camera = join(cameraData, 'tmp', 'WKWebFileUpload-1234ABcd')
+mkdirSync(camera)
+writeFileSync(join(camera, 'image.jpg'), 'a photo')
+writeFileSync(join(camera, 'keep.jpg'), 'another picture')
 await walk('14-after-a-complete-stop', 'open')
+if (
+  existsSync(join(camera, 'image.jpg')) ||
+  !existsSync(join(camera, 'keep.jpg'))
+)
+  throw new Error('The app must remove only the temporary camera photo.')
+console.log('OK  The next start removes the temporary camera photo')
 
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
@@ -177,6 +257,19 @@ await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+await walk('16-save-in-files', 'save')
+await walk('16-stop-with-files-open', 'save-restart')
+await walk('17-report-menu', 'report')
+const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+const reports = join(data, 'tmp/tabiki-reports')
+mkdirSync(reports, { recursive: true })
+writeFileSync(join(reports, 'tabiki-report.txt'), 'Sample report')
+chmodSync(reports, 0o500)
+try {
+  await walk('18-delete-with-a-read-only-report', 'cleanup')
+} finally {
+  if (existsSync(reports)) chmodSync(reports, 0o700)
+}
 simctl('uninstall', PHONE, APP)
 
 // Start empty. Keep the page offline but remove the walk script. XCTest does the taps.

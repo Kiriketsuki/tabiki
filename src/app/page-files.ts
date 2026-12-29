@@ -1,6 +1,7 @@
 import { readonly, ref } from 'vue'
 import type { RouteRecordNormalized, Router } from 'vue-router'
 import { logger } from '@/shared/logger'
+import { recordFault } from '@/shared/report-log'
 import { measure } from '@/shared/measure' // @measure
 import { untilPageStays } from './leaving'
 
@@ -87,6 +88,7 @@ export function watchPageFiles(router: Router, load = loadWantedPage): void {
       return
     }
     measure?.('page.missing')(true) // @measure
+    recordFault('fault:page')
     wanted = router.resolve(to.fullPath).href
     if (isFirstTry(wanted) && (await canLoad(wanted))) {
       // The person can leave while the server answers.

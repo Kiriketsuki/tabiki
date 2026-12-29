@@ -41,6 +41,7 @@ export default [
           allowDefaultProject: [
             '*.js',
             'tests/helpers/seeded-db-browser.js',
+            'tests/app/android-signal-watch.js',
             'scripts/*.mjs',
             'public/boot.js',
           ],

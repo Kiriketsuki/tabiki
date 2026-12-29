@@ -71,7 +71,7 @@ function prepareOffline(ticket: PersistedBookingAttachment, file?: File) {
       if (file) return prepareTicket(file)
       if (!canPrepare()) return false
       return prepareSavedTicket(ticket, async () =>
-        prepareTicket(await attachments.readAttachment(file_path)),
+        prepareTicket(await attachments.readTicket(file_path)),
       )
     }
     const ready = await prepare().catch((error: unknown) =>
@@ -144,14 +144,14 @@ async function remove(attachmentId: string): Promise<void> {
         kind="document"
         label="Add a file"
         accept=".pdf,image/*,message/rfc822"
-        @select="attach('document', $event)"
+        :save="attach"
       />
       <AttachmentUpload
         kind="photo"
         label="Take photo"
         accept="image/*"
         capture="environment"
-        @select="attach('photo', $event)"
+        :save="attach"
       />
     </div>
     <p v-else-if="attachmentSupport === false" role="status">

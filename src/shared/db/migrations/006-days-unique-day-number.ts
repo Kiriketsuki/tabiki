@@ -12,11 +12,23 @@ import type { Migration } from '../MigrationRunner'
  * rows. Before creating the unique index, re-point child rows to the earliest
  * inserted day in each duplicate group, then delete the extra day rows.
  */
+const UNIQUE_DAY_INDEX_STATEMENTS = [
+  { sql: `DROP INDEX IF EXISTS idx_days_trip_id_day_number` },
+  {
+    sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_days_trip_id_day_number
+              ON days(trip_id, day_number)`,
+  },
+] as const
+
 export const daysUniqueDayNumberMigration: Migration = {
   version: 6,
   name: 'days_unique_day_number',
 
-  async up(db) {
+  async up(db, options) {
+    if (options?.empty) {
+      await db.executeBatch([...UNIQUE_DAY_INDEX_STATEMENTS])
+      return
+    }
     await db.executeBatch([
       {
         sql: `WITH duplicate_days AS (
@@ -131,11 +143,7 @@ export const daysUniqueDayNumberMigration: Migration = {
                 GROUP BY trip_id, day_number
               )`,
       },
-      { sql: `DROP INDEX IF EXISTS idx_days_trip_id_day_number` },
-      {
-        sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_days_trip_id_day_number
-              ON days(trip_id, day_number)`,
-      },
+      ...UNIQUE_DAY_INDEX_STATEMENTS,
     ])
   },
 

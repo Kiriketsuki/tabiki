@@ -63,17 +63,20 @@ export const removeRowsWithoutParentMigration: Migration = {
   version: 7,
   name: 'remove_rows_without_parent',
 
-  async up(db) {
-    const statements = [
-      {
-        sql: `CREATE TABLE IF NOT EXISTS _removed_rows (
-                id INTEGER PRIMARY KEY,
-                table_name TEXT NOT NULL,
-                row TEXT NOT NULL,
-                removed_at TEXT NOT NULL
-              )`,
-      },
-    ]
+  async up(db, options) {
+    const createTable = {
+      sql: `CREATE TABLE IF NOT EXISTS _removed_rows (
+              id INTEGER PRIMARY KEY,
+              table_name TEXT NOT NULL,
+              row TEXT NOT NULL,
+              removed_at TEXT NOT NULL
+            )`,
+    }
+    if (options?.empty) {
+      await db.execute(createTable.sql)
+      return
+    }
+    const statements = [createTable]
     for (const [table, column, parent] of REFERENCES) {
       const condition = `NOT EXISTS (
         SELECT 1 FROM ${parent} WHERE ${parent}.id = ${table}.${column}

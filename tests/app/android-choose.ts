@@ -20,6 +20,7 @@ import {
 } from './android-phone'
 import { cancelDocument, chooseDownloads } from './android-picker'
 import { darkPoints, DARK_POINTS } from './android-picture'
+import { takePicture } from './android-windows'
 import { checkImport, pickerFiles } from './picker/files'
 
 ignoreClosedConnections()
@@ -30,7 +31,7 @@ const path = '/sdcard/Download/' + folder
 const documents = { pkg: /.*documentsui/ }
 const limit = { timeout: START_LIMIT }
 const picture = (name: string) =>
-  phone.screenshot({ path: 'app-check/pick-' + name + '.png' })
+  takePicture(phone, 'app-check/pick-' + name + '.png')
 
 async function show(button: Locator) {
   await button.click()
@@ -139,7 +140,9 @@ try {
     'OK  One trip, seven days, 40 stops and the whole ticket after a restart offline.',
   )
 } catch (error) {
-  await picture('fault').catch(() => undefined)
+  await phone
+    .screenshot({ path: 'app-check/pick-fault.png' })
+    .catch(() => undefined)
   throw error
 } finally {
   try {

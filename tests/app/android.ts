@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { zipSample } from '../helpers/real-database'
+import { closeWithDriver } from './android-driver'
 import {
   ACTIVITY,
   adb,
@@ -19,6 +20,10 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { checkSaves } from './android-save'
+import { takePicture } from './android-windows'
+import { checkReportCleanup } from './database/report-cleanup'
+import { checkExportCleanup } from './walk/export'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -42,8 +47,7 @@ adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
 const phone = await connect()
 
-const picture = (name: string) =>
-  phone.screenshot({ path: `${OUT}/${name}.png` })
+const picture = (name: string) => takePicture(phone, `${OUT}/${name}.png`)
 
 /** Opens every day and counts the stops, so that no part can be missing. */
 async function countStops(page: Page): Promise<void> {
@@ -57,7 +61,7 @@ const openBooking = (page: Page) => page.goto(new URL(BOOKING, page.url()).href)
 
 /** True when the strip behind the clock has the colour of the page under it. */
 async function hasOnePaper(page: Page): Promise<boolean> {
-  const png = (await phone.screenshot()).toString('base64')
+  const png = (await takePicture(phone)).toString('base64')
   return page.evaluate(`(async () => {
     const bytes = Uint8Array.from(atob('${png}'), (sign) => sign.charCodeAt(0))
     const image = await createImageBitmap(new Blob([bytes]))
@@ -120,6 +124,17 @@ try {
     return Promise.resolve()
   })
 
+  await step('Check space, concurrent saves and the private copy', async () => {
+    const cache = () => adb('su', '0', 'ls', `/data/data/${APP}/cache`)
+    expect(await page.evaluate(checkExportCleanup)).toBe('reload')
+    expect(cache()).toContain('tabiki-exports')
+    await page.reload()
+    await expect(page.getByRole('link', { name: 'Trips' })).toBeVisible()
+    expect(cache()).not.toContain('tabiki-exports')
+    expect(await page.evaluate(checkExportCleanup)).toBe('ready')
+    expect(cache()).not.toContain('tabiki-exports')
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
@@ -168,6 +183,10 @@ try {
       timeout: START_LIMIT,
     })
   })
+
+  await step('Save both backups and a ticket in Downloads', () =>
+    checkSaves(phone, page, TICKET),
+  )
 
   await step('Start again in flight mode', async () => {
     stopApp()
@@ -312,6 +331,8 @@ try {
     await openBooking(page)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await page.getByLabel('Booking code').fill('HALFACODE')
+    // Only the ordinary shell can give the app permission to read the ticket.
+    expect(adb('id', '-u').trim()).toBe('2000')
     share()
     page = await openApp(phone)
     // The changed form asks first, and the file waits as long as the person writes.
@@ -427,9 +448,151 @@ try {
     await page.getByRole('button', { name: 'Back to Settings' }).click()
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   })
+
+  await step(
+    'Cancel a photo and keep the next one after a restart',
+    async () => {
+      await openBooking(page)
+      const files = page.locator('[data-file-row]')
+      const takePhoto = page.getByRole('button', { name: 'Take photo' })
+      const limit = { timeout: START_LIMIT }
+      const folder = `/sdcard/Android/data/${APP}/files/Pictures`
+      const pictures = () => adb('su', '0', 'ls', '-1', folder).trim()
+      // The flight already has the Japanese ticket and the file from an email.
+      await expect(files).toHaveCount(2, limit)
+      // The camera has its own window. Wait for its buttons on the phone.
+      const shutter = {
+        res: 'com.android.camera2:id/shutter_button',
+        enabled: true,
+      }
+      // The native answer also reaches a web view that has no cancel event.
+      await page.evaluate(() => {
+        window.addEventListener(
+          'tabikiFileCancelled',
+          () => {
+            document.documentElement.dataset.fileCancelled = 'yes'
+          },
+          { once: true },
+        )
+      })
+      await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
+      await picture('9-camera')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+      await phone.wait({ pkg: APP }, limit)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-file-cancelled',
+        'yes',
+        limit,
+      )
+      await expect.poll(pictures, limit).toBe('')
+      await expect(files).toHaveCount(2, limit)
+      await expect(
+        page.getByText('Tabiki could not save the file'),
+      ).toHaveCount(0)
+
+      await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
+      await phone.tap(shutter, limit)
+      await phone.tap(
+        { res: 'com.android.camera2:id/done_button', enabled: true },
+        limit,
+      )
+      await expect(files).toHaveCount(3, limit)
+      await expect.poll(pictures, limit).toBe('')
+      // The row can join the name and the size as "photo.jpg42 KB".
+      // The button has the name alone, even before the small picture loads.
+      const row = files.filter({
+        has: page.getByRole('button', { name: /^Open .+\.jpe?g$/i }),
+      })
+      await expect(row).toHaveCount(1, limit)
+      await row.scrollIntoViewIfNeeded()
+      const filename = await row
+        .getByRole('img')
+        .evaluate(async (image: HTMLImageElement) => {
+          await image.decode()
+          return image.alt
+        })
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-booking-photo')
+
+      stopApp()
+      // A stop during the save can leave a camera file. Leave the other picture alone.
+      adb(
+        'su',
+        '0',
+        'touch',
+        folder + '/JPEG_20270101_120000_123.jpg',
+        folder + '/keep.jpg',
+      )
+      page = await openApp(phone)
+      await expect.poll(pictures, limit).toBe('keep.jpg')
+      await openBooking(page)
+      await page
+        .getByRole('button', { name: `Open ${filename}`, exact: true })
+        .click()
+      const photo = page
+        .getByRole('dialog')
+        .getByRole('img', { name: filename })
+      await photo.evaluate((image: HTMLImageElement) => image.decode())
+      await expect(photo).toBeVisible(limit)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('9-photo-after-restart')
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.getByRole('link', { name: 'Settings' }).click()
+      await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible(
+        limit,
+      )
+    },
+  )
+
+  await step(
+    'Give the Android share menu one report in flight mode',
+    async () => {
+      await page.getByRole('button', { name: 'Make a report' }).click()
+      const preview = page.getByRole('region', { name: 'Report file' })
+      await expect(preview).toContainText('Stops: 40', { timeout: START_LIMIT })
+      const shown = await preview.textContent()
+      expect(shown).not.toMatch(/Portugal|Lisbon|EXAMPLE1|ticket\.pdf/)
+      await page.getByRole('button', { name: 'Share the report' }).click()
+      await expect
+        .poll(
+          () =>
+            /ResumedActivity.*ChooserActivity/.test(
+              adb('dumpsys', 'activity', 'activities'),
+            ),
+          { timeout: START_LIMIT },
+        )
+        .toBe(true)
+      const cache = `/data/data/${APP}/cache/tabiki-reports`
+      const file = adb('su', '0', 'find', cache, '-type', 'f').trim()
+      expect(file.startsWith(cache + '/')).toBe(true)
+      expect(file.slice(cache.length)).toMatch(
+        /^\/[\da-f-]+\/tabiki-report\.txt$/,
+      )
+      expect(adb('su', '0', 'cat', file)).toBe(shown)
+      await page.waitForTimeout(SCREEN_MS)
+      await picture('8-report-menu')
+      adb('input', 'keyevent', 'KEYCODE_BACK')
+
+      const folder = file.slice(0, file.lastIndexOf('/'))
+      adb('su', '0', 'chmod', '500', folder)
+      try {
+        await page.evaluate(checkReportCleanup)
+        expect(adb('su', '0', 'ls', `/data/data/${APP}/cache`)).not.toContain(
+          'tabiki-exports',
+        )
+      } finally {
+        adb('su', '0', 'chmod', '700', folder)
+      }
+    },
+  )
 } catch (error) {
-  await picture('fault').catch(() => undefined)
+  // This picture must show a window of Android too.
+  await phone.screenshot({ path: `${OUT}/fault.png` }).catch(() => undefined)
   throw error
 } finally {
-  await phone.close()
+  await closeWithDriver(phone)
 }

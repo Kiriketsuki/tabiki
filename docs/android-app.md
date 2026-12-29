@@ -15,7 +15,8 @@ The link always gives the newest test app. Install it over the old one, and the 
 
 The test app starts empty, and the trips in the web app stay where they are. To see your trips in the test app, make a backup in the settings of the web app. Then open its ZIP file in the test app.
 
-**Google does not block this link now.** Its new check of the maker of an app covers only some stores until 2027. After that it covers each app on each phone. [Issue 14](https://github.com/Kiriketsuki/tabiki/issues/14#issuecomment-8136036171) holds the words of Google and the steps for the owner.
+The [first Google check](https://developer.android.com/developer-verification/guides/faq) covers some stores and leaves direct downloads out.
+Google plans to extend the check in 2027. [The steps for Tabiki Test](release-app.md#the-free-account-for-tabiki-test) cover the free account and the existing name.
 
 ## Make a new test app
 
@@ -23,6 +24,8 @@ The test app starts empty, and the trips in the web app stay where they are. To 
 2. The run builds the app, starts it on a virtual phone and signs it. It keeps the app as the file `tabiki-test`. The link does not change.
 3. [Test the update](phone-tests.md#the-test-app-behind-the-link) over the app that stands behind the link.
 4. Run **Test App** again. Write the number of the first run into the field. This run puts exactly the tested app behind the link.
+
+The second run stops when the app is not newer than the one behind the link. Android refuses an app with a lower build number as an update. With an equal number, nobody could tell two builds apart. For a wanted step back, choose **older**. A phone with the newer app then keeps it.
 
 Only this workflow can use the key, and only on `main`. The key is a secret of the environment `test-app`. The owner has a copy outside of this repository. Without this key, a new test app cannot replace the old one.
 
@@ -51,6 +54,10 @@ Another phone installs a local build of Tabiki Test beside the packages from the
 The run also reports the size of the download for an ARM phone and the virtual phone.
 The [walk on the virtual phone](https://github.com/Kiriketsuki/tabiki/actions/runs/52341424751) could read the page. The store app itself keeps debugging off.
 No step changes the download of Tabiki Test.
+For a release, follow [the steps for the owner](release-app.md#android-on-google-play).
+
+Version 1 keeps R8 off. In [the size check](https://github.com/Kiriketsuki/tabiki/actions/runs/52374740752/job/161999767255), R8 cut the estimated ARM64 download from 8.64 MB to 6.12 MB.
+No phone ran the smaller build. The owner chose the build that passed the phone checks. [Issue 604](https://github.com/Kiriketsuki/tabiki/issues/604) keeps the next tests for later.
 
 ### Rules for new phone apps on 28 December 2026
 
@@ -116,7 +123,21 @@ The back button closes the top window in the same way as its own button, so a fo
 
 Android can end the part of the app that draws the page. This happens when another app needs the memory. `PageKeeper.java` then opens the same page again. If the page goes two times within a minute, the first page of the app comes. After the third time, Android ends the app.
 
+Some calls of the lost page can still wait in the phone. They come to a plugin after its screen closed. `WorkLine.java` refuses each late call, because an error there ends the whole app. Use `WorkLine` for each plugin that works outside the main thread. `WorkLineTest.java` checks it, and `android-lost-page.ts` sends late calls on a virtual phone.
+
 A form leaves a note while it holds words that nobody saved. After a lost page, the app finds the note and says that these words are gone. `src/shared/unsaved-words.ts` holds this rule, and it works on both phones.
+
+## The signal
+
+The web view can miss the loss of the last network while it starts.
+The shell asks Android for the default network when a page starts and when the app returns.
+For later changes it uses the notice from Android. A second check can still name the network that just went away.
+The code in `PageSignal.java` tells the web view the answer with `setNetworkAvailable`. The app contacts no server for this check.
+
+The trip uses its saved map when it has one. Without a signal, the map skips requests for missing streets.
+
+When a phone switches from Wi-Fi to mobile data, the web view can briefly show “No signal”.
+The [phone log](https://github.com/Kiriketsuki/tabiki/issues/587#issuecomment-8167887489) shows this change. Trips and saved changes stay safe.
 
 ## The bars of the phone
 

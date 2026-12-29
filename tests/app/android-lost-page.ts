@@ -17,7 +17,9 @@ import {
   startApp,
   stopApp,
 } from './android-phone'
+import { leaveCalls } from './android-late-calls'
 import { answerOf, atOnce, becomeRoot, hasHalfSave } from './android-root'
+import { takePicture } from './android-windows'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -37,6 +39,8 @@ const END_PAGE = `kill -9 $(${PAGE_PROCESS})`
 
 mkdirSync(OUT, { recursive: true })
 ignoreClosedConnections()
+// This test ends the app on purpose, so Android must not show a window about it.
+adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 await becomeRoot()
 let phone = await connect()
 
@@ -82,11 +86,12 @@ try {
   // The tab "Today" stands there only on a day of the trip.
   const today = () => page.getByRole('heading', { name: /^Portugal Sample, / })
   await expect(today()).toBeVisible()
+  await leaveCalls(page)
   page = await losePage()
   expect(pathOf(page)).toBe(`${TRIP}/today`)
   await expect(today()).toBeVisible()
   await expect(page.getByText(LOST)).toHaveCount(0)
-  await phone.screenshot({ path: `${OUT}/9-today-is-back.png` })
+  await takePicture(phone, `${OUT}/9-today-is-back.png`)
   console.log('OK  Today comes back when Android ends the page')
 
   await page.waitForTimeout(OVER_A_MINUTE)
@@ -112,7 +117,7 @@ try {
   expect(pathOf(page)).toBe(TRIP)
   await expect(page.getByText(LOST)).toBeVisible()
   await page.waitForTimeout(5000)
-  await phone.screenshot({ path: `${OUT}/10-words-are-gone.png` })
+  await takePicture(phone, `${OUT}/10-words-are-gone.png`)
   await page.getByRole('button', { name: 'OK', exact: true }).click()
   await expect(page.getByText(LOST)).toHaveCount(0)
   await countStops(page)
@@ -163,7 +168,11 @@ try {
         times: 8,
         isSudden: true,
         run: (isAimed) => {
-          adb(atOnce(isAimed, END_PAGE))
+          adb(
+            atOnce(isAimed, 'kill -9 $page', {
+              first: `page=$(${PAGE_PROCESS})`,
+            }),
+          )
           return Promise.resolve()
         },
       },

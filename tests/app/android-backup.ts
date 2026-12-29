@@ -24,10 +24,13 @@ import {
 import {
   answerOf,
   atOnce,
+  END_APP,
+  FIND_APP,
   becomeRoot,
   DATABASE,
   hasHalfSave,
 } from './android-root'
+import { takePicture } from './android-windows'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -188,7 +191,7 @@ try {
   await expect(page.getByText('3 tickets are missing.')).toBeVisible()
   for (const name of LARGE)
     await expect(page.getByText(name, { exact: true })).toBeVisible()
-  await phone.screenshot({ path: `${OUT}/8-trips-are-back.png` })
+  await takePicture(phone, `${OUT}/8-trips-are-back.png`)
   await page
     .getByLabel('Choose the backup file with the tickets')
     .setInputFiles(OWN_FILE)
@@ -223,7 +226,12 @@ try {
         isSudden: true,
         async run(isAimed) {
           await leaveApp()
-          adb(atOnce(isAimed, `kill -9 $(pidof ${APP})`, LONGEST_AIM_S))
+          adb(
+            atOnce(isAimed, END_APP, {
+              first: FIND_APP,
+              longest: LONGEST_AIM_S,
+            }),
+          )
           const isHalf = hasHalfSave()
           const words = moveToANewPhone('is_device_transfer=true')
           if (!wasCopied(words)) throw new Error(`No copy: ${words}`)

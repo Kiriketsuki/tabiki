@@ -17,8 +17,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Takes one file that another app opens with Tabiki or shares with it. It copies the file
@@ -32,7 +30,7 @@ public class IncomingFilesPlugin extends Plugin {
     /** Tabiki keeps files of 25 MB. A larger copy only fills the phone. */
     private static final long LARGEST_COPY = 100L * 1024 * 1024;
 
-    private final ExecutorService line = Executors.newSingleThreadExecutor();
+    private final WorkLine line = new WorkLine();
 
     @Override
     public void load() {
@@ -140,7 +138,7 @@ public class IncomingFilesPlugin extends Plugin {
         line.execute(() -> {
             if (name != null) new File(folder(), new File(name).getName()).delete();
             call.resolve();
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     @Override

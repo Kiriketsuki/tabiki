@@ -49,7 +49,7 @@ export const useSkillPackageStore = defineStore('skill-package', () => {
     }
   }
 
-  function downloadAsZip(): void {
+  async function downloadAsZip(): Promise<void> {
     if (phase.value !== 'complete' || !result.value) return
 
     try {
@@ -62,7 +62,7 @@ export const useSkillPackageStore = defineStore('skill-package', () => {
         itemCount: result.value.itemCount,
       }
       const blob = exportToZip(zipResult)
-      downloadZip(blob, 'trkip-skill.zip')
+      await downloadZip(blob, 'trkip-skill.zip')
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Zip failed'
     }
