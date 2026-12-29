@@ -1,4 +1,6 @@
 import { isUntouchedExample } from '@/domains/trip/example-trip'
+import { recordFault } from '@/shared/report-log'
+import { TestDayOpenError } from './test-day-open-error'
 import {
   cleanAttachments,
   withAttachmentAccess,
@@ -13,6 +15,7 @@ import {
 } from '../repositories/BackupRepository'
 import {
   BackupError,
+  NoTripsToBackUp,
   copyAttachments,
   packBackup,
   unpackBackup,
@@ -98,6 +101,13 @@ export class BackupService {
         unread,
       )
       return keepContents(archive, contents)
+    }).catch((error: unknown) => {
+      if (
+        !(error instanceof TestDayOpenError || error instanceof NoTripsToBackUp)
+      ) {
+        recordFault('fault:backup')
+      }
+      throw error
     })
   }
 
@@ -128,7 +138,10 @@ export class BackupService {
     skipped?: (name: string) => void,
   ): Promise<number | 'identical'> {
     // A file that we cannot read must not start the cleanup of device files.
-    const backup = await this.open(archive)
+    const backup = await this.open(archive).catch((error: unknown) => {
+      recordFault('fault:restore')
+      throw error
+    })
     try {
       return await withAttachmentAccess(() =>
         this.restoreTrips(backup, confirm, skipped),

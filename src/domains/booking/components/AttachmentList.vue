@@ -13,7 +13,7 @@ import {
   watch,
 } from 'vue'
 import AttachmentPreview from './AttachmentPreview.vue'
-import { downloadBlob } from '@/shared/download'
+import { useTicketSave } from '@/domains/booking/composables/use-ticket-save'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { fileSizeText } from '@/domains/booking/services/booking-words'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
@@ -44,11 +44,14 @@ const PdfTicket = defineAsyncComponent({
 const opened = ref<{ filename: string; url?: string; pdf?: Blob }>()
 const loading = ref(false)
 const failed = ref<string>()
+const download = ref<string>()
+const { saving, notice, error, save, clear } = useTicketSave()
 let generation = 0
 let giveFocusBack = () => {}
 
 function close() {
   if (!opened.value) return
+  clear()
   if (opened.value.url) attachmentService.revokeObjectUrl(opened.value.url)
   opened.value = undefined
   giveFocusBack()
@@ -56,6 +59,7 @@ function close() {
 
 function reset() {
   generation++
+  download.value = undefined
   close()
   failed.value = undefined
   loading.value = false
@@ -88,14 +92,16 @@ function action(attachment: PersistedBookingAttachment) {
 }
 
 async function open(attachment: PersistedBookingAttachment) {
-  if (loading.value) return
+  if (loading.value || saving.value) return
   const current = generation
+  download.value = undefined
+  clear()
   // The button loses the focus while it waits for the file.
   giveFocusBack = rememberOpener()
   failed.value = undefined
   loading.value = true
   try {
-    const blob = await attachmentService.readAttachment(attachment.file_path)
+    const blob = await attachmentService.readTicket(attachment.file_path)
     if (current !== generation) return
     if (isPdf(attachment)) {
       opened.value = { filename: attachment.filename, pdf: blob }
@@ -105,7 +111,8 @@ async function open(attachment: PersistedBookingAttachment) {
         url: URL.createObjectURL(blob),
       }
     } else {
-      downloadBlob(blob, attachment.filename)
+      download.value = attachment.id
+      await save(blob, attachment.filename, attachment.mime_type)
     }
   } catch {
     if (current === generation) failed.value = attachment.id
@@ -138,6 +145,10 @@ async function open(attachment: PersistedBookingAttachment) {
         <small v-if="ticketStatus?.[attachment.id]" role="status">
           {{ ticketStatus[attachment.id] }}
         </small>
+        <template v-if="download === attachment.id">
+          <small v-if="notice" role="status">{{ notice }}</small>
+          <small v-if="error" role="alert">{{ error }}</small>
+        </template>
       </div>
 
       <SafeQuestion
@@ -160,7 +171,7 @@ async function open(attachment: PersistedBookingAttachment) {
           This file is missing
         </span>
         <PaperButton
-          :disabled="loading"
+          :disabled="loading || saving"
           :aria-label="`${action(attachment)} ${attachment.filename}`"
           @click="open(attachment)"
         >
@@ -186,12 +197,15 @@ async function open(attachment: PersistedBookingAttachment) {
             <PaperButton
               v-if="opened.pdf"
               :aria-label="`Download ${opened.filename}`"
-              @click="downloadBlob(opened.pdf, opened.filename)"
+              :disabled="saving"
+              @click="save(opened.pdf, opened.filename)"
             >
               Download
             </PaperButton>
             <PaperButton @click="close">Close</PaperButton>
           </header>
+          <p v-if="notice" role="status">{{ notice }}</p>
+          <p v-if="error" role="alert">{{ error }}</p>
           <PdfTicket v-if="opened.pdf" :file="opened.pdf" />
           <img
             v-else

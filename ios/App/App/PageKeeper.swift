@@ -17,9 +17,11 @@ final class PageKeeper: NSObject, WKNavigationDelegate {
 
     private let capacitor: NSObject
     private let firstPage: URL
+    private let pageEnded: () -> Void
     private var losses: [Date] = []
 
-    init(capacitor: NSObject, firstPage: URL) {
+    init(capacitor: NSObject, firstPage: URL, pageEnded: @escaping () -> Void) {
+        self.pageEnded = pageEnded
         self.capacitor = capacitor
         self.firstPage = firstPage
     }
@@ -32,7 +34,13 @@ final class PageKeeper: NSObject, WKNavigationDelegate {
         capacitor
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        pageEnded()
+        (capacitor as? WKNavigationDelegate)?.webView?(webView, didStartProvisionalNavigation: navigation)
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pageEnded()
         let now = Date()
         losses = losses.filter { now.timeIntervalSince($0) < Self.oneMinute } + [now]
         CAPLog.print("The iPhone ended the page, loss \(losses.count) within a minute.")

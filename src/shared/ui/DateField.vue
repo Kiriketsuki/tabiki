@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
-import { format, isValid, parse, startOfMonth } from 'date-fns'
+import {
+  formatIsoDate,
+  formatShortDate,
+  parseIsoDate,
+  startOfMonth,
+} from '@/shared/date-helpers'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import MonthGrid from './dateField/MonthGrid.vue'
 import { parseDate } from './dateField/parseDate'
-
-const ISO = 'yyyy-MM-dd'
 
 const props = withDefaults(
   defineProps<{
@@ -53,7 +56,7 @@ const hasTypedDate = (): boolean => inputValue.value !== lastValidIso.value
 
 /** A min that is no date limits nothing. Two ISO dates compare as texts. */
 const isTooEarly = (iso: string, min = props.min): boolean =>
-  !!min && isValid(parse(min, ISO, new Date())) && iso < min
+  !!min && parseIsoDate(min) !== null && iso < min
 
 const message = computed(() => {
   if (!fault.value) return ''
@@ -66,8 +69,8 @@ const message = computed(() => {
 /** People read the words. The input keeps the ISO text for typing and for the form. */
 const words = computed(() => {
   if (fault.value || hasTypedDate()) return ''
-  const day = parse(lastValidIso.value, ISO, new Date())
-  return isValid(day) ? format(day, 'EEE d MMM yyyy') : ''
+  const day = parseIsoDate(lastValidIso.value)
+  return day ? formatShortDate(day) : ''
 })
 
 watch(
@@ -76,8 +79,8 @@ watch(
     inputValue.value = value
     lastValidIso.value = value
     fault.value = isTooEarly(value) ? 'early' : null
-    const parsed = parse(value, ISO, new Date())
-    if (isValid(parsed)) calendarMonth.value = startOfMonth(parsed)
+    const parsed = parseIsoDate(value)
+    if (parsed) calendarMonth.value = startOfMonth(parsed)
   },
   { immediate: true },
 )
@@ -96,7 +99,7 @@ watch(
 )
 
 function saveDate(date: Date): string {
-  const iso = format(date, ISO)
+  const iso = formatIsoDate(date)
   inputValue.value = iso
   lastValidIso.value = iso
   fault.value = null
@@ -123,16 +126,13 @@ function commit(min = props.min): string | null {
     emit('update:modelValue', '')
     return ''
   }
-  const current = parse(lastValidIso.value, ISO, new Date())
-  const result = parseDate(
-    inputValue.value,
-    isValid(current) ? current : undefined,
-  )
+  const current = parseIsoDate(lastValidIso.value)
+  const result = parseDate(inputValue.value, current ?? undefined)
   if (!result.ok) {
     fault.value = 'unreadable'
     return null
   }
-  if (isTooEarly(format(result.date, ISO), min)) {
+  if (isTooEarly(formatIsoDate(result.date), min)) {
     fault.value = 'early'
     return null
   }
@@ -142,8 +142,8 @@ function commit(min = props.min): string | null {
 /** Shows the month of the date. A month with no free day would be a dead end. */
 function showUsableMonth(): void {
   const iso = isTooEarly(lastValidIso.value) ? props.min : lastValidIso.value
-  const day = parse(iso ?? '', ISO, new Date())
-  calendarMonth.value = startOfMonth(isValid(day) ? day : new Date())
+  const day = parseIsoDate(iso ?? '')
+  calendarMonth.value = startOfMonth(day ?? new Date())
 }
 
 function openCalendar(): void {

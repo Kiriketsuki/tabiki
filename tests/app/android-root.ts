@@ -35,6 +35,12 @@ export async function becomeRoot(): Promise<void> {
   }
 }
 
+interface Aim {
+  /** Slow work, such as the search for a process. A fast save can end before it does. */
+  readonly first?: string
+  readonly longest?: number
+}
+
 /**
  * The phone itself waits for the save, because each question from here takes longer
  * than a whole save. SQLite has its journal only while a save runs.
@@ -42,15 +48,19 @@ export async function becomeRoot(): Promise<void> {
 export function atOnce(
   isAimed: boolean,
   command: string,
-  longest = LONGEST_AIM_S,
+  { first = ':', longest = LONGEST_AIM_S }: Aim = {},
 ): string {
-  if (!isAimed) return command
+  if (!isAimed) return `${first}; ${command}`
   const seconds = (Math.random() * longest).toFixed(3)
-  return `while [ ! -s ${HALF_SAVE} ]; do :; done; sleep ${seconds}; ${command}`
+  return `${first}; while [ ! -s ${HALF_SAVE} ]; do :; done; sleep ${seconds}; ${command}`
 }
 
+/** The search comes first, so that the end of the app needs no time. */
+export const FIND_APP = `app=$(pidof ${APP})`
+export const END_APP = 'kill -9 $app'
+
 export function killApp(isAimed: boolean): Promise<void> {
-  adb(atOnce(isAimed, `kill -9 $(pidof ${APP})`))
+  adb(atOnce(isAimed, END_APP, { first: FIND_APP }))
   // Android starts an app again that died in front of the person.
   stopApp()
   return Promise.resolve()

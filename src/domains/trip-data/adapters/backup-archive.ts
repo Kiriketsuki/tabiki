@@ -9,6 +9,7 @@ import { isBackupLink, linksToRestore, type BackupLink } from './backup-links'
 import { BackupError, check, readRates, readRecords } from './backup-records'
 
 export { BackupError }
+export class NoTripsToBackUp extends BackupError {}
 
 const LINKS_FILE = 'links.json'
 
@@ -195,7 +196,7 @@ export async function packBackup(
   /** The names of the trips that the database could not read. */
   unread: readonly string[] = [],
 ) {
-  if (!trips.length) throw new BackupError('There are no trips to back up.')
+  if (!trips.length) throw new NoTripsToBackUp('There are no trips to back up.')
   const files: Record<string, Uint8Array> = {
     'rates.json': strToU8(JSON.stringify(rates)),
   }

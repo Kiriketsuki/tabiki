@@ -26,8 +26,12 @@ export function useActiveTrip(): Readonly<Ref<string | undefined>> {
   const testDay = useTestDayStore()
   const guess = guessTodayTab(testDay.test?.tripId)
   const tab = ref(activeTrip.isKnown ? activeTrip.slug : guess.slug)
+  let firstRead: ReturnType<typeof setTimeout> | undefined
 
   async function refreshTab(db: ISqliteAdapter): Promise<void> {
+    // With a saved list, the first read updates only the store.
+    // Do not let it replace a read that also updates the tab.
+    clearTimeout(firstRead)
     await activeTrip.refresh(db)
     tab.value = activeTrip.slug
   }
@@ -57,7 +61,6 @@ export function useActiveTrip(): Readonly<Ref<string | undefined>> {
     () => db && void refreshTab(db),
   )
   // The first page reads its own data first. All reads share one queue.
-  let firstRead: ReturnType<typeof setTimeout> | undefined
   onMounted(() => {
     firstRead = setTimeout(() => {
       if (!db) return

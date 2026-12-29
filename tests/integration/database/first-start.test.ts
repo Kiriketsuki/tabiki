@@ -122,6 +122,37 @@ describe('The first start on a new phone', () => {
     expect(await new TripRepository(second).findOverviews()).toHaveLength(2)
   })
 
+  it('skips data-repair SQL on a brand-new empty database', async () => {
+    const app = await openEmpty()
+    const baseTx = app.db.transaction.bind(app.db)
+    const executed: string[] = []
+    vi.spyOn(app.db, 'transaction').mockImplementation((run) =>
+      baseTx((reader) =>
+        run({
+          execute: (sql, params) => {
+            executed.push(sql)
+            return reader.execute(sql, params)
+          },
+        }),
+      ),
+    )
+
+    await new MigrationRunner(app.db).run(migrations)
+
+    expect(
+      executed.filter((sql) => sql.includes('PRAGMA table_info')),
+    ).toHaveLength(0)
+    expect(
+      executed.filter((sql) => sql.includes('INSERT INTO _removed_rows')),
+    ).toHaveLength(0)
+    expect(
+      executed.filter((sql) => sql.includes('WITH duplicate_days')),
+    ).toHaveLength(0)
+    expect(
+      executed.filter((sql) => sql.includes('UPDATE routes SET stale = 1')),
+    ).toHaveLength(0)
+  })
+
   it('keeps the steps of today for a database that has a table', async () => {
     const app = await openEmpty()
     await new MigrationRunner(app.db).run(migrations.slice(0, 5))

@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import AttachmentList from '@/domains/booking/components/AttachmentList.vue'
 import { AttachmentService } from '@/domains/booking/services/AttachmentService'
 import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
+import { reportLog } from '@/shared/report-log'
 
 const ticket: PersistedBookingAttachment = {
   id: 'file',
@@ -19,6 +20,7 @@ const ticket: PersistedBookingAttachment = {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  localStorage.removeItem('tabiki:report')
 })
 
 it('reads none of 20 tickets until a tap, then reads only that ticket', async () => {
@@ -34,10 +36,12 @@ it('reads none of 20 tickets until a tap, then reads only that ticket', async ()
   const wrapper = mount(AttachmentList, { props: { attachments } })
   await flushPromises()
   expect(read).not.toHaveBeenCalled()
+  expect(reportLog()?.faults).toEqual([])
   await wrapper.get('[aria-label="Open ticket-13.pdf"]').trigger('click')
   await flushPromises()
   expect(read).toHaveBeenCalledExactlyOnceWith('flight/13.pdf')
   expect(wrapper.get('[role=alert]').text()).toBe('This file is missing')
+  expect(reportLog()?.faults.map(({ code }) => code)).toEqual(['ticket'])
   wrapper.unmount()
 })
 

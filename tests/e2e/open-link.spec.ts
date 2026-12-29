@@ -480,6 +480,10 @@ test('the group taps through Today and the booking page and changes nothing', as
   await expectNoFault(viewer, 'page of a shared link')
   await viewer.getByRole('button', { name: 'Open trip' }).tap()
   await expect(viewer.getByText('Shared with you')).toBeVisible()
+  // The title appears while the buttons of the shared trip still load.
+  await expect(
+    viewer.getByRole('button', { name: 'Copy link', exact: true }),
+  ).toBeVisible()
   await expectNoFault(viewer, 'shared trip')
   const plan = viewer.url().replace(/\?.*$/, '')
   const tripId = plan.split('/').at(-1)!

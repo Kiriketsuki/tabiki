@@ -138,6 +138,20 @@ function makeInMemoryRouteRepository(initial: readonly PersistedRoute[] = []) {
       }
       return Promise.resolve({ ...saved })
     }),
+    upsertMany: vi.fn(
+      (batch: readonly { readonly route: PersistedRoute }[]) => {
+        for (const { route } of batch) {
+          const index = routes.findIndex((existing) => existing.id === route.id)
+          const saved = { ...route }
+          if (index === -1) {
+            routes.push(saved)
+          } else {
+            routes[index] = saved
+          }
+        }
+        return Promise.resolve()
+      },
+    ),
     markStale: vi.fn((ids: readonly string[], stale: boolean) => {
       routes = routes.map((route) =>
         ids.includes(route.id) ? { ...route, stale } : route,
@@ -337,19 +351,19 @@ describe('useRouteLayerStore', () => {
 
     it('shows each line without a warning when nobody changed the trip', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store } = await openTrip(repository)
 
       expect(repository.dump()).toEqual([])
       expect(store.routes).toHaveLength(2)
       expect(store.error).toBeNull()
       expect(warning).not.toHaveBeenCalled()
-      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the lines on the map after a small change of the trip', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, computeRoute, change } = await openTrip(repository)
       computeRoute.mockClear()
       await change([
@@ -364,7 +378,7 @@ describe('useRouteLayerStore', () => {
 
     it('computes a line again that it did not store when its stop moves', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, computeRoute, change } = await openTrip(repository)
       computeRoute.mockClear()
       const moved = item('item-3', 2, {
@@ -385,7 +399,7 @@ describe('useRouteLayerStore', () => {
       'keeps the choice of a person in another window, %s this line',
       async (_, updated_at) => {
         const repository = makeInMemoryRouteRepository()
-        repository.upsert.mockRejectedValue(full)
+        repository.upsertMany.mockRejectedValue(full)
         const { store, computeRoute, change } = await openTrip(repository)
         const chosen = {
           ...store.routes[0],
@@ -411,7 +425,7 @@ describe('useRouteLayerStore', () => {
 
     it('uses a newer line that another window stored', async () => {
       const repository = makeInMemoryRouteRepository()
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       const { store, change } = await openTrip(repository)
       const newer = {
         ...store.routes[0],
@@ -441,7 +455,7 @@ describe('useRouteLayerStore', () => {
         makeRoute({ ...old, from_item: STOPS[0], to_item: STOPS[2] }),
       ])
       repository.markStale.mockRejectedValue(full)
-      repository.upsert.mockRejectedValue(full)
+      repository.upsertMany.mockRejectedValue(full)
       repository.deleteMany.mockRejectedValue(full)
       const { store } = await openTrip(repository)
 
@@ -461,7 +475,7 @@ describe('useRouteLayerStore', () => {
     it('keeps a line out of the trip that the person opened meanwhile', async () => {
       const repository = makeInMemoryRouteRepository()
       let refuse = () => {}
-      repository.upsert.mockImplementationOnce(
+      repository.upsertMany.mockImplementationOnce(
         () => new Promise((_, reject) => (refuse = () => reject(full))),
       )
       const { store } = await openTrip(repository, {
@@ -623,6 +637,8 @@ describe('useRouteLayerStore', () => {
 
     expect(store.routes).toHaveLength(2)
     expect(computeRoute).toHaveBeenCalledTimes(2)
+    expect(repository.upsertMany).toHaveBeenCalledTimes(1)
+    expect(repository.upsert).not.toHaveBeenCalled()
     expect(repository.dump()).toHaveLength(2)
     expect(store.gaps).toEqual([])
   })
@@ -669,6 +685,7 @@ describe('useRouteLayerStore', () => {
     await vi.runAllTimersAsync()
 
     expect(repository.upsert).not.toHaveBeenCalled()
+    expect(repository.upsertMany).not.toHaveBeenCalled()
     expect(store.error).toBeNull()
   })
 
@@ -951,5 +968,321 @@ describe('useRouteLayerStore', () => {
     // syncFromContext should clear computing since nothing needs recompute
     expect(store.computing).toBe(false)
     expect(store.pending).toBe(false)
+  })
+
+  it('keeps a route saved in another window after an earlier gap while a later route is still computing', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const a = item('item-a', 0, { location: undefined })
+    const b = item('item-b', 1)
+    const c = item('item-c', 2)
+    const repository = makeInMemoryRouteRepository()
+    let releaseSecond!: () => void
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-a') {
+        return Promise.resolve({
+          kind: 'gap' as const,
+          gap: {
+            id: candidate.id,
+            trip_id: candidate.trip_id,
+            from_item_id: a.id,
+            to_item_id: b.id,
+            from_day_id: 'day-1',
+            to_day_id: 'day-1',
+            from_item_name: a.name,
+            to_item_name: b.name,
+            cross_day: false,
+            reason: 'missing_from_coordinates' as const,
+          },
+          updated_items: [],
+        })
+      }
+      return new Promise<{
+        kind: 'route'
+        route: PersistedRoute
+        updated_items: []
+      }>((resolve) => {
+        releaseSecond = () =>
+          resolve({
+            kind: 'route',
+            route: makeRoute(candidate),
+            updated_items: [],
+          })
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip([a, b, c])),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Second window adds coordinates for A and saves A->B as cycle while B->C waits.
+    const chosenAB = {
+      ...makeRoute(
+        {
+          trip_id: 'japan-2026',
+          from_day_id: 'day-1',
+          to_day_id: 'day-1',
+          from_item: item('item-a', 0),
+          to_item: b,
+          cross_day: false,
+        },
+        'cycle',
+      ),
+      mode_override: true,
+    }
+    await repository.upsert(chosenAB)
+
+    releaseSecond()
+    await vi.runAllTimersAsync()
+    await flushWatchers()
+
+    const saved = repository.dump()
+    expect(saved.find((route) => route.id === chosenAB.id)?.mode).toBe('cycle')
+    expect(saved).toHaveLength(2)
+  })
+
+  it('saves already computed routes and does not throw when stopped while a later route rejects', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    let failSecond!: (reason: Error) => void
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-1') {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      return new Promise<never>((_resolve, reject) => {
+        failSecond = reject
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    store.stop()
+    failSecond(new Error('network lost'))
+    await flushWatchers()
+    await vi.runAllTimersAsync()
+
+    expect(repository.dump().map((route) => route.id)).toEqual([
+      makeRouteId('japan-2026', 'item-1', 'item-2'),
+    ])
+  })
+
+  it('does not flush a buffered route whose stop moved and became stale during the run', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    let releaseSecond!: () => void
+    let call = 0
+    const computeRoute = vi.fn(({ candidate }) => {
+      call += 1
+      if (call === 1) {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      if (call === 2) {
+        return new Promise<{
+          kind: 'route'
+          route: PersistedRoute
+          updated_items: []
+        }>((resolve) => {
+          releaseSecond = () =>
+            resolve({
+              kind: 'route',
+              route: makeRoute(candidate),
+              updated_items: [],
+            })
+        })
+      }
+      return Promise.resolve({
+        kind: 'route' as const,
+        route: { ...makeRoute(candidate), distance_m: 2222 },
+        updated_items: [],
+      })
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+      debounceMs: 2000,
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Move item-1 while route 2->3 is waiting. Route 1->2 is now stale.
+    const moved = item('item-1', 0, {
+      location: { name: 'item-1', lat: 36, lng: 140 },
+    })
+    await context.refresh(
+      vi.fn().mockResolvedValue(makeFullTrip([moved, stops[1], stops[2]])),
+    )
+    await flushWatchers()
+
+    // Release old route 2->3 before the debounce timer starts the next run.
+    releaseSecond()
+    await flushWatchers()
+
+    // Route 1->2 from the old run must not be flushed with stale=false.
+    const savedBeforeNewRun = repository
+      .dump()
+      .find(
+        (route) => route.id === makeRouteId('japan-2026', 'item-1', 'item-2'),
+      )
+    expect(savedBeforeNewRun).toBeUndefined()
+  })
+
+  it('flushes a finished route on a timer while a later route still waits', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-1') {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      return new Promise<never>(() => {})
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(repository.dump()).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(300)
+    await flushWatchers()
+
+    expect(repository.dump().map((route) => route.id)).toEqual([
+      makeRouteId('japan-2026', 'item-1', 'item-2'),
+    ])
+  })
+
+  it('flushes a finished route immediately on pagehide while a later route still waits', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-1') {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      return new Promise<never>(() => {})
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(repository.dump()).toHaveLength(0)
+
+    window.dispatchEvent(new Event('pagehide'))
+    await flushWatchers()
+
+    expect(repository.dump().map((route) => route.id)).toEqual([
+      makeRouteId('japan-2026', 'item-1', 'item-2'),
+    ])
+  })
+
+  it('flushes a finished route when the page hides while a later route still waits', async () => {
+    const context = useTripContextStore()
+    const store = useRouteLayerStore()
+    const stops = [item('item-1', 0), item('item-2', 1), item('item-3', 2)]
+    const repository = makeInMemoryRouteRepository()
+    const computeRoute = vi.fn(({ candidate }) => {
+      if (candidate.from_item.id === 'item-1') {
+        return Promise.resolve({
+          kind: 'route' as const,
+          route: makeRoute(candidate),
+          updated_items: [],
+        })
+      }
+      return new Promise<never>(() => {})
+    })
+
+    store.start({
+      db: {} as never,
+      routeRepository: repository,
+      computeService: { computeRoute },
+      findTrip: vi.fn().mockResolvedValue(null),
+    })
+    await context.loadTrip(
+      'japan-2026',
+      vi.fn().mockResolvedValue(makeFullTrip(stops)),
+    )
+    await flushWatchers()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(repository.dump()).toHaveLength(0)
+
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden')
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushWatchers()
+    } finally {
+      visibility.mockRestore()
+    }
+
+    expect(repository.dump().map((route) => route.id)).toEqual([
+      makeRouteId('japan-2026', 'item-1', 'item-2'),
+    ])
   })
 })

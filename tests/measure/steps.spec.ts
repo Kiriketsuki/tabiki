@@ -59,7 +59,7 @@ test(
     const requests = recording.site.asked.filter((url) => url === '/sample.pbf')
     expect(requests.length).toBe(2 * saved)
     await page.screenshot({ path: `pictures/flight-${browserName}.png` })
-    // The import saves once. The 31 routes can still be saving after flight mode.
+    // The import saves once, and the 31 computed routes save together in one batch.
     await expect
       .poll(
         async () => {
@@ -74,7 +74,7 @@ test(
         start: 1,
         'database.open': 1,
         import: 1,
-        save: 32,
+        save: 2,
         'map.ready': 2,
         'flight.ready': 1,
       })
@@ -88,6 +88,22 @@ test(
       expect(span.error).toBe(false)
       expect(span.ms).toBeGreaterThanOrEqual(0)
     }
+    // Check outside timing that the single batch persisted all 31 current routes.
+    const savedRoutes = await page.evaluate(async () => {
+      const root = document.querySelector('#app') as HTMLElement & {
+        __vue_app__: { _context: { provides: Record<symbol, ISqliteAdapter> } }
+      }
+      const provided = root.__vue_app__._context.provides
+      const dbKey = Object.getOwnPropertySymbols(provided).find(
+        (s) => s.description === 'db',
+      )
+      if (!dbKey) throw new Error('Missing database')
+      const [row] = await provided[dbKey].execute(
+        'SELECT COUNT(*) AS count FROM routes WHERE stale = 0',
+      )
+      return Number(row?.['count'] ?? 0)
+    })
+    expect(savedRoutes).toBe(31)
   },
 )
 

@@ -4,9 +4,10 @@
  * npx tsx tests/app/android-start.ts copy.apk
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { adb, APP, startApp, stopApp } from './android-phone'
+import { adbCamera, takePicture } from './android-windows'
 
 const OUT = 'app-check'
 const LIMIT = 240_000
@@ -40,12 +41,9 @@ async function start(picture: string): Promise<void> {
     ready = isReady(picture)
   }
   if (ready) await wait(SCREEN_MS)
-  writeFileSync(
-    `${OUT}/${picture}.png`,
-    execFileSync('adb', ['exec-out', 'screencap', '-p'], {
-      maxBuffer: 50_000_000,
-    }),
-  )
+  const path = `${OUT}/${picture}.png`
+  if (ready) await takePicture(adbCamera, path)
+  else await adbCamera.screenshot({ path })
   if (!ready) throw new Error('The app did not show the page of the trips.')
 }
 

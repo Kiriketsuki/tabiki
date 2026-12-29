@@ -33,7 +33,11 @@ export async function deleteDatabases(): Promise<void> {
   await tripDatabase.delete()
   // The rows are gone now, so no row names a file that is missing.
   const { tripFiles } = await import('@/domains/booking/services/phone-files')
-  const files = await Promise.allSettled([tripFiles.deleteAll()])
+  // A ticket folder that will not open must not keep a temporary photo too.
+  const files = await Promise.allSettled([
+    tripFiles.deleteAll(),
+    tripFiles.clearCamera(),
+  ])
   await deleteBrowserDatabases()
   for (const result of files) {
     if (result.status === 'rejected') throw new FilesLeftError(result.reason)
