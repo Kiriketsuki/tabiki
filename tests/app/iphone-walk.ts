@@ -9,16 +9,20 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
+import { unpackBackup } from '../../src/domains/trip-data/adapters/backup-archive'
 import {
   APP,
   launch,
@@ -87,6 +91,48 @@ const fileForThePage = (name: string): string => {
   return join(app, 'public', `${name}.txt`)
 }
 
+const exportFolder = () =>
+  join(
+    simctl('get_app_container', PHONE, APP, 'data').trim(),
+    'Library/Caches/tabiki-exports',
+  )
+
+/** Files has the complete ZIP. A tap on Save still needs a person. */
+async function checkFileInPicker() {
+  const folder = exportFolder()
+  const limit = Date.now() + 60_000
+  const zip = () => {
+    if (!existsSync(folder)) return
+    const [id] = readdirSync(folder)
+    if (!id) return
+    const entry = readdirSync(join(folder, id)).find((name) =>
+      /^tabiki-\d{4}-\d\d-\d\d\.zip$/.test(name),
+    )
+    if (entry) return join(folder, id, entry)
+  }
+  let file = zip()
+  while ((!file || !statSync(file).size) && Date.now() < limit) {
+    await wait(250)
+    file = zip()
+  }
+  if (!file) throw new Error('No ZIP for Files.')
+  await wait(4000)
+  const { trips, attachments, leftOut } = await unpackBackup(
+    new Uint8Array(readFileSync(file)),
+  )
+  const ticket = attachments.get('sample-flight-out/ticket.pdf')
+  if (
+    trips.length !== 1 ||
+    trips[0]?.trip.id !== 'portugal-sample' ||
+    trips[0].items.length !== 40 ||
+    leftOut?.files.length ||
+    leftOut?.trips.length ||
+    !ticket ||
+    !readFileSync('tests/fixtures/UniJIS-UTF16-H.pdf').equals(ticket)
+  )
+    throw new Error('Files needs the whole trip with the original ticket.')
+}
+
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string, phase: Phase): Promise<void> {
   for (const part of ['licences', 'map', 'day'])
@@ -129,6 +175,12 @@ async function walk(name: string, phase: Phase): Promise<void> {
       throw new Error(`The map is empty: ${name}`)
   }
   await until(/WALK (END|FAULT)/)
+  if (phase === 'save' && !log.includes('WALK FAULT')) await checkFileInPicker()
+  if (
+    (phase === 'setup' || phase === 'save-restart') &&
+    existsSync(exportFolder())
+  )
+    throw new Error('The private copy stayed after the restart.')
   picture('end')
   writeFileSync(join(OUT, `${name}.log`), log)
   app.kill()
@@ -176,4 +228,6 @@ await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+await walk('16-save-in-files', 'save')
+await walk('16-stop-with-files-open', 'save-restart')
 simctl('uninstall', PHONE, APP)

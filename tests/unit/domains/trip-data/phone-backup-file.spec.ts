@@ -1,4 +1,5 @@
 import { File } from 'node:buffer'
+import { saveFile } from '@/shared/save-file'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   backupTurns,
@@ -77,6 +78,16 @@ it('discards only unconfirmed phone notes on the next start', () => {
   expect(lastContents()).toBeNull()
 })
 
+it('ignores the old notes even if storage refuses to remove them', () => {
+  localStorage.removeItem('tabiki.confirmedBackup')
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new Error('Read only')
+  })
+  forgetUnconfirmedBackup()
+  expect(lastBackup()).toBeNull()
+  expect(lastContents()).toBeNull()
+})
+
 it('keeps the old date when Android has no share menu and the person cancels', async () => {
   vi.stubGlobal('navigator', {})
   phone.saveExport.mockResolvedValue({ result: 'cancelled' })
@@ -94,7 +105,7 @@ it('waits for a complete save even when the iPhone offers to share', async () =>
   const saving = saveBackup(keepContents(bytes, trips))
   await vi.waitFor(() => expect(phone.saveExport).toHaveBeenCalledOnce())
   unchanged()
-  const { id } = phone.beginExport.mock.calls[0]![0] as { id: string }
+  const { id } = phone.beginExport.mock.calls[0][0] as { id: string }
   expect(phone.beginExport).toHaveBeenCalledWith({
     id,
     name: expect.stringMatching(/^tabiki-\d{4}-\d\d-\d\d\.zip$/),
@@ -125,6 +136,32 @@ it('saves a single trip without moving the reminder for all trips', async () => 
     expect.objectContaining({
       name: expect.stringMatching(/^tabiki-trip-.*\.zip$/),
     }),
+  )
+  unchanged()
+})
+
+it.each([
+  ['folder/../ticket.pdf', 'ticket.pdf'],
+  ['folder\\ticket\n.pdf', 'ticket.pdf'],
+  ['..', 'ticket'],
+  ['搭乗券.pdf', '搭乗券.pdf'],
+  ['two..parts.pdf', 'two.parts.pdf'],
+])('offers only a plain file name for %j', async (name, safe) => {
+  phone.saveExport.mockResolvedValue({ result: 'cancelled' })
+  await saveFile(
+    new File([], 'file', { type: 'application/pdf' }) as unknown as Blob,
+    name,
+  )
+  expect(phone.beginExport).toHaveBeenCalledWith(
+    expect.objectContaining({ name: safe }),
+  )
+  unchanged()
+})
+
+it('does not turn a missing save dialog into a browser download', async () => {
+  phone.saveExport.mockRejectedValue(new Error('private folder/ticket.pdf'))
+  await expect(saveBackup(new Uint8Array([1]))).rejects.toThrow(
+    'The phone could not save the file.',
   )
   unchanged()
 })

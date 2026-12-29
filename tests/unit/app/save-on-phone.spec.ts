@@ -86,8 +86,10 @@ it.each([
   ['private', 'Tabiki could not remove its private copy'],
   ['failed', 'Tabiki could not save'],
 ])('explains %s without the app frame', async (answer, message) => {
-  if (answer === 'left') phone.saveExport.mockRejectedValue({ code: 'INCOMPLETE' })
-  else if (answer === 'private') phone.discardExport.mockRejectedValue({ code: 'CLEANUP' })
+  if (answer === 'left')
+    phone.saveExport.mockRejectedValue({ code: 'INCOMPLETE' })
+  else if (answer === 'private')
+    phone.discardExport.mockRejectedValue({ code: 'CLEANUP' })
   else if (answer === 'full')
     phone.beginExport.mockRejectedValue({ code: 'NO_SPACE' })
   else if (answer === 'failed')

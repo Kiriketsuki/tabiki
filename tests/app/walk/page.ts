@@ -5,6 +5,7 @@
  * the start in a file. Each line in the log starts with WALK.
  */
 import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+import { checkExportCleanup } from './export'
 
 const STAGE = 'walk:stage'
 const TRIP = 'Portugal Sample'
@@ -174,7 +175,21 @@ async function walk(): Promise<void> {
     document.querySelector('.field-journal'),
   )
   say(`OPEN after ${seconds()}`)
+  if (phase === 'save' || phase === 'save-restart') {
+    if (
+      localStorage.getItem('tabiki.lastBackup') ||
+      localStorage.getItem('tabiki.lastBackupTrips')
+    )
+      throw new Error('A backup counted without an answer from Files.')
+    if (phase === 'save-restart') return say(SAID.saveRestart)
+    await tap('Settings')
+    await tap('Back up everything')
+    await text('Saving…')
+    return say(SAID.save)
+  }
   if (phase === 'setup') {
+    await checkExportCleanup()
+    say('STEP The phone checked space, concurrent saves and the private copy')
     await restoreBackup()
     say('STEP The trip and its ticket are in the app')
     await openTrip()

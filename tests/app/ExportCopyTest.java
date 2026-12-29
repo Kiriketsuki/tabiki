@@ -59,14 +59,17 @@ public final class ExportCopyTest {
         for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
         for (String kind : new String[]{"size", "unknown"}) {
             Folder target = new Folder(kind);
-            ExportCopy.write(new ByteArrayInputStream(FILE), FILE.length, target);
+            ExportCopy.write(() -> new ByteArrayInputStream(FILE), FILE.length, target);
             if (!target.closed || target.deleted || target.read != kind.equals("unknown")
                 || !Arrays.equals(target.bytes.toByteArray(), FILE)) throw new AssertionError(kind);
         }
-        for (String fault : new String[]{"open", "write", "close", "short", "long", "short read", "refuse delete", "source"}) {
+        for (String fault : new String[]{"open", "write", "close", "short", "long", "short read", "refuse delete", "source", "missing"}) {
             Folder target = new Folder(fault);
             try {
-                ExportCopy.write(new ByteArrayInputStream(FILE), FILE.length + (fault.equals("source") ? 1 : 0), target);
+                ExportCopy.write(() -> {
+                    if (fault.equals("missing")) throw new IOException();
+                    return new ByteArrayInputStream(FILE);
+                }, FILE.length + (fault.equals("source") ? 1 : 0), target);
                 throw new AssertionError("A bad save counted: " + fault);
             } catch (IOException error) {
                 if (!target.deleted || (error instanceof ExportCopy.LeftBehind) != fault.equals("refuse delete"))

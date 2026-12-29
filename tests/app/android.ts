@@ -19,6 +19,9 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { becomeRoot } from './android-root'
+import { checkSaves } from './android-save'
+import { checkExportCleanup } from './walk/export'
 
 const OUT = 'app-check'
 const STOPS = 40
@@ -40,6 +43,8 @@ mkdirSync(OUT, { recursive: true })
 adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
+// The release app on the virtual Play phone does not allow run-as.
+await becomeRoot()
 const phone = await connect()
 
 const picture = (name: string) =>
@@ -120,6 +125,11 @@ try {
     return Promise.resolve()
   })
 
+  await step('Check space, concurrent saves and the private copy', async () => {
+    await page.evaluate(checkExportCleanup)
+    expect(adb('ls', `/data/data/${APP}/cache`)).not.toContain('tabiki-exports')
+  })
+
   await step('Import the made-up trip', async () => {
     await page.getByRole('button', { name: 'New trip or import' }).click()
     await page.getByRole('button', { name: 'Import a trip' }).click()
@@ -168,6 +178,10 @@ try {
       timeout: START_LIMIT,
     })
   })
+
+  await step('Save both backups and a ticket in Downloads', () =>
+    checkSaves(phone, page, TICKET),
+  )
 
   await step('Start again in flight mode', async () => {
     stopApp()
