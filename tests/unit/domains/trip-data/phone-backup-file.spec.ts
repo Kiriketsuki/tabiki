@@ -158,6 +158,25 @@ it.each([
   unchanged()
 })
 
+it.each([
+  ['x'.repeat(400) + '.pdf', 'x'.repeat(251) + '.pdf'],
+  ['搭乗券'.repeat(50) + '.pdf', '搭乗券'.repeat(27) + '搭乗.pdf'],
+  ['𠮷'.repeat(90) + '.PDF', '𠮷'.repeat(62) + '.PDF'],
+  ['x'.repeat(250) + '.part.pdf', 'x'.repeat(250) + '.pdf'],
+  ['y'.repeat(300), 'y'.repeat(255)],
+  ['z'.repeat(251) + '.pdf', 'z'.repeat(251) + '.pdf'],
+])(
+  'keeps the ending of a long ticket name on the phone, case %#',
+  async (name, safe) => {
+    phone.saveExport.mockResolvedValue({ result: 'cancelled' })
+    await saveFile(new File([], 'file') as unknown as Blob, name)
+    expect(phone.beginExport).toHaveBeenCalledWith(
+      expect.objectContaining({ name: safe }),
+    )
+    unchanged()
+  },
+)
+
 it('still offers a ticket with an unusual type from an import', async () => {
   phone.saveExport.mockResolvedValue({ result: 'cancelled' })
   await saveFile(new File([], 'ticket.txt') as unknown as Blob, 'ticket.txt', {
