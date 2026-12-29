@@ -199,17 +199,26 @@ watch(panelRef, (panel, _previous, onClose) => {
   const resize = new ResizeObserver(() => {
     const field = document.activeElement
     if (
-      field !== panel &&
-      field?.matches(':focus-visible') &&
-      panel.contains(field)
+      field === panel ||
+      !field?.matches(':focus-visible') ||
+      !panel.contains(field)
     )
-      field.scrollIntoView({
-        block: 'nearest',
-        inline: 'nearest',
-        behavior: 'instant',
-      })
+      return
+    const box = field.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const inView = (y: number) =>
+      field.contains(document.elementFromPoint(x, y))
+    if (inView(box.top + 1) && inView(box.bottom - 1)) return
+    field.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    })
   })
   resize.observe(panel)
+  // On its side the phone can show less of the same panel.
+  const page = panel.closest('main')
+  if (page) resize.observe(page)
   // Even when the panel fills its space, the words inside it can grow.
   for (const part of panel.children) resize.observe(part)
   onClose(() => resize.disconnect())
