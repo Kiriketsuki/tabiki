@@ -169,6 +169,13 @@ test('the safe answer stays in view when the letters grow in Settings', async ({
   await page.keyboard.press('Escape')
   await expect(remove).toBeFocused()
   await expectMiddleInSight(remove)
+  // WebKit can also lose the answer when the text starts at the largest size.
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.keyboard.press('Enter')
+  await expect(keep).toBeFocused()
+  await expectMiddleInSight(keep)
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
 })
 
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
