@@ -426,7 +426,7 @@ test('skipped-value',async({page})=>{
   await stubNetwork(page)
   await previewSample(page,twoCodes)
   const start=button(page,'Import')
-  const warning=button(page,'1 thing to check')
+  const warning=button(page,/^1 thing to check/)
   await expect(start).toBeEnabled()
   await warning.press('Enter')
   const issue=page.getByRole('listitem').filter({hasText:'line 28'})

@@ -39,6 +39,7 @@ async function settle(page: Page) {
 async function photograph(page: Page, label: string, root:string, width:number) {
   // Hold the same time and scroll position in both builds. Do not hide any app controls.
   if(label==='test-day')await page.locator('.today-next').waitFor()
+  if(label==='next-time')await page.waitForTimeout(1250)
   if(['delete-all','leave','leave-trip','delete-stop','leave-booking'].includes(label)){
     const lose=page.locator('.safe-question__lose')
     if(await lose.count())await expect(lose.first()).toBeEnabled()
@@ -59,7 +60,7 @@ async function photograph(page: Page, label: string, root:string, width:number) 
     const name=root+'/'+[label,100,width,colorScheme].join('-')
     const take=()=>page.screenshot({animations:'disabled',caret:'hide'})
     let image=await take(), stable=false
-    for(let n=0;n<4;n++){
+    for(let n=0;n<10;n++){
       await settle(page)
       const next=await take()
       stable=next.equals(image)
@@ -586,6 +587,8 @@ const groups:Record<string,Group>={
     const sample=sampleTrip()
     await installSeededDb(p,seedOf({...sample,items:sample.items.map(i=> ['arrive-lisbon','tram-ride'].includes(i.id)?{...i,location:{name:i.name}}:i)}))
     await p.goto(trip)
+    // The first visit adds Today only after it reads the database.
+    await p.getByRole('link',{name:'Today'}).waitFor()
     await choose(p,/not on the map/)
     await check('off-map',button(p,/Arrive in Lisbon/))
     await choose(p,/Arrive in Lisbon/)
@@ -663,7 +666,7 @@ groups['new-proof-skipped-value']=async(page,check)=>{
   await stubNetwork(page)
   await previewSample(page,twoCodes)
   await expect(button(page,'Import')).toBeEnabled()
-  await choose(page,'1 thing to check')
+  await choose(page,/^1 thing to check/)
   await check('skipped-value',page.getByRole('listitem').filter({hasText:'line 28'}))
 }
 for(const [batch,port] of [['before',4174],['after',4173]] as const){
@@ -772,9 +775,13 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
   test.use({baseURL:'http://127.0.0.1:'+port})
   const dir='pictures/headings/'+stage
   mkdirSync(dir,{recursive:true})
-  for(const name of ["settings","import","open-file","ticket-choose","licences","ticket-wait","ticket-missing"]){
+  for(const name of ["settings","import","open-file","ticket-choose","licences","ticket-wait","ticket-missing","no-booking","missing"]){
    test('Words in '+name,async({page})=>{
-    if(name==='settings'||name==='import'||name==='open-file'){
+    if(name==='no-booking'||name==='missing'){
+      await fillPhone(page)
+      await page.goto(name==='no-booking'?booking('missing'):'/trips/unknown')
+      await expect(page.getByRole('heading',{level:1})).toHaveText(name==='no-booking'?'Booking not found':'This trip did not open')
+    }else if(name==='settings'||name==='import'||name==='open-file'){
       await fillPhone(page)
       await page.goto('/'+name)
       await page.getByRole('heading',{level:1}).waitFor()
@@ -854,7 +861,8 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
             const point=(y:number)=>e.contains(document.elementFromPoint(x,y))
             return {active:document.activeElement===e,line:e.matches(':focus-visible'),y:box.y,bottom:box.bottom,
               head:point(box.top+2),middle:point(box.top+box.height/2),foot:point(box.bottom-2),
-              scroll:panel.scrollTop,height:panel.clientHeight}
+              scroll:panel.scrollTop,height:panel.clientHeight,top:panel.getBoundingClientRect().top,
+              box:box.toJSON(),outer:e.closest('.trip-detail')?.scrollTop,main:document.querySelector('main')?.scrollTop}
           })
           const id=key+'-'+colorScheme
           facts[id]=result
@@ -871,6 +879,7 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
       await page.keyboard.press('Tab')
       await expect(start).toBeFocused()
       await settle(page)
+      facts['start-'+size]=await start.evaluate(e=>{const p=e.closest('[role=tabpanel]')!;return {button:e.getBoundingClientRect().toJSON(),panel:p.getBoundingClientRect().toJSON(),scroll:p.scrollTop}})
       await page.keyboard.press('Enter')
       await expect(page.locator('.open-day')).toHaveCount(7)
       await settle(page)
@@ -880,6 +889,55 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
       await expect(page.locator('.open-day')).toHaveCount(0)
       await settle(page)
       await record('all-days-closed',start)
+    }
+   })
+  }
+ })
+}
+
+// The opening and both ways back use the same controls as the phone.
+for(const [stage,port] of [['before',4174],['after',4173]] as const){
+ test.describe('Licences from Settings '+stage,()=>{
+  test.use({baseURL:'http://127.0.0.1:'+port})
+  const dir='pictures/headings/'+stage
+  mkdirSync(dir,{recursive:true})
+  for(const width of [320,390,565]){
+   test('Return to the link at '+width,async({page})=>{
+    await page.setViewportSize({width,height:width===320?568:width===390?844:800})
+    const start=await appSettings(page)
+    const back=button(page,'Back to Settings')
+    const facts:Record<string,unknown>={}
+    for(const size of [100,200,312]){
+      await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
+      await settle(page)
+      await start.press('Enter')
+      await back.waitFor()
+      await page.getByRole('searchbox').waitFor()
+      await settle(page)
+      const describe=(action:Locator)=>action.evaluate(el=>{
+        const box=el.getBoundingClientRect()
+        const hit=[...el.getClientRects()].some(r=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+        return {name:el.textContent?.trim(),active:el===document.activeElement,focus:el.matches(':focus-visible'),hit,box:box.toJSON()}
+      })
+      const enter=await describe(back)
+      if(size===200)await page.goBack()
+      else await back.press('Enter')
+      await start.waitFor()
+      await settle(page)
+      for(const colorScheme of ['light','dark'] as const){
+        await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+        await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
+        await settle(page)
+        const key=['licences-back',size,width,colorScheme].join('-')
+        const exit=await describe(start)
+        facts[key]={enter,exit}
+        writeFileSync(dir+'/licences-back-'+width+'.log',JSON.stringify(facts))
+        await page.screenshot({path:dir+'/'+key+'.png',animations:'disabled'})
+        if(stage==='after'){
+          expect.soft(enter.active&&enter.hit,key+' enter').toBe(true)
+          expect.soft(exit.active&&exit.hit,key+' return').toBe(true)
+        }
+      }
     }
    })
   }
