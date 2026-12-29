@@ -113,7 +113,7 @@ final class DocumentExport extends WebViewListener {
     }
 
     private static final String INTERRUPTED = "Tabiki closed. The save did not finish. Please save the file again.";
-    private static final String CHECK_FOLDER = "Tabiki closed during a save. Check the folder before you save again.";
+    private static final String CHECK_FOLDER = "Tabiki closed during a save. The file may be incomplete. Check the folder.";
     private static final String CLEANUP = "Tabiki could not remove its private copy. Open the app again to retry.";
 
     private static void delete(File file) throws IOException {
