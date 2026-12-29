@@ -434,4 +434,88 @@ items: []
       'SQLITE_CONSTRAINT',
     )
   })
+
+  it('reads existing IDs in one transaction and skips attachment queries when none exist', async () => {
+    const readerQueries: string[] = []
+    const transaction = vi.fn(
+      async <T>(
+        run: (reader: {
+          execute: (sql: string, params?: unknown[]) => Promise<never[]>
+        }) => Promise<T>,
+      ) =>
+        run({
+          execute: (sql: string) => {
+            readerQueries.push(sql)
+            return Promise.resolve([])
+          },
+        }),
+    )
+    const db = makeMockAdapter({ transaction })
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug)
+
+    const result = await service.importTrip(makeValidInput())
+
+    expect(result.status).toBe('success')
+    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(db.execute).not.toHaveBeenCalled()
+    expect(
+      readerQueries.some((sql) => sql.includes('booking_attachments')),
+    ).toBe(false)
+    if (result.status === 'success') {
+      expect(result.missingFiles).toEqual([])
+    }
+  })
+
+  it('reads saved attachment paths and checks missing files when attachments exist', async () => {
+    const readerQueries: string[] = []
+    const transaction = vi.fn(
+      async <T>(
+        run: (reader: {
+          execute: (sql: string, params?: unknown[]) => Promise<never[]>
+        }) => Promise<T>,
+      ) =>
+        run({
+          execute: (sql: string) => {
+            readerQueries.push(sql)
+            return Promise.resolve([])
+          },
+        }),
+    )
+    const db = makeMockAdapter({
+      transaction,
+      execute: vi.fn().mockResolvedValue([
+        {
+          filename: 'ana-confirmation.pdf',
+          file_path: 'bookings/japan-2026/ana-nh203/ana-confirmation.pdf',
+        },
+      ]),
+    })
+    const files = {
+      readAttachment: vi
+        .fn()
+        .mockRejectedValue(new DOMException('Missing', 'NotFoundError')),
+      writeAttachment: vi.fn().mockResolvedValue(undefined),
+      deleteAttachment: vi.fn().mockResolvedValue(undefined),
+    }
+    const findExistingTrip = vi.fn().mockResolvedValue(null)
+    const service = new ImportService(db, findExistingTrip, existsBySlug, files)
+
+    const result = await service.importTrip(
+      new Map([
+        ['trip.trkip', BOOKING_TRIP_FILE],
+        ['2026-04-01.trkip', VALID_DAY_FILE],
+      ]),
+    )
+
+    expect(result.status).toBe('success')
+    expect(transaction).toHaveBeenCalledTimes(1)
+    expect(
+      readerQueries.some((sql) => sql.includes('WHERE bookings.trip_id = ?')),
+    ).toBe(true)
+    expect(db.execute).toHaveBeenCalledTimes(1)
+    if (result.status === 'success') {
+      expect(result.missingFiles).toEqual(['ana-confirmation.pdf'])
+    }
+  })
 })

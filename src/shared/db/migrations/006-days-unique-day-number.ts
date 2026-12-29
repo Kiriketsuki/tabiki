@@ -16,7 +16,17 @@ export const daysUniqueDayNumberMigration: Migration = {
   version: 6,
   name: 'days_unique_day_number',
 
-  async up(db) {
+  async up(db, options) {
+    if (options?.empty) {
+      await db.executeBatch([
+        { sql: `DROP INDEX IF EXISTS idx_days_trip_id_day_number` },
+        {
+          sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_days_trip_id_day_number
+                ON days(trip_id, day_number)`,
+        },
+      ])
+      return
+    }
     await db.executeBatch([
       {
         sql: `WITH duplicate_days AS (
