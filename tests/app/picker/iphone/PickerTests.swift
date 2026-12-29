@@ -115,7 +115,10 @@ final class PickerTests: XCTestCase {
         XCTAssertTrue(named(web, "Ready for offline use.").waitForExistence(timeout: limit))
         app.terminate()
         app.launch()
-        tap(starts(web, "Portugal Sample"), "the trip after a restart")
+        // The map button only scrolls to the trip. Open the row in the journal.
+        let row = NSPredicate(format: "label CONTAINS[c] %@ AND NOT (label CONTAINS[c] %@)",
+                              "Portugal Sample", "on the map")
+        tap(web.buttons.matching(row).firstMatch, "the trip after a restart")
         booking()
         button("Open ticket.pdf")
         // The controls appear as soon as the PDF loads. The status stays until its page has ink.
