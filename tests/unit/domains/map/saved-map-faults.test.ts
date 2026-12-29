@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { selectArea } from '@/domains/map/services/saved-area'
 import {
+  hasSavedMap,
+  readTile,
   removeMap,
   restoreMap,
   savedMaps,
@@ -26,6 +28,8 @@ let notes: Map<string, string>
 let steps = 0
 /** What goes wrong, by the number of the step. */
 let plan: ReadonlyMap<number, Fault> = new Map()
+/** Another part of the app deletes the map just before this step. */
+let deleteAt = 0
 let hasEnded = false
 let onEnd = () => {}
 
@@ -33,6 +37,10 @@ let onEnd = () => {}
 async function step<T>(work: () => T): Promise<T> {
   if (hasEnded) return new Promise(() => {})
   const fault = plan.get(++steps)
+  if (steps === deleteAt) {
+    stores.clear()
+    notes.clear()
+  }
   if (fault === 'fails') throw new Error('No answer')
   if (fault) {
     hasEnded = true
@@ -92,6 +100,12 @@ beforeEach(() => {
     },
   })
   vi.stubGlobal('caches', {
+    // This way to read makes no cache, but open does.
+    match: (tile: string, { cacheName = '' }: MultiCacheQueryOptions) =>
+      step(() => {
+        const body = stores.get(cacheName)?.get(tile)
+        return body === undefined ? undefined : answerOf(body)
+      }),
     keys: () => step(() => [...stores.keys()]),
     has: (name: string) => step(() => stores.has(name)),
     delete: (name: string) => step(() => stores.delete(name)),
@@ -304,5 +318,39 @@ it.each(withMap)(
         expect(await restoreMap(trip, 'bodies')).toEqual(start.map)
         expect(await savedMaps()).toEqual([start.map])
       })
+  },
+)
+
+it.each(names.filter((name) => name !== 'no map'))(
+  'never makes a deleted map again while something reads it, with %s before',
+  async (name) => {
+    const reads: readonly Work[] = [
+      () => restoreMap(trip),
+      () => restoreMap(trip, 'bodies'),
+      () => savedMaps(),
+      () => hasSavedMap(trip),
+      // Plan, Today and the question before a delete can read at the same time.
+      () =>
+        Promise.all([restoreMap(trip), hasSavedMap(trip), restoreMap(trip)]),
+      ({ map }) => readTile(map!, map!.tiles[0]),
+    ]
+    for (const read of reads) {
+      for (let at = 1; ; at++) {
+        deleteAt = 0
+        const { result, all } = await run(
+          starts[name],
+          (start) => {
+            deleteAt = at
+            return read(start)
+          },
+          new Map(),
+        )
+        deleteAt = 0
+        if (all < at) break
+        expect(result.start.map).toBeDefined()
+        const left = [...stores.keys(), ...notes.keys()]
+        expect(left, `delete before step ${at}`).toEqual([])
+      }
+    }
   },
 )

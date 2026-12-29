@@ -131,16 +131,23 @@ function listOf(trip: string, data: string | null): SavedMap | null {
   }
 }
 
-async function match(cache: Cache, key: string, size: number) {
-  const response = await cache.match(localKey(key))
+/**
+ * Never opens the cache for a read. The map can go away in the same moment, and `open`
+ * would then make its cache again.
+ */
+const entryOf = (name: string, key: string) =>
+  caches.match(localKey(key), { cacheName: name })
+
+async function match(name: string, key: string, size: number) {
+  const response = await entryOf(name, key)
   return response?.status === 200 &&
     response.headers.get('Content-Length') === String(size)
     ? response
     : null
 }
 
-async function read(cache: Cache, key: string, size: number) {
-  const response = await match(cache, key, size)
+async function read(name: string, key: string, size: number) {
+  const response = await match(name, key, size)
   if (!response) return null
   const data = await response.arrayBuffer()
   return data.byteLength === size ? data : null
@@ -156,8 +163,7 @@ export function tileKeyOf(address: string): string {
 
 export async function readTile(map: SavedMap, key: string) {
   const index = map.tiles.indexOf(key)
-  if (index < 0 || !(await caches.has(map.cache))) return null
-  return read(await caches.open(map.cache), key, map.lengths[index])
+  return index < 0 ? null : read(map.cache, key, map.lengths[index])
 }
 
 async function complete(
@@ -166,11 +172,10 @@ async function complete(
   signal?: AbortSignal,
 ) {
   if (!(await caches.has(map.cache))) return false
-  const cache = await caches.open(map.cache)
   for (const [index, key] of map.tiles.entries()) {
     signal?.throwIfAborted()
     const verify = check === 'headers' ? match : read
-    if (!(await verify(cache, key, map.lengths[index]))) return false
+    if (!(await verify(map.cache, key, map.lengths[index]))) return false
   }
   return caches.has(map.cache)
 }
@@ -181,8 +186,7 @@ async function complete(
  */
 async function listBeside(trip: string, name: string) {
   if (tripOfMapCache(name) !== trip) return null
-  const cache = await caches.open(name)
-  const response = await cache.match(localKey(LIST))
+  const response = await entryOf(name, LIST)
   if (!response) return null
   const map = listOf(trip, await response.text())
   return map?.cache === name ? map : null
@@ -260,7 +264,11 @@ async function repairList(map: SavedMap, noted: SavedMap | null) {
   try {
     await withMapAccess(map.trip, async () => {
       const isSame = current(map.trip)?.cache === noted?.cache
-      if (isSame && (await caches.has(map.cache))) writeList(map)
+      if (!isSame || !(await caches.has(map.cache))) return
+      writeList(map)
+      // "Delete all trips" does not wait for this lock.
+      if (!(await caches.has(map.cache)))
+        localStorage.removeItem(storageKey(map.trip))
     })
   } catch {
     // The map works without this list too. The next start tries again.

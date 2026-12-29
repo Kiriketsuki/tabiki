@@ -62,6 +62,14 @@ beforeEach(() => {
     storage: { persist, estimate, persisted: () => Promise.resolve(false) },
   })
   vi.stubGlobal('caches', {
+    // Without a name, a browser looks through all caches.
+    match: async (key: string, options?: MultiCacheQueryOptions) => {
+      const names = options?.cacheName ? [options.cacheName] : stores.keys()
+      for (const name of names) {
+        const found = stores.has(name) && (await caches.open(name)).match(key)
+        if (found && (await found)) return found
+      }
+    },
     keys: () => Promise.resolve([...stores.keys()]),
     open: (name: string) => {
       const entries = stores.get(name) ?? new Map<string, Response>()
@@ -281,6 +289,29 @@ it('clears the map, its unfinished saves and a damaged record for only this trip
   expect([...stores.keys()]).toEqual([other.cache])
   expect(localStorage.getItem('tabiki:saved-map:sample')).toBeNull()
   expect(await restoreMap(other.trip)).toEqual(other)
+})
+
+it('reads each tile only from its own map', async () => {
+  const first = await saveMap(trip, area, { request })
+  const second = await saveMap('second', area, {
+    request: async (url, options) => {
+      const answer = await request(url, options)
+      const isTile = options.method !== 'HEAD' && url.endsWith('.pbf')
+      return isTile
+        ? new Response('xyz', { headers: { 'Content-Length': '3' } })
+        : answer
+    },
+  })
+  const [tile] = area.tiles
+  const text = (data: ArrayBuffer | null) =>
+    data && Buffer.from(data).toString()
+  expect(text(await readTile(first, tile))).toBe('abc')
+  expect(text(await readTile(second, tile))).toBe('xyz')
+  const entries = stores.get(second.cache)!
+  entries.delete([...entries.keys()].find((key) => key.endsWith(tile))!)
+  expect(await readTile(second, tile)).toBeNull()
+  expect(await restoreMap('second')).toBeNull()
+  expect(await restoreMap(trip)).toEqual(first)
 })
 
 it('blocks deletion during a download of that trip only', async () => {
@@ -803,6 +834,30 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     })
     expect(localStorage.getItem(list)).toBeNull()
     expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('writes no list back when "Delete all trips" comes after any look', async () => {
+    const has = caches.has.bind(caches)
+    let looks = 0
+    for (let at = 1; at === 1 || looks >= at - 1; at++) {
+      await stopAfter(() => saveMap(trip, area, { request }))
+      looks = 0
+      const look = vi.spyOn(caches, 'has').mockImplementation(async (name) => {
+        const isThere = await has(name)
+        // This delete does not wait for the lock of the map.
+        if (++looks === at) {
+          stores.clear()
+          localStorage.removeItem(list)
+        }
+        return isThere
+      })
+      await restoreMap(trip)
+      look.mockRestore()
+      if (looks < at) break
+      expect(names()).toEqual([])
+      expect(localStorage.getItem(list), `delete after look ${at}`).toBeNull()
+    }
+    expect(looks).toBeGreaterThan(2)
   })
 
   it('shows the map when the phone has no room for the list', async () => {

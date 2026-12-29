@@ -76,10 +76,12 @@ describe('Issue 681: the question names the saved map that is there', () => {
   function open() {
     vi.stubGlobal('caches', {
       keys: () => Promise.resolve(found),
-      open: () =>
-        Promise.resolve({
-          match: () => Promise.resolve(new Response(JSON.stringify(map))),
-        }),
+      match: (_url: string, { cacheName = '' }: MultiCacheQueryOptions) =>
+        Promise.resolve(
+          found.includes(cacheName)
+            ? new Response(JSON.stringify(map))
+            : undefined,
+        ),
       delete: () => Promise.resolve(true),
     })
     const wrapper = mount(DeleteTripPanel, {
