@@ -11,6 +11,15 @@ const BLOCKED_MS = 3_000
 
 let isMine = false
 
+export class PhoneFullError extends Error {
+  constructor() {
+    super(
+      'This phone is full. Free some space and try again. You may need to save your maps again.',
+    )
+    this.name = 'PhoneFullError'
+  }
+}
+
 /** The trips are gone then, so the advice to try again would be wrong. */
 export class FilesLeftError extends Error {
   constructor(cause: unknown) {
@@ -31,24 +40,50 @@ export async function deleteDatabases(): Promise<void> {
   if (!isPhoneApp()) return deleteBrowserDatabases()
   const { withAttachmentAccess } =
     await import('@/domains/booking/services/attachment-cleanup')
-  await withAttachmentAccess(deleteOnPhone)
+  if (await withAttachmentAccess(() => deleteOnPhone(false))) return
+  // A map save takes the map lock first. Never wait for it with the ticket lock.
+  await makeRoomForDelete()
+  await withAttachmentAccess(() => deleteOnPhone(true))
 }
 
-async function deleteOnPhone(): Promise<void> {
+/** Only the saved maps of this app can make room for the first write. */
+async function makeRoomForDelete() {
+  if (!('caches' in globalThis)) return
+  try {
+    const { forgetTripMap, tripOfMapCache, withMapAccess } =
+      await import('@/domains/map/services/saved-map')
+    const trips = new Set((await caches.keys()).map(tripOfMapCache))
+    for (const trip of trips) {
+      if (!trip) continue
+      try {
+        await withMapAccess(trip, () => forgetTripMap(trip, true))
+      } catch {
+        // Skip a busy map. The other maps can still free space.
+      }
+    }
+  } catch {
+    // The temporary files alone may have made enough room.
+  }
+}
+
+async function deleteOnPhone(retry: boolean): Promise<boolean> {
   const { tripDatabase } = await import('./PhoneSqliteAdapter')
   const { tripFiles } = await import('@/domains/booking/services/phone-files')
   const removal = await tripDatabase.delete()
-  // Only the native delete can move the live tickets. A later reply must never
-  // move a folder that belongs to a new trip.
+  if (removal?.full && retry) throw new PhoneFullError()
+  // Only the native delete can move the live tickets. Before a retry clear
+  // temporary files only. The open trips and browser stores must stay intact.
   const files = await Promise.allSettled([
     Promise.resolve().then(() => tripFiles.deleteAll({ retiredOnly: true })),
     Promise.resolve().then(() => tripFiles.clearCamera()),
-    deleteBrowserDatabases(),
+    ...(removal?.full ? [] : [deleteBrowserDatabases()]),
   ])
+  if (removal?.full) return false
   for (const result of files) {
     if (result.status === 'rejected') throw new FilesLeftError(result.reason)
   }
   if (removal?.filesLeft) throw new FilesLeftError(new Error('Files remain.'))
+  return true
 }
 
 async function databaseNames(): Promise<readonly string[]> {

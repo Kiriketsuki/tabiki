@@ -111,6 +111,12 @@ import Foundation
         try Data("1 REMOVED broken".utf8).write(to: phone.mark)
         let damaged = phone.work
         try check(damaged.beforeOpen() == nil && damaged.skipCleanup, "The record is not valid.")
+        try check(phone.start() == nil, "An invalid record armed a later start.")
+        try phone.work.requireWritable()
+        let full = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
+        check(TripRemoval.outOfSpace(full), "The phone did not report a full disk.")
+        check(TripRemoval.outOfSpace(POSIXError(.ENOSPC)), "The folder flush did not report a full disk.")
+        check(!TripRemoval.outOfSpace(POSIXError(.EACCES)), "A permission error allowed a retry.")
         try phone.intact()
         try files.removeItem(at: phone.device)
         try Data("1 REMOVED \(UUID().uuidString.lowercased())".utf8).write(to: phone.mark)

@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  deleteDatabases,
+  FilesLeftError,
+  PhoneFullError,
+} from '@/shared/db/delete-databases'
 
 const phone = vi.hoisted(() => ({
   deleteTrips: vi.fn(),
@@ -24,6 +28,65 @@ describe('Delete all trips in the phone app', () => {
       databases: () => Promise.resolve([{ name: 'tabiki-preferences' }]),
       deleteDatabase,
     })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([false, true])(
+    'makes room once before a retry (still full %s)',
+    async (full) => {
+      const map =
+        'tabiki-map-portugal%2Fsample:12345678-1234-4abc-91ab-123456789abc'
+      const remove = vi.fn().mockResolvedValue(true)
+      const removeItem = vi.fn()
+      vi.stubGlobal('caches', {
+        keys: vi.fn().mockResolvedValue([
+          map,
+          'tabiki-map-portugal%2Fsample:unrelated',
+          'other',
+        ]),
+        delete: remove,
+      })
+      vi.stubGlobal('localStorage', { removeItem })
+      phone.deleteTrips
+        .mockResolvedValueOnce({ full: true })
+        .mockImplementationOnce(() => {
+          expect(phone.deleteFiles).toHaveBeenCalledExactlyOnceWith({
+            retiredOnly: true,
+          })
+          expect(phone.clearCamera).toHaveBeenCalledOnce()
+          expect(deleteDatabase).not.toHaveBeenCalled()
+          expect(remove).toHaveBeenCalledExactlyOnceWith(map)
+          expect(removeItem).toHaveBeenCalledWith(
+            'tabiki:saved-map:portugal/sample',
+          )
+          return Promise.resolve({ full })
+        })
+      phone.clearCamera.mockRejectedValueOnce(new Error('The camera is busy.'))
+      if (full) {
+        await expect(deleteDatabases()).rejects.toThrow(PhoneFullError)
+        expect(deleteDatabase).not.toHaveBeenCalled()
+        expect(phone.deleteFiles).toHaveBeenCalledOnce()
+      } else {
+        await deleteDatabases()
+        expect(deleteDatabase).toHaveBeenCalledOnce()
+        expect(phone.deleteFiles).toHaveBeenCalledTimes(2)
+      }
+      expect(phone.deleteTrips).toHaveBeenCalledTimes(2)
+      expect(remove).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('retries on a full phone even when it cannot list the maps', async () => {
+    vi.stubGlobal('caches', {
+      keys: vi.fn().mockRejectedValue(new Error('Unavailable')),
+    })
+    phone.deleteTrips.mockResolvedValueOnce({ full: true })
+    await deleteDatabases()
+    expect(phone.deleteTrips).toHaveBeenCalledTimes(2)
+    expect(deleteDatabase).toHaveBeenCalledOnce()
   })
 
   it('goes on when the phone keeps a file, and tells it', async () => {

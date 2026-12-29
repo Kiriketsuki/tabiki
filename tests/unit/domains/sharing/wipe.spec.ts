@@ -12,7 +12,7 @@ import type { PlannerSession } from '@/domains/sharing/services/share-store'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import * as backupFile from '@/domains/trip-data/adapters/backup-file'
-import { FilesLeftError } from '@/shared/db/delete-databases'
+import { FilesLeftError, PhoneFullError } from '@/shared/db/delete-databases'
 import * as phone from '@/shared/phone-app'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
@@ -287,6 +287,23 @@ describe('a wipe of the database', () => {
         'Tabiki could not delete the trips. Try again.',
       ),
     )
+  })
+
+  it('names the full phone and keeps the sign-in when trips stay', async () => {
+    const { wrapper, wipe, save } = await openSettings()
+    save.mockClear()
+    deleteDatabase.mockImplementation(() => {
+      throw new PhoneFullError()
+    })
+    await wipe()
+    await vi.waitFor(() => {
+      const words = wrapper.find('.delete-all ~ [role=alert]').text()
+      expect(words).toContain('Your group can no longer open the links')
+      expect(words).toContain(
+        'This phone is full. Free some space and try again.',
+      )
+    })
+    expect(save).not.toHaveBeenCalledWith(null)
   })
 
   it('starts the app again when the phone keeps some files', async () => {

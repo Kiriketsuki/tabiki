@@ -66,6 +66,21 @@ final class TripRemoval {
 
     private enum Stage { INTENT, REMOVED, CHECK, RETIRED }
 
+    private static final class Damaged extends IOException {}
+
+    /** Only a failure at the first write permits the page to make room and try again. */
+    static final class Full extends IOException {}
+
+    private static boolean full(Exception failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            // Android wraps the errno in a FileNotFoundException or a SyncFailedException.
+            String text = cause.getMessage();
+            if (text != null && (text.contains("ENOSPC") || text.contains("EDQUOT") ||
+                text.contains("No space left on device") || text.contains("Disk quota exceeded"))) return true;
+        }
+        return false;
+    }
+
     private static final class Note {
         final Stage stage;
         final String id;
@@ -82,17 +97,19 @@ final class TripRemoval {
 
     private Note read() throws IOException {
         if (!present(mark)) return null;
-        if (!mark.isFile() || mark.length() > 80) throw new IOException();
+        BasicFileAttributes info = Files.readAttributes(mark.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!info.isRegularFile()) throw new IOException();
+        if (info.size() > 80) throw new Damaged();
         String text = new String(Files.readAllBytes(mark.toPath()), StandardCharsets.US_ASCII);
         String[] parts = text.split(" ");
-        if (parts.length != 3) throw new IOException();
+        if (parts.length != 3) throw new Damaged();
         try {
             Note note = new Note(Stage.valueOf(parts[1]), UUID.fromString(parts[2]).toString());
             if (note.text().equals(text)) return note;
         } catch (IllegalArgumentException ignored) {
             // Only our complete record permits a move.
         }
-        throw new IOException();
+        throw new Damaged();
     }
 
     private void save(Stage stage, String id) throws Exception {
@@ -108,8 +125,13 @@ final class TripRemoval {
     /** A failure before removal must leave the tickets and the database together. */
     boolean delete(Runnable close) throws Exception {
         String id = UUID.randomUUID().toString();
-        Files.deleteIfExists(spare.toPath());
-        save(Stage.INTENT, id);
+        try {
+            Files.deleteIfExists(spare.toPath());
+            save(Stage.INTENT, id);
+        } catch (Exception fault) {
+            if (full(fault)) throw new Full();
+            throw fault;
+        }
         // A full disk at the first write must leave the open trips usable.
         close.run();
         Files.deleteIfExists(database.toPath());
@@ -127,7 +149,16 @@ final class TripRemoval {
         Note note;
         try {
             note = read();
-        } catch (IOException damaged) {
+        } catch (Damaged damaged) {
+            // We read the bytes. They cannot authorize a move, even after another restart.
+            skipCleanup = true;
+            try {
+                save(Stage.RETIRED, UUID.randomUUID().toString());
+            } catch (Exception unavailable) {
+                // The trips still open. Try to disarm the damage at the next start.
+            }
+            return null;
+        } catch (IOException unavailable) {
             skipCleanup = true;
             return null;
         }
@@ -195,10 +226,13 @@ final class TripRemoval {
         }
     }
 
-    void requireWritable() throws IOException {
+    void requireWritable() throws Exception {
         Note note = read();
-        if (!present(database) || (note != null && (note.stage == Stage.INTENT || note.stage == Stage.REMOVED))) {
+        if (!present(database) || (note != null && note.stage == Stage.REMOVED)) {
             throw new IOException("The tickets are not ready.");
         }
+        // With the gate held and the database still here, a failed first flush can
+        // leave an intent, but a delete cannot still be running.
+        if (note != null && note.stage == Stage.INTENT) save(Stage.RETIRED, note.id);
     }
 }

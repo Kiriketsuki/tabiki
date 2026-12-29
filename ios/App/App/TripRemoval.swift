@@ -13,7 +13,20 @@ final class TripRemoval {
         return try work()
     }
 
-    private enum Failure: Error { case unfinished }
+    private enum Failure: Error { case unfinished, damaged }
+    struct Full: Error {}
+
+    private static func fileError() -> POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+
+    static func outOfSpace(_ error: Error) -> Bool {
+        let fault = error as NSError
+        if fault.domain == NSCocoaErrorDomain && fault.code == NSFileWriteOutOfSpaceError { return true }
+        if fault.domain == NSPOSIXErrorDomain && [Int(ENOSPC), Int(EDQUOT)].contains(fault.code) { return true }
+        if let cause = fault.userInfo[NSUnderlyingErrorKey] as? NSError { return outOfSpace(cause) }
+        return false
+    }
     private let files = FileManager.default
     private let home: URL
     private let database: URL
@@ -48,7 +61,7 @@ final class TripRemoval {
     }
 
     private func remove(_ file: URL) throws {
-        guard unlink(file.path) == 0 || errno == ENOENT else { throw Failure.unfinished }
+        guard unlink(file.path) == 0 || errno == ENOENT else { throw Self.fileError() }
     }
 
     static func make(_ folder: URL) throws {
@@ -61,9 +74,9 @@ final class TripRemoval {
 
     static func sync(_ file: URL) throws {
         let handle = Darwin.open(file.path, O_RDONLY)
-        guard handle >= 0 else { throw Failure.unfinished }
+        guard handle >= 0 else { throw fileError() }
         defer { close(handle) }
-        guard fcntl(handle, F_FULLFSYNC) == 0 || fsync(handle) == 0 else { throw Failure.unfinished }
+        guard fcntl(handle, F_FULLFSYNC) == 0 || fsync(handle) == 0 else { throw fileError() }
     }
 
     private func reserve() throws {
@@ -81,11 +94,12 @@ final class TripRemoval {
         guard try Self.present(mark) else { return nil }
         let details = try files.attributesOfItem(atPath: mark.path)
         guard details[.type] as? FileAttributeType == .typeRegular,
-              let count = details[.size] as? NSNumber, count.intValue <= 80,
-              let text = String(data: try Data(contentsOf: mark), encoding: .ascii) else { throw Failure.unfinished }
+              let count = details[.size] as? NSNumber else { throw Failure.unfinished }
+        guard count.intValue <= 80,
+              let text = String(data: try Data(contentsOf: mark), encoding: .ascii) else { throw Failure.damaged }
         let parts = text.components(separatedBy: " ")
         guard parts.count == 3, parts[0] == "1", let stage = Stage(rawValue: parts[1]),
-              UUID(uuidString: parts[2])?.uuidString.lowercased() == parts[2] else { throw Failure.unfinished }
+              UUID(uuidString: parts[2])?.uuidString.lowercased() == parts[2] else { throw Failure.damaged }
         return (stage, parts[2])
     }
 
@@ -94,15 +108,20 @@ final class TripRemoval {
         let next = folder.appendingPathComponent("trip-removal-next")
         try Data("1 \(stage.rawValue) \(id)".utf8).write(to: next)
         try Self.sync(next)
-        guard rename(next.path, mark.path) == 0 else { throw Failure.unfinished }
+        guard rename(next.path, mark.path) == 0 else { throw Self.fileError() }
         try Self.sync(folder)
         try Self.sync(home)
     }
 
     func delete(_ close: () -> Void) throws -> Bool {
         let id = UUID().uuidString.lowercased()
-        try remove(spare)
-        try save(.intent, id)
+        do {
+            try remove(spare)
+            try save(.intent, id)
+        } catch {
+            if Self.outOfSpace(error) { throw Full() }
+            throw error
+        }
         close()
         try remove(database)
         do {
@@ -118,6 +137,11 @@ final class TripRemoval {
         let note: (Stage, String)?
         do {
             note = try read()
+        } catch Failure.damaged {
+            // Only replace bytes we could actually read. This never moves a ticket.
+            skipCleanup = true
+            try? save(.retired, UUID().uuidString.lowercased())
+            return nil
         } catch {
             skipCleanup = true
             return nil
@@ -182,6 +206,9 @@ final class TripRemoval {
 
     func requireWritable() throws {
         guard try Self.present(database) else { throw Failure.unfinished }
-        if let (stage, _) = try read(), stage == .intent || stage == .removed { throw Failure.unfinished }
+        guard let (stage, id) = try read() else { return }
+        if stage == .removed { throw Failure.unfinished }
+        // A failed folder flush can leave the intent beside the original database.
+        if stage == .intent { try save(.retired, id) }
     }
 }

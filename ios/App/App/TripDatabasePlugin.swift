@@ -128,7 +128,11 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func delete(_ call: CAPPluginCall) {
         transition(call) { [self] removal in
             _ = try folder()
-            return try removal.delete(closeConnection) ? [:] : ["filesLeft": true]
+            do {
+                return try removal.delete(closeConnection) ? [:] : ["filesLeft": true]
+            } catch is TripRemoval.Full {
+                return ["full": true]
+            }
         }
     }
 

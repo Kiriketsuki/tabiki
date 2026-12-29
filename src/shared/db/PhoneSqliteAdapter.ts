@@ -27,7 +27,10 @@ export interface TripDatabase {
     readonly sql: string
     readonly values: readonly PhoneValue[]
   }): Promise<PhoneRows>
-  delete(): Promise<void | { readonly filesLeft?: boolean }>
+  delete(): Promise<void | {
+    readonly filesLeft?: boolean
+    readonly full?: boolean
+  }>
 }
 
 export const tripDatabase = registerPlugin<TripDatabase>('TripDatabase')

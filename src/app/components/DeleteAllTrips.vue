@@ -4,7 +4,12 @@ import { isOtherLink, tripOfLink } from '@/domains/sharing/models/planned-share'
 import { ActsClosedError } from '@/domains/sharing/services/act-gate'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { deleteDatabases, FilesLeftError } from '@/shared/db/delete-databases'
+import {
+  deleteDatabases,
+  FilesLeftError,
+  PhoneFullError,
+} from '@/shared/db/delete-databases'
+import { isPhoneApp } from '@/shared/phone-app'
 import {
   deleteTraces,
   noteDelete,
@@ -69,7 +74,7 @@ async function askForOpenLinks(links: readonly string[] | null) {
 async function eraseAll(): Promise<void> {
   if (signal.aborted) return
   erasing = true
-  noteDelete()
+  if (!isPhoneApp()) noteDelete()
   try {
     await deleteDatabases()
   } catch (reason) {
@@ -78,6 +83,7 @@ async function eraseAll(): Promise<void> {
     // The trips are gone, so this page must also go. A line on it would go with it.
     alert(reason.message)
   }
+  if (isPhoneApp()) noteDelete()
   await deleteTraces()
   // Not before this, because only a planner with a sign-in can stop the links.
   if (signsOut.value) sharing?.sessions.save(null)
@@ -113,10 +119,12 @@ async function wipe(): Promise<void> {
   } catch (reason) {
     erasing = false
     console.error('Tabiki could not delete all trips', reason)
+    const advice =
+      reason instanceof PhoneFullError ? reason.message : 'Try again.'
     problem.value =
       reason instanceof ActsClosedError
         ? reason.message
-        : `Tabiki could not delete the trips. ${haveLinksEnded ? 'Your group can no longer open the links that you shared. ' : ''}Try again.`
+        : `Tabiki could not delete the trips. ${haveLinksEnded ? 'Your group can no longer open the links that you shared. ' : ''}${advice}`
     isWiping.value = false
   }
 }

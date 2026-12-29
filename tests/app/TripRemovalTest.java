@@ -122,10 +122,19 @@ public final class TripRemovalTest {
             p.open();
             p.open();
             check(Files.exists(p.ticket), "A missing database alone lost a ticket.");
-            Files.writeString(p.mark, "1 REMOVED broken");
-            TripRemoval damaged = p.removal();
-            check(damaged.beforeOpen() == null && damaged.skipCleanup, "An invalid record allowed cleanup.");
-            check(Files.exists(p.db) && Files.exists(p.ticket), "A damaged record removed data.");
+            for (String bytes : new String[]{"", "1 REMOVED", "1 REMOVED broken", "2 RETIRED x", "x".repeat(256)}) {
+                Files.writeString(p.mark, bytes);
+                TripRemoval damaged = p.removal();
+                check(damaged.beforeOpen() == null && damaged.skipCleanup, "An invalid record allowed cleanup.");
+                check(p.open() == null, "Damage armed a second start.");
+                p.removal().requireWritable();
+                check(Files.exists(p.db) && Files.exists(p.ticket), "A damaged record removed data.");
+            }
+            Files.delete(p.mark);
+            Files.createDirectory(p.mark);
+            TripRemoval unreadable = p.removal();
+            check(unreadable.beforeOpen() == null && unreadable.skipCleanup, "A read failure permitted cleanup.");
+            check(Files.isDirectory(p.mark), "A read failure replaced the record.");
         }
         try (Phone p = new Phone()) {
             p.cut(3);
@@ -143,6 +152,33 @@ public final class TripRemovalTest {
                 throw new AssertionError("A failed first write allowed a delete.");
             } catch (IOException expected) {
                 check(Files.exists(p.db) && Files.exists(p.ticket), "A failed first write lost data.");
+            }
+        }
+    }
+
+    private static void full(int failures) throws Exception {
+        try (Phone p = new Phone()) {
+            int[] left = {failures};
+            boolean[] closed = {false};
+            TripRemoval full = new TripRemoval(p.db.toFile(), p.home.toFile(), p.privateFolder.toFile(),
+                p.restore.toFile(), dir -> {
+                    if (left[0]-- > 0) throw new IOException("sync", new IOException("ENOSPC"));
+                });
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    check(full.delete(() -> closed[0] = true), "A retry left a ticket.");
+                    check(attempt == 1 && failures == 1, "Wrong retry.");
+                    break;
+                } catch (TripRemoval.Full expected) {
+                    check(!closed[0] && Files.exists(p.db) && Files.exists(p.ticket), "A full phone lost data.");
+                }
+            }
+            if (failures == 1) {
+                check(closed[0] && !Files.exists(p.db) && !Files.exists(p.ticket), "The retry failed.");
+            } else {
+                p.removal().requireWritable();
+                check(p.open() == null, "A failed first flush left an armed delete.");
+                check(Files.readString(p.ticket).equals("old ticket"), "An old ticket changed.");
             }
         }
     }
@@ -225,6 +261,8 @@ public final class TripRemovalTest {
     public static void main(String[] args) throws Exception {
         for (int at = 1; at <= 6; at++) stopped(at);
         preserve();
+        full(1);
+        full(2);
         retry();
         handover(false);
         handover(true);

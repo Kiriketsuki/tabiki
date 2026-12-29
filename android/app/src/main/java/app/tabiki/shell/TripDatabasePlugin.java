@@ -129,7 +129,11 @@ public class TripDatabasePlugin extends Plugin {
     public void delete(PluginCall call) {
         transition(call, removal -> {
             JSObject answer = new JSObject();
-            if (!removal.delete(TripDatabasePlugin::closeConnection)) answer.put("filesLeft", true);
+            try {
+                if (!removal.delete(TripDatabasePlugin::closeConnection)) answer.put("filesLeft", true);
+            } catch (TripRemoval.Full full) {
+                answer.put("full", true);
+            }
             return answer;
         });
     }
