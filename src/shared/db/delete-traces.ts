@@ -24,7 +24,8 @@ export const KEPT_NOTES: ReadonlySet<string> = new Set([
 ])
 
 /** The app itself. The offline worker deletes the PDF viewer when no ticket is left. */
-const KEPT_CACHES = /^(?:workbox-precache|tabiki-pdf-viewer$)/
+const KEPT_CACHES =
+  /^(?:workbox-precache|tabiki-pdf-viewer$|tabiki-planner-files$)/
 
 /** A new preference needs a decision here, or the type check fails. */
 const KEPT_PREFERENCES: Readonly<Record<keyof Preferences, boolean>> = {

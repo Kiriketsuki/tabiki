@@ -14,9 +14,6 @@ test.beforeAll(async () => {
 test.afterAll(() => server.close())
 test.beforeEach(() => (server.isCut = false))
 
-const PLANNER_FILE =
-  /\/assets\/(?:places|ImportView|ShareView|backup-service)-[\w-]+\.js$/
-
 async function cachedPlannerUrls(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
     const urls: string[] = []
@@ -34,16 +31,17 @@ async function cachedPlannerUrls(page: Page): Promise<string[]> {
   })
 }
 
-test('Issue 452: first visit holds no planner files, and the first own trip caches them for flight mode', async ({
+test('Issue 452: a shared-trip visit loads no planner files, and the first own trip caches them for flight mode', async ({
   page,
   context,
 }) => {
   await stubNetwork(page)
-  await page.goto(`${server.origin}/`)
+  await page.goto(`${server.origin}/s`)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
 
   expect(await cachedPlannerUrls(page)).toEqual([])
 
+  await page.goto(`${server.origin}/`)
   await page
     .getByRole('button', { name: 'New trip', exact: true })
     .first()
@@ -65,11 +63,61 @@ test('Issue 452: first visit holds no planner files, and the first own trip cach
     })
     .toBeGreaterThanOrEqual(4)
 
-  const cached = await cachedPlannerUrls(page)
-  expect(cached.some((path) => PLANNER_FILE.test(path))).toBe(true)
+  server.isCut = true
+  await context.setOffline(true)
+
+  await page.goto(`${server.origin}/import`)
+  await expect(page.getByRole('heading', { name: 'Import trip' })).toBeVisible({
+    timeout: 20_000,
+  })
+})
+
+test('Issue 452: deleting all trips keeps planner files so offline restore and import work after reload', async ({
+  page,
+  context,
+}) => {
+  await stubNetwork(page)
+  await page.goto(`${server.origin}/`)
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+
+  await page
+    .getByRole('button', { name: 'New trip', exact: true })
+    .first()
+    .tap()
+  const dialog = page.getByRole('dialog', { name: 'New trip' })
+  await dialog.getByLabel('Name').fill('Osaka Autumn')
+  await dialog.getByRole('button', { name: 'Create trip' }).tap()
+  await page.waitForURL(/\/trips\//)
+
+  await expect
+    .poll(async () => (await cachedPlannerUrls(page)).length, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThanOrEqual(4)
+
+  await page.getByRole('link', { name: 'Settings' }).tap()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save a backup' }).tap(),
+  ])
+  const backupPath = await download.path()
+  expect(backupPath).toBeTruthy()
+
+  await page.getByRole('button', { name: 'Delete all trips' }).tap()
+  await page.getByRole('button', { name: 'Delete all trips' }).last().tap()
+  await page.waitForURL(`${server.origin}/`)
 
   server.isCut = true
   await context.setOffline(true)
+  await page.reload()
+
+  expect((await cachedPlannerUrls(page)).length).toBeGreaterThanOrEqual(4)
+
+  await page.getByRole('link', { name: 'Settings' }).tap()
+  await page.locator('input[type="file"]').setInputFiles(backupPath!)
+  await expect(page.getByText('Tabiki restored one trip.')).toBeVisible({
+    timeout: 20_000,
+  })
 
   await page.goto(`${server.origin}/import`)
   await expect(page.getByRole('heading', { name: 'Import trip' })).toBeVisible({

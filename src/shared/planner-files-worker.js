@@ -41,19 +41,33 @@ async function holdsAnyPlannerFiles() {
   return false
 }
 
+async function isSharedLinkFirstVisit() {
+  if (self.registration.active) return false
+  const windows = await self.clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  })
+  return (
+    windows.length > 0 &&
+    windows.every((client) => new URL(client.url).pathname === '/s')
+  )
+}
+
 async function installPlannerFiles() {
   const hadPlanner = await holdsAnyPlannerFiles()
-  if (!hadPlanner && PLANNER_FILES.length === 0) return
-  if (hadPlanner) {
-    const cache = await caches.open(PLANNER_CACHE)
-    for (const file of PLANNER_FILES) {
-      const known = (await cache.match(file))
-        ? undefined
-        : await caches.match(file)
-      if (known) await cache.put(file, known)
-    }
-    await loadMissingPlannerFiles()
+  if (PLANNER_FILES.length === 0) return
+  const shouldLoad =
+    hadPlanner ||
+    (!self.registration.active && !(await isSharedLinkFirstVisit()))
+  if (!shouldLoad) return
+  const cache = await caches.open(PLANNER_CACHE)
+  for (const file of PLANNER_FILES) {
+    const known = (await cache.match(file))
+      ? undefined
+      : await caches.match(file)
+    if (known) await cache.put(file, known)
   }
+  await loadMissingPlannerFiles()
 }
 
 async function cleanPlannerFiles() {

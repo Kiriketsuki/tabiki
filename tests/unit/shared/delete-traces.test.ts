@@ -19,6 +19,7 @@ describe('Issue 519: what the trips leave outside the database', () => {
     'tabiki-pdf',
     'a-store-of-tomorrow',
     'tabiki-pdf-viewer',
+    'tabiki-planner-files',
     'workbox-precache-v2-https://tabiki.app/',
   ]
   /** The private folder of the browser holds these names. */
