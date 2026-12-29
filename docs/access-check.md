@@ -36,6 +36,7 @@ The list includes faults that we found during the repairs. The biggest loss come
    Focus could leave a place and move to the plan below. A stop off the map could also lose focus.
    When the text grew, Busy areas kept the focus but the button could go out of sight.
    The frame of the map hid its focus line. On a phone on its side only part of the small map could fit.
+   A late notice could cut off the top of a pin at 320 pixels. It could also interrupt a drag.
    With large text, Tab could show the middle of a stop and leave its time above the part in view.
    A date above a two-line day name could leave part of the name behind the bar, even when both lines fit the list.
    In WebKit the first Shift and Tab together after a click left Close without a visible line.
@@ -44,6 +45,7 @@ The list includes faults that we found during the repairs. The biggest loss come
    For example, a person could see Add and the reader had only New trip or import.
    By hour left the end time out of the name.
 6. The line for the selected tab went away in forced colours.
+   With less motion, a change of theme could briefly hide Back to bookings and the name of the flight.
 7. The notice of a new version and the message about the signal could arrive before a reader could follow them.
    The same update could come back into the message after a slow page or the loss of the signal.
    A search put the results and the count in the same message.
@@ -83,7 +85,7 @@ The three browsers are Chromium, Firefox and WebKit.
 
 ## How to read the table
 
-Each line gives the checks after the repairs.
+The table gives the results of the full survey. The sections below also describe the later checks and repairs.
 A dash means that this check has no result. Check means that a person must look at a finding.
 
 - Tree counts the browsers that gave the roles, names and order of the parts.
@@ -103,6 +105,8 @@ A dash means that this check has no result. Check means that a person must look 
   We checked the colours of the paper separately. A person must still check words over a picture or a map.
   In the colour columns, R marks a second check after WebKit showed ink from the old theme on the new paper.
   We asked WebKit to paint the page. Then axe checked the contrast of all the words again.
+  Six rows have R under Night. Six have R under More. Four rows have both.
+  We later fixed the flash and removed the second check from the regular test.
 - More checks the contrast of the text on both papers with more contrast on.
   Only Chromium ran the check in forced colours.
 - Motion checks for a running effect with less motion on. Still allows a change of up to 0.01 milliseconds.
@@ -281,7 +285,18 @@ In each browser we opened a stop on the same page. Escape returned to that stop.
 ## What the checks found
 
 The regular [browser test](../tests/e2e/accessibility.spec.ts) checks 22 screens and views in each theme.
-In the [separate check of those views](https://github.com/Kiriketsuki/tabiki/actions/runs/52501178455), it took 15 seconds in Chromium, 27 in Firefox and 31 in WebKit.
+
+In a [run with the map tests](https://github.com/Kiriketsuki/tabiki/actions/runs/52524320610), Firefox missed Change on all three tries. The recording still showed “Opening the budget…” after five seconds.
+The test now opens Budget from Bookings in the same trip.
+
+We [ran the screen test on its own](https://github.com/Kiriketsuki/tabiki/actions/runs/52538521230). It took 11.7 seconds in Chromium, 19.3 in Firefox and 20.2 in WebKit.
+We [ran it with the other tests](https://github.com/Kiriketsuki/tabiki/actions/runs/52537508212). It took 22.2 seconds in Chromium, 55.4 in Firefox and about 78 in WebKit.
+The other tests also opened Budget from a link and checked the amounts. The limit for the screen test stayed at two minutes.
+The 19 files gave 168 passes in Chromium, 162 in Firefox and 160 in WebKit. No check needed a second try.
+Firefox skipped six checks. WebKit skipped eight. Chromium ran them all.
+
+To check axe, we gave it pale words by day and a button without a name at night.
+It found both faults and saw both repairs. When we took the name away again, it found the fault in both themes.
 The [window tests](../tests/e2e/windows.spec.ts) also check the names and the path of the focus.
 
 ### Map and focus
@@ -289,7 +304,16 @@ The [window tests](../tests/e2e/windows.spec.ts) also check the names and the pa
 - The first notice that Tabiki works without a signal can make the map shorter.
   At 320 pixels, [the top pin](https://github.com/Kiriketsuki/tabiki/actions/runs/52512831641) started 17 pixels above the map. A drag could end before Tabiki saved the position.
   [After the repair](https://github.com/Kiriketsuki/tabiki/actions/runs/52515366564), both pins stayed inside at 320, 390 and 565 pixels by day and by night.
-  If the notice arrives during a drag, Tabiki waits for the person to let go before it fits the map.
+  If a notice comes during a drag or a zoom, Tabiki waits for the move to end. It then keeps the chosen position.
+- With [less motion](https://github.com/Kiriketsuki/tabiki/actions/runs/52517481766), Chromium put the top pin two pixels above the map at 320 pixels on both papers.
+  At 390 pixels, the pin stayed 12 pixels inside the map. The map kept the old scale at both widths.
+  We [held back the map or the notice](https://github.com/Kiriketsuki/tabiki/actions/runs/52520102889) for one second. Chromium and Firefox kept the old scale with and without motion.
+  The [next check](https://github.com/Kiriketsuki/tabiki/actions/runs/52521165260) found another case at 390 pixels with the usual motion. On the first try both browsers cut off two pixels.
+  We [gave the credits another line](https://github.com/Kiriketsuki/tabiki/actions/runs/52523306095) and took it away before the notice. Neither browser changed the scale.
+  The map now follows the space on the page until a person moves the map or the sheet. It has no timer.
+  In [the same check after the repair](https://github.com/Kiriketsuki/tabiki/actions/runs/52524320610), both browsers kept both pins in view at 320, 390 and 565 pixels.
+  In a separate check at 1280 pixels, a notice could come between the first look at the scale and a key press.
+  We [waited for the notice before pressing Down](https://github.com/Kiriketsuki/tabiki/actions/runs/52526316701). The notice changed the scale. The key lowered the sheet and kept that scale.
 - On Trips, each trip pin has a row in Your trips. On Today, the name of the next stop leads to its map.
   The map of the trip names Lisbon and Porto. Both names also stand in Destinations in Edit trip.
   A saved place with no day stands in Choose a day for these places.
@@ -333,6 +357,24 @@ The [window tests](../tests/e2e/windows.spec.ts) also check the names and the pa
 - Two losses of signal gave one message. Two returns gave one more.
   The failed save gave one alert. The search count and the buttons for the places have separate parts.
   These counts describe changes to the page. A real reader can still miss a change or say it twice.
+
+### A change of theme with less motion
+
+In an [earlier check](https://github.com/Kiriketsuki/tabiki/actions/runs/52529636309), axe found dark words on dark paper and light words on light paper.
+We [watched the booking without axe](https://github.com/Kiriketsuki/tabiki/actions/runs/52534791969) at 320, 390 and 565 pixels. We changed to night and back to day.
+With less motion, each part had a transition of 0.01 milliseconds. The words could start to change colour after the paper.
+
+In WebKit, the title or Back to bookings kept the old ink in 45 of the 108 frames we checked.
+The same readings caught six frames in Chromium and none in Firefox. The recordings showed more.
+The link was hard to see in the first picture of all six changes in WebKit and Chromium.
+It also faded into the paper in Firefox at 565 pixels on the change to night.
+
+With less motion, Tabiki now changes the ink and paper together. The usual motion stays the same.
+In the [same check after the change](https://github.com/Kiriketsuki/tabiki/actions/runs/52537508212), the link and title stood out in all 18 first pictures. All 324 readings had the right ink.
+
+The [test of the first frame](../tests/e2e/theme-start.spec.ts) reads both colours when the paper changes. It runs without axe.
+The screen test keeps the first answer from axe. It does not try a colour again.
+The measurements used two extra test files. We removed them after the comparison.
 
 ### Colour and size
 
