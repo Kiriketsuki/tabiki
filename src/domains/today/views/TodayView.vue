@@ -126,11 +126,9 @@ const savedMap = shallowRef<SavedMap | null>()
 let mapCheck = 0
 function readSavedMap() {
   const run = ++mapCheck
-  if (!savedMapOf(slug)) {
-    savedMap.value = null
-    return
-  }
-  savedMap.value = undefined
+  // A map can lose this list when the phone ends the app. So the check looks for a map in
+  // any case, and a page that knows of none keeps its picture until the answer.
+  if (savedMapOf(slug)) savedMap.value = undefined
   void restoreMap(slug).then((map) => {
     if (run === mapCheck) savedMap.value = map
   })

@@ -69,7 +69,9 @@ export async function saveTiles(
         metadataBytes: null,
         savedAt: new Date().toISOString(),
       }
-      localStorage.setItem(`tabiki:saved-map:${trip}`, JSON.stringify(manifest))
+      const list = JSON.stringify(manifest)
+      await cache.put('/__map/list', new Response(list))
+      localStorage.setItem(`tabiki:saved-map:${trip}`, list)
     },
     {
       trip,

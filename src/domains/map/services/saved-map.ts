@@ -56,9 +56,17 @@ export function tripOfMapCache(name: string): string | undefined {
 }
 
 const localKey = (key: string) => cacheKey('/__map/' + key)
+/**
+ * The phone writes localStorage to its disk up to a second late, and it can end the app
+ * before that. The tiles are on the disk at once. So the list stands beside them too (#681).
+ */
+const LIST = 'list'
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 
-/** Reads only the list of the saved tiles. `restoreMap` also checks the tiles. */
+/**
+ * Reads only the list in localStorage. `restoreMap` also checks the tiles, and it finds a
+ * map that lost this list.
+ */
 export function savedMapOf(trip: string): SavedMap | null {
   try {
     return current(trip)
@@ -68,7 +76,10 @@ export function savedMapOf(trip: string): SavedMap | null {
 }
 
 function current(trip: string): SavedMap | null {
-  const data = localStorage.getItem(storageKey(trip))
+  return listOf(trip, localStorage.getItem(storageKey(trip)))
+}
+
+function listOf(trip: string, data: string | null): SavedMap | null {
   if (!data) return null
   try {
     const map = JSON.parse(data) as SavedMap
@@ -151,19 +162,71 @@ async function complete(
   return caches.has(map.cache)
 }
 
+/** The list beside the tiles comes last. So a download that did not end has none. */
+async function listBeside(trip: string, name: string) {
+  if (tripOfMapCache(name) !== trip) return null
+  const cache = await caches.open(name)
+  const data = await (await cache.match(localKey(LIST)))?.text()
+  const map = listOf(trip, data ?? null)
+  return map?.cache === name ? map : null
+}
+
+const timeOf = (map: SavedMap) => Date.parse(map.savedAt)
+
+/** All copies of this map that ended their download, the newest first. */
+async function copiesOf(trip: string): Promise<readonly SavedMap[]> {
+  const noted = current(trip)
+  const copies: SavedMap[] = []
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(prefix(trip))) continue
+    const map = name === noted?.cache ? noted : await listBeside(trip, name)
+    if (map) copies.push(map)
+  }
+  return copies.sort((a, b) => timeOf(b) - timeOf(a))
+}
+
+const writeList = (map: SavedMap) =>
+  localStorage.setItem(storageKey(map.trip), JSON.stringify(map))
+
+/** Writes a lost list again, but never against a save or a delete that runs now. */
+async function repairList(map: SavedMap, noted: SavedMap | null) {
+  try {
+    await withMapAccess(map.trip, async () => {
+      const isSame = current(map.trip)?.cache === noted?.cache
+      if (isSame && (await caches.has(map.cache))) writeList(map)
+    })
+  } catch {
+    // The map works without this list too. The next start tries again.
+  }
+}
+
 export async function restoreMap(
   trip: string,
   check: 'headers' | 'bodies' = 'headers',
 ) {
   try {
-    const map = current(trip)
-    return map &&
-      (await complete(map, check)) &&
-      current(trip)?.cache === map.cache
-      ? map
-      : null
+    const noted = current(trip)
+    for (const map of await copiesOf(trip)) {
+      if (!(await complete(map, check))) continue
+      const now = current(trip)?.cache
+      if (now === map.cache) return map
+      // Another save or a delete changed the map during this check.
+      if (now !== noted?.cache) return null
+      await repairList(map, noted)
+      return (await caches.has(map.cache)) ? map : null
+    }
+    return null
   } catch {
     return null
+  }
+}
+
+/** A save removes each copy without a list in localStorage. So it looks for a lost one first. */
+async function repairBeforeSave(trip: string) {
+  const noted = current(trip)?.cache
+  for (const map of await copiesOf(trip)) {
+    if (map.cache === noted) return
+    if (await complete(map, 'headers')) return writeList(map)
   }
 }
 
@@ -254,6 +317,7 @@ async function downloadMap(
 ): Promise<SavedMap> {
   options.signal?.throwIfAborted()
   if (!globalThis.caches) throw new Error('This browser cannot save maps.')
+  await repairBeforeSave(trip)
   // A page can close before its save reaches the manifest switch.
   for (const name of await caches.keys()) {
     if (name.startsWith(prefix(trip)) && name !== current(trip)?.cache)
@@ -295,10 +359,11 @@ async function downloadMap(
     }
     if (!(await complete(map, 'bodies', options.signal)))
       throw new Error('The saved map lacks a tile.')
+    await cache.put(localKey(LIST), new Response(JSON.stringify(map)))
     options.signal?.throwIfAborted()
     if (previous?.cache !== current(trip)?.cache)
       throw new Error('The saved map changed during the download.')
-    localStorage.setItem(storageKey(trip), JSON.stringify(map))
+    writeList(map)
     // After the switch a cleanup failure must never discard the active copy.
     if (previous) await caches.delete(previous.cache).catch(() => false)
     return map
@@ -311,18 +376,24 @@ async function downloadMap(
 // List only published maps. Other caches can belong to an unfinished save.
 export async function savedMaps(): Promise<SavedMap[]> {
   const names = new Set(await caches.keys())
+  const trips = new Set(
+    [...names].flatMap((name) => tripOfMapCache(name) ?? []),
+  )
   const maps: SavedMap[] = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (!key?.startsWith(MAP_PREFIX)) continue
-    const map = current(key.slice(MAP_PREFIX.length))
-    if (map && names.has(map.cache)) maps.push(map)
+  for (const trip of trips) {
+    const noted = current(trip)
+    const map = noted && names.has(noted.cache) ? noted : await restoreMap(trip)
+    if (map) maps.push(map)
   }
   return maps.sort((a, b) => b.storageBytes - a.storageBytes)
 }
 
 export async function removeMap(map: SavedMap) {
   if (current(map.trip)?.cache !== map.cache) return false
+  // An older copy can still be there. It must not take the place of this one later.
+  for (const copy of await copiesOf(map.trip)) {
+    if (timeOf(copy) < timeOf(map)) await caches.delete(copy.cache)
+  }
   await caches.delete(map.cache)
   if (current(map.trip)?.cache !== map.cache) return false
   localStorage.removeItem(storageKey(map.trip))
