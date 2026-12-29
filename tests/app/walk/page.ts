@@ -7,6 +7,12 @@
 import { nameOf, openTrip, tap, text, until } from './controls'
 import { afterDelete, askToDeleteAll, confirmDelete, deleteOne } from './delete'
 import { DAY, type Phase, PHASES, SAID, STOPS } from './lines'
+import {
+  accountAndBackup,
+  countNotes,
+  sampleNotes,
+  sampleSession,
+} from './sample-storage'
 
 const STAGE = 'walk:stage'
 const BOOKING = '/trips/portugal-sample/bookings/sample-flight-out'
@@ -122,26 +128,56 @@ async function openTicket(): Promise<void> {
   await until('the letters of the ticket', () => darkPoints() > DARK_POINTS)
 }
 
+async function reportCount(when: string) {
+  say(
+    'STEP ' +
+      when +
+      ' ' +
+      JSON.stringify({
+        first: await countNotes('portugal-sample'),
+        second: await countNotes('second'),
+        names: accountAndBackup(),
+      }),
+  )
+}
+
 async function walk(): Promise<void> {
   const phase = await phaseOfTheStart()
   if (phase === 'delete-one') {
     await restoreBackup()
+    sampleNotes()
     await deleteOne()
+    await reportCount('After one')
     return say(SAID.other)
   }
   if (phase === 'delete-all') {
     // Settings reloads the page after the delete. This note survives that reload.
     if (localStorage.getItem('tabiki:trips-deleted-at')) {
       await afterDelete()
+      await reportCount('After all')
       return say(SAID.gone)
     }
+    await reportCount('Restart after one')
+    sampleSession()
     await askToDeleteAll()
+    const signOut = await until('sign out', () =>
+      document.querySelector<HTMLInputElement>(
+        '[aria-label="Delete all trips?"] input[type="checkbox"]',
+      ),
+    )
+    signOut.click()
+    if (!signOut.checked) throw new Error('No sign-out choice.')
+    await reportCount('Before all')
+    await new Promise((resolve) => setTimeout(resolve, 10_000))
     say(SAID.question)
     await untilSeen('files')
     return confirmDelete()
   }
   if (phase === 'empty') {
+    await reportCount('Restart after all')
     await afterDelete()
+    if (accountAndBackup().some(Boolean))
+      throw new Error('An old note is still there.')
     return say(SAID.empty)
   }
   const stage = localStorage.getItem(STAGE)

@@ -25,6 +25,7 @@ import {
   APP,
   launch,
   PHONE,
+  processOfApp,
   simctl,
   startPhone,
   switchOn,
@@ -113,7 +114,9 @@ function checkFolders(before: boolean) {
 }
 
 /** Starts the app and waits for the end of the walk. */
-async function walk(name: string, phase: Phase): Promise<void> {
+type Close = 'stop' | 'home' | 'later'
+
+async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   if (phase === 'delete-all')
     rmSync(fileForThePage('seen-files'), { force: true })
   for (const part of ['licences', 'map', 'day'])
@@ -123,10 +126,10 @@ async function walk(name: string, phase: Phase): Promise<void> {
   let log = ''
   const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
-  await untilAppRuns()
-  const end = Date.now() + LIMIT
+  const pid = await untilAppRuns()
+  const end = Date.now() + (how || phase === 'empty' ? 240_000 : LIMIT)
   const until = async (words: RegExp) => {
-    while (!words.test(log) && Date.now() < end) await wait(500)
+    while (!words.test(log) && Date.now() < end) await wait(how ? 50 : 500)
   }
   const picture = (part: string) => {
     const path = join(OUT, `${name}-${part}.png`)
@@ -170,9 +173,23 @@ async function walk(name: string, phase: Phase): Promise<void> {
     writeFileSync(fileForThePage('seen-day'), 'day')
   }
   await until(/WALK (END|FAULT)/)
-  picture('end')
   keepLog()
-  app.kill()
+  picture('end')
+  if (how && !log.includes('WALK FAULT')) {
+    const start = Date.now()
+    if (how !== 'stop') {
+      // Open the system Home screen on this simulator. Keep its picture as proof.
+      simctl('launch', PHONE, 'com.apple.springboard')
+      picture('home')
+      if (how === 'later') await wait(10_000)
+    }
+    if (pid <= 1 || processOfApp() !== pid)
+      throw new Error('The app ended before its restart.')
+    process.kill(pid, 'SIGKILL')
+    console.log(name + ' stop after ' + (Date.now() - start) + ' ms')
+  } else {
+    app.kill()
+  }
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]
   for (const [, kind, text] of lines) console.log(`${name}: ${kind} ${text}`)
@@ -195,12 +212,40 @@ writeFileSync(
   await bundlePage('tests/app/walk/page.ts'),
 )
 writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
+await startPhone()
+simctl('uninstall', PHONE, APP)
+
+// Start each of the three cases with a fresh copy and two fictional trips.
+const offline = (online: string) => {
+  const result = online
+    .replace(WEB, '')
+    .replace(BOOT, '<script src="/no-signal.js"></script>$&')
+  if (online.replace(WEB, '') === online || !result.includes('no-signal.js'))
+    throw new Error('The page has a new content rule.')
+  return result
+}
+const pageWithWalk = readFileSync(page, 'utf8')
+writeFileSync(page, offline(pageWithWalk))
+writeFileSync(join(copy, 'public', 'walk-backup.zip'), await twoTrips())
+const failures: unknown[] = []
+for (const how of ['stop', 'home', 'later'] as const) {
+  simctl('install', PHONE, copy)
+  try {
+    await walk('17-delete-one-trip-' + how, 'delete-one', how)
+    await walk('18-delete-all-trips-' + how, 'delete-all', how)
+    await walk('19-no-trips-after-a-restart-' + how, 'empty')
+  } catch (error) {
+    console.log('Check the iPhone pictures of ' + how)
+    failures.push(error)
+  } finally {
+    simctl('uninstall', PHONE, APP)
+  }
+}
+writeFileSync(page, pageWithWalk)
 writeFileSync(
   join(copy, 'public', 'walk-backup.zip'),
   await backupBeforeATrip(),
 )
-await startPhone()
-simctl('uninstall', PHONE, APP)
 simctl('install', PHONE, copy)
 await walk('13-trip-ticket-and-map', 'setup')
 // A camera needs a real iPhone. Leave a file as WebKit does when the app ends mid-save.
@@ -220,23 +265,11 @@ console.log('OK  The next start removes the temporary camera photo')
 const home = simctl('get_app_container', PHONE, APP, 'app').trim()
 const installed = join(home, 'public', 'index.html')
 const online = readFileSync(installed, 'utf8')
-const offline = online
-  .replace(WEB, '')
-  .replace(BOOT, '<script src="/no-signal.js"></script>$&')
-if (online.replace(WEB, '') === online || !offline.includes('no-signal.js'))
-  throw new Error('The page has a new content rule.')
-writeFileSync(installed, offline)
+writeFileSync(installed, offline(online))
 await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
 simctl('uninstall', PHONE, APP)
 
-// Keep the two trips separate from the map walk and its other ticket.
-writeFileSync(page, offline)
-writeFileSync(join(copy, 'public', 'walk-backup.zip'), await twoTrips())
-simctl('install', PHONE, copy)
-await walk('17-delete-one-trip', 'delete-one')
-await walk('18-delete-all-trips', 'delete-all')
-await walk('19-no-trips-after-a-restart', 'empty')
-simctl('uninstall', PHONE, APP)
+if (failures.length) throw new AggregateError(failures, 'Check each restart.')

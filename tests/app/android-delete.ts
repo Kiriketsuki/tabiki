@@ -17,6 +17,12 @@ import {
 } from './android-phone'
 import { bundlePage } from './database/bundle'
 import { twoTrips } from './walk/backup'
+import {
+  accountAndBackup,
+  countNotes,
+  sampleNotes,
+  sampleSession,
+} from './walk/sample-storage'
 
 const script = await bundlePage('tests/app/walk/delete.ts')
 const run = (page: Page, step: keyof typeof import('./walk/delete')) =>
@@ -33,50 +39,7 @@ const leftover = 'JPEG_20270101_120000_123.jpg'
 const files = `/data/data/${APP}/files`
 const folders = () => adb('su', '0', 'ls', '-1', files).trim().split(/\r?\n/)
 
-const store = async (page: Page) => {
-  await expect(page.getByText(/restored 2 trips/)).toBeVisible()
-  await page.evaluate(() => {
-    if (navigator.onLine) throw new Error('The samples need flight mode.')
-    for (const id of ['portugal-sample', 'second']) {
-      localStorage.setItem('tabiki:walks:' + id, '[]')
-      localStorage.setItem('tabiki:seen-plan:' + id, '[]')
-      localStorage.setItem(
-        'trkip:map:viewport:' + id,
-        JSON.stringify({ center: [-9, 39], zoom: 8, pitch: 0, bearing: 0 }),
-      )
-    }
-  })
-}
-
-/** Count the sample files independently. A read must never open a missing cache. */
-async function count(page: Page, id: string) {
-  return page.evaluate(async (id) => {
-    const maps = (await caches.keys()).filter((name) =>
-      name.startsWith('tabiki-map-' + id + ':'),
-    )
-    let tiles = 0
-    for (const name of maps) {
-      if (!(await caches.has(name))) continue
-      const cache = await caches.open(name)
-      for (const key of await cache.keys()) {
-        if ((await cache.match(key))?.ok) tiles++
-      }
-    }
-    return {
-      caches: maps.length,
-      tiles,
-      map: Number(localStorage.getItem('tabiki:saved-map:' + id) !== null),
-      walks: Number(localStorage.getItem('tabiki:walks:' + id) !== null),
-      view: Number(localStorage.getItem('trkip:map:viewport:' + id) !== null),
-      plan: Number(localStorage.getItem('tabiki:seen-plan:' + id) !== null),
-      coming: Number(
-        (localStorage.getItem('tabiki:coming-trips') ?? '').includes(
-          '"' + id + '"',
-        ),
-      ),
-    }
-  }, id)
-}
+const count = (page: Page, id: string) => page.evaluate(countNotes, id)
 
 type Close = 'stop' | 'home' | 'later'
 
@@ -112,7 +75,8 @@ async function start() {
     mimeType: 'application/zip',
     buffer: Buffer.from(await twoTrips()),
   })
-  await store(page)
+  await expect(page.getByText(/restored 2 trips/)).toBeVisible()
+  await page.evaluate(sampleNotes)
   await run(page, 'deleteOne')
   return page
 }
@@ -131,31 +95,14 @@ async function first(how: Close) {
 }
 
 async function last(page: Page, how: Close) {
-  await page.evaluate(() => {
-    if (navigator.onLine) throw new Error('The samples need flight mode.')
-    // No account and no shared trip. This empty test session only shows the extra choice.
-    localStorage.setItem(
-      'tabiki.lastBackupTrips',
-      JSON.stringify([
-        { id: 'second', name: 'Other sample', date: '2027-01-01', link: null },
-      ]),
-    )
-    localStorage.setItem(
-      'tabiki:planner-session',
-      JSON.stringify({
-        plannerId: 'sample',
-        email: '',
-        signInId: '',
-        refreshToken: '',
-      }),
-    )
-  })
+  await page.evaluate(sampleSession)
   await run(page, 'askToDeleteAll')
   const signOut = page.getByRole('checkbox', {
     name: 'Sign out of sharing too',
   })
   await signOut.check()
   await expect(signOut).toBeChecked()
+  expect(await page.evaluate(accountAndBackup)).toEqual([1, 1])
   await wait(10_000)
   expect(folders()).toContain('tickets')
   // A start clears an old camera file too. Place this one after the start.
@@ -167,6 +114,7 @@ async function last(page: Page, how: Close) {
     .getByRole('button', { name: 'Delete all trips' })
   await Promise.all([page.waitForEvent('load'), answer.click()])
   await run(page, 'afterDelete')
+  expect(await page.evaluate(accountAndBackup)).toEqual([0, 0])
   expect(photos()).toEqual(['keep.jpg'])
   expect(folders()).not.toContain('tickets')
   expect(folders()).not.toContain('tickets-waiting')
@@ -177,11 +125,7 @@ async function last(page: Page, how: Close) {
   await close(how)
   page = await openApp(phone)
   const lastFiles = await count(page, 'second')
-  const names = await page.evaluate(() =>
-    ['tabiki.lastBackupTrips', 'tabiki:planner-session'].map((name) =>
-      Number(localStorage.getItem(name) !== null),
-    ),
-  )
+  const names = await page.evaluate(accountAndBackup)
   console.log('Last sample ' + how, JSON.stringify({ lastFiles, names }))
   await picture('empty-' + how)
   await run(page, 'afterDelete')
