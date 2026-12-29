@@ -36,7 +36,7 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const){
             if(!e)return null
             const b=e.getBoundingClientRect()
             const at=(y:number)=>e.contains(document.elementFromPoint(b.x+b.width/2,y))
-            return {box:[b.y,b.height].map(Math.round),visible:[at(b.top+1),at(b.top+b.height/2),at(b.bottom-1)]}
+            return {box:[b.y,b.height].map(Math.round),edge:[b.top,b.bottom],visible:[at(b.top+2),at(b.top+b.height/2),at(b.bottom-2)]}
           }
           const frame=document.querySelector('.trip-map-surface')
           return {w:innerWidth,h:innerHeight,size:getComputedStyle(document.documentElement).fontSize,outer:scope.scrollTop,
@@ -55,6 +55,8 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const){
       if(stage==='after'){
         expect.soft(map.focus).toBe('maplibregl-canvas')
         expect.soft(map.map?.visible).toEqual([true,true,true])
+        // The bar can own a fraction of the last pixel of the border.
+        expect.soft(map.map!.edge[1]-map.bar!.edge[0]).toBeLessThanOrEqual(1)
         expect.soft(time.time?.visible[1]).toBe(true)
         if(size===100)expect.soft(map.outer).toBe(0)
       }
@@ -106,7 +108,8 @@ for (const [stage,port] of [['before',4174],['after',4173]] as const) {
           const testFile=()=>file.evaluate(el=>{
             const r=el.getBoundingClientRect()
             const shown=(y:number)=>el.contains(document.elementFromPoint(r.x+r.width/2,y))
-            return {active:el===document.activeElement,top:shown(r.top+1),end:shown(r.bottom-1),outline:getComputedStyle(el).outlineStyle}
+            const frame=el.parentElement!.getBoundingClientRect()
+            return {active:el===document.activeElement,top:shown(r.top+1),end:shown(r.bottom-1),outline:getComputedStyle(el).outlineStyle,start:el.hasAttribute('data-focus-start'),coords:[r.top,r.bottom,frame.top,frame.bottom]}
           })
           const first=await testFile()
           await page.screenshot({path:dir+'/read-'+size+'-'+width+'-'+colorScheme+'.png',caret:'hide',animations:'disabled'})

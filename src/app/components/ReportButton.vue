@@ -33,13 +33,6 @@ async function open() {
   current.text = await makeReport(db)
 }
 
-// Browsers can centre a long file when Tab reaches it. Start at the first line.
-function startReading(event: FocusEvent) {
-  const file = event.currentTarget
-  if (file instanceof HTMLElement && file.matches(':focus-visible'))
-    file.scrollIntoView({ block: 'start', behavior: 'instant' })
-}
-
 async function giveFile() {
   const current = draft.value
   if (!current?.text || current.busy) return
@@ -100,7 +93,7 @@ async function giveFile() {
         aria-label="Report file"
         tabindex="0"
         class="whitespace-pre-wrap"
-        @focus="startReading"
+        data-focus-start
       >
         {{ preview }}
       </div>

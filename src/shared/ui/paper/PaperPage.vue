@@ -17,6 +17,11 @@ function showFocus(event: FocusEvent): void {
     return
   requestAnimationFrame(() => {
     if (document.activeElement !== field) return
+    // Tab can land in the middle of a long report. Read it from the start.
+    if (field.hasAttribute('data-focus-start')) {
+      field.scrollIntoView({ block: 'start', behavior: 'instant' })
+      return
+    }
     const box = field.getBoundingClientRect()
     // Put the first line below the fixed heading. A stop can be taller than the list.
     const inset =
