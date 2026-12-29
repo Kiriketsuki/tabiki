@@ -125,6 +125,8 @@ Android can end the part of the app that draws the page. This happens when anoth
 
 Some calls of the lost page can still wait in the phone. They come to a plugin after its screen closed. `WorkLine.java` refuses each late call, because an error there ends the whole app. Use `WorkLine` for each plugin that works outside the main thread. `WorkLineTest.java` checks it, and `android-lost-page.ts` sends late calls on a virtual phone.
 
+Android can open a new screen before the old one closes. `ScreenLock.java` lets a file move or a database statement finish first. It then refuses work that still waits on the old screen. The new screen closes the old database connection before it opens its own. The camera waits until the app removes old photos. `ScreenLockTest.java` checks both orders of the screen change.
+
 A form leaves a note while it holds words that nobody saved. After a lost page, the app finds the note and says that these words are gone. `src/shared/unsaved-words.ts` holds this rule, and it works on both phones.
 
 ## The signal
