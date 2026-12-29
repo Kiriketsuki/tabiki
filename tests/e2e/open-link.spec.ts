@@ -504,6 +504,10 @@ test('the group taps through Today and the booking page and changes nothing', as
   resolve()
   const before = await copy.count()
   const oldScan = Promise.allSettled([expectNoFault(viewer, 'shared trip')])
+  // The title appears while the buttons of the shared trip still load.
+  await expect(
+    viewer.getByRole('button', { name: 'Copy link', exact: true }),
+  ).toBeVisible()
   const after = await copy.count()
   const elapsed = Date.now() - start
   const [old] = await oldScan
