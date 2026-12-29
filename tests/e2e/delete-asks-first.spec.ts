@@ -85,7 +85,9 @@ async function askBeforeFiles(page: Page) {
   await expect(question).toBeInViewport({ ratio: 1 })
   await expect(row).toBeHidden()
   const showFiles = async () => {
-    await hold.evaluate((style) => style.remove())
+    await hold.evaluate((style) => {
+      style.parentNode?.removeChild(style)
+    })
     await expect(row).toBeVisible()
   }
   return { question, showFiles }
