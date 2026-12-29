@@ -30,10 +30,16 @@ export async function saveFile(
       return await exportOnPhone(
         blob,
         fileName(name),
-        type || 'application/octet-stream',
+        /^[a-zA-Z0-9.+_-]+\/[a-zA-Z0-9.+_-]+$/.test(type)
+          ? type
+          : 'application/octet-stream',
       )
     } catch (error) {
       const code = (error as { code?: string } | null)?.code
+      if (code === 'NEW_NAME')
+        throw new FileSaveError(
+          'Tabiki could not check that this file is empty. Choose a new name and save again.',
+        )
       if (code === 'INCOMPLETE')
         throw new FileSaveError(
           'The save failed. Delete the incomplete file in the folder you chose.',

@@ -18,6 +18,7 @@ final class ExportCopy {
     }
 
     static final class LeftBehind extends IOException {}
+    static final class NeedsNewName extends IOException {}
 
     private static long count(InputStream input, OutputStream output) throws IOException {
         byte[] buffer = new byte[64 * 1024];
@@ -38,7 +39,21 @@ final class ExportCopy {
         }
     }
 
+    /** Some folders return an old document. Never open it for writing or remove it. */
+    static boolean isEmpty(Document document) {
+        try {
+            long size = document.size();
+            if (size >= 0) return size == 0;
+            try (InputStream input = document.read()) {
+                return input.read() == -1;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
     static void write(Source source, long expected, Document document) throws IOException {
+        if (!isEmpty(document)) throw new NeedsNewName();
         try {
             try (InputStream input = source.open(); OutputStream output = document.open()) {
                 if (count(input, output) != expected) throw new IOException();

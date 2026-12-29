@@ -97,6 +97,10 @@ public class TripFilesPlugin extends Plugin {
         exports = new DocumentExport(bridge, line);
     }
 
+    void watchPage() {
+        if (exports != null) bridge.addWebViewListener(exports);
+    }
+
     @PluginMethod
     public void beginExport(PluginCall call) { exports.begin(call); }
 

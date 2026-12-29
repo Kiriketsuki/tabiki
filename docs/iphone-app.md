@@ -47,6 +47,15 @@ The check cannot cut the power, because a virtual iPhone writes into the files o
 
 The test `tests/app/iphone-walk.ts` saves the map of a trip. Then it opens the trip, the map and a Japanese ticket without the web, also after a restart of the phone. No tool can tap inside the app, so a script in a copy of the app does it. A virtual iPhone has no flight mode. So the page loses the right to use any web address, and it hears that there is no signal.
 
+## Save a file
+
+Tabiki checks the size of its private copy before it opens Files. Files confirms a save with one address.
+[Apple describes the export](https://developer.apple.com/documentation/uikit/uidocumentpickerdelegate/documentpicker(_:didpickdocumentat:)) as a copy outside the app.
+The address confirms the save. It gives the app no right to read the new file or check its size again.
+
+The test opens Files and compares the trip and ticket in the private copy. It then ends the app and checks the next start.
+A person still needs to try Save and Cancel in Files, also with a folder in the cloud.
+
 ## When the phone ends the page
 
 An iPhone can end the page too, and `PageKeeper.swift` follows the same rule as on [Android](android-app.md#when-the-phone-ends-the-page). It also helps when no page was open yet. Capacitor alone then leaves the app white. After the third time within a minute, one sentence asks the person to open the app again.

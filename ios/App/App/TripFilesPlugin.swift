@@ -120,8 +120,14 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     override public func load() {
+        line.async { [self] in try? deleteFolder(waiting()) }
+        pageEnded()
+    }
+
+    /// A reload can leave a half copy. Files still needs its copy while its dialog is open.
+    func pageEnded() {
         line.async { [self] in
-            try? deleteFolder(waiting())
+            guard pending == nil else { return }
             do {
                 try clearExport()
             } catch {

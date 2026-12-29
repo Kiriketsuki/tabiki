@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.util.Base64;
+import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -14,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.WebViewListener;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -26,7 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 /** One document at a time, on the same queue as the tickets. No path comes from the page. */
-final class DocumentExport {
+final class DocumentExport extends WebViewListener {
     private final Activity activity;
     private final ContentResolver files;
     private final ExecutorService line;
@@ -52,6 +54,19 @@ final class DocumentExport {
         line.execute(this::restart);
     }
 
+    /** A reload ends the page that was sending the pieces. A system dialog still owns its copy. */
+    @Override
+    public void onPageStarted(WebView view) {
+        line.execute(() -> {
+            if (id == null || pending != null) return;
+            try {
+                clear();
+            } catch (IOException ignored) {
+                warn(CLEANUP);
+            }
+        });
+    }
+
     private final class Document implements ExportCopy.Document {
         final Uri uri;
 
@@ -63,6 +78,8 @@ final class DocumentExport {
             // Record only the unfinished write. Do not keep a permission for this address.
             try (FileOutputStream file = new FileOutputStream(destination);
                  DataOutputStream marker = new DataOutputStream(file)) {
+                // ExportCopy checks the destination before open. Only a new file may be removed.
+                marker.writeUTF("empty");
                 marker.writeLong(size);
                 marker.writeUTF(uri.toString());
                 marker.flush();
@@ -127,6 +144,7 @@ final class DocumentExport {
         String message = INTERRUPTED;
         if (destination.isFile()) {
             try (DataInputStream input = new DataInputStream(new FileInputStream(destination))) {
+                if (!"empty".equals(input.readUTF())) throw new IOException();
                 long expected = input.readLong();
                 Uri uri = Uri.parse(input.readUTF());
                 if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw new IOException();
@@ -134,7 +152,7 @@ final class DocumentExport {
                 long stored = ExportCopy.sizeOf(document);
                 if (stored < expected && !document.delete()) message = INCOMPLETE;
             } catch (Exception ignored) {
-                message = INCOMPLETE;
+                message = "Tabiki could not check the file. Check the folder and save again with a new name.";
             }
         }
         try {
@@ -258,21 +276,16 @@ final class DocumentExport {
         Document document = new Document(uri);
         if (pending == null) {
             // Android created a new document for a page that no longer exists.
-            try {
-                if (ExportCopy.sizeOf(document) == 0 && document.delete()) {
-                    // A full phone may have removed the cache before the restart.
-                    if (!warnedOnRestart) warn(INTERRUPTED);
-                    return;
-                }
-            } catch (Exception ignored) {
-                // A provider can take the permission back.
-            }
-            warn(INCOMPLETE);
+            if (ExportCopy.isEmpty(document) && !document.delete()) warn(INCOMPLETE);
+            // A full phone may have removed the cache before the restart.
+            else if (!warnedOnRestart) warn(INTERRUPTED);
             return;
         }
         try {
             ExportCopy.write(() -> new FileInputStream(part), size, document);
             complete("saved", null);
+        } catch (ExportCopy.NeedsNewName ignored) {
+            complete(null, "NEW_NAME");
         } catch (ExportCopy.LeftBehind ignored) {
             complete(null, "INCOMPLETE");
         } catch (Exception ignored) {

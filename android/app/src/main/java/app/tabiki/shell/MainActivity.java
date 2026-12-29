@@ -32,6 +32,9 @@ public class MainActivity extends BridgeActivity {
         // The web view is white until the page paints. So the paper behind it must show.
         getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
         getBridge().addWebViewListener(new PageKeeper(this::openAgain));
+        // Capacitor installs its list of page listeners after it loads the plugins.
+        var plugin = getBridge().getPlugin("TripFiles");
+        if (plugin != null && plugin.getInstance() instanceof TripFilesPlugin files) files.watchPage();
         String page = lostPage;
         lostPage = null;
         if (page != null) getBridge().getWebView().loadUrl(page);
