@@ -13,6 +13,10 @@ const find = (page: Page) => page.getByRole('button', { name: 'Find a place' })
 
 async function expectFocusInView(choice: Locator) {
   await expect(choice).toBeFocused()
+  await expectMiddleInView(choice)
+}
+
+async function expectMiddleInView(choice: Locator) {
   await expect
     .poll(() =>
       choice.evaluate((button) => {
@@ -66,6 +70,51 @@ test('the map keeps the focus in sight when the text grows', async ({
   await page.keyboard.press('Escape')
   await expect(first).toBeFocused()
 })
+
+for (const [width, height, size] of [
+  [320, 568, 312],
+  [664, 320, 100],
+] as const) {
+  test(`the keys show the map and the start of a stop at ${width} by ${height}`, async ({
+    page,
+  }) => {
+    await fillPhone(page)
+    await page.setViewportSize({ width, height })
+    await page.addInitScript((n) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = n + '%'
+      })
+    }, size)
+    await page.clock.setFixedTime(new Date('2027-05-16T12:00:00Z'))
+    await page.goto(trip)
+    const day = page.locator('.open-day')
+    const map = day.locator('canvas')
+    await expect(map).toBeVisible()
+    await day
+      .getByRole('button', { name: 'Add stop', exact: true })
+      .press('Tab')
+    await expect(map).toBeFocused()
+    // The outer edge of the canvas ends under the printed frame.
+    const frame = day.locator('.trip-map-surface__frame')
+    expect
+      .soft(await frame.evaluate((el) => getComputedStyle(el).outlineStyle))
+      .toBe('solid')
+    await expect.soft(frame).toBeInViewport({ ratio: 0.95, timeout: 2_000 })
+    await page.keyboard.press('Tab')
+    const rows = day.locator('.open-day__stops button')
+    for (const [index, key] of [
+      [0, 'Tab'],
+      [1, 'Shift+Tab'],
+      [0, ''],
+    ] as const) {
+      const row = rows.nth(index)
+      await expect(row).toBeFocused()
+      // A stop can be taller than the list. Read from the start in either direction.
+      await expectMiddleInView(row.locator('.stop__start'))
+      if (key) await page.keyboard.press(key)
+    }
+  })
+}
 
 test('the list includes the stops in groups and the ways on the map', async ({
   page,
