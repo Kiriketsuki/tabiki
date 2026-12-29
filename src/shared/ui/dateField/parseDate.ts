@@ -29,20 +29,27 @@ function parseNamedMonth(input: string): Date | null {
   return null
 }
 
+function parseSlashSegment(segment: string): number | null {
+  const trimmed = segment.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+  return Number(trimmed)
+}
+
 function parseSlashDate(input: string, yearFrom: Date): Date | null {
-  const full = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input)
-  if (full) {
-    const first = Number(full[1])
-    const second = Number(full[2])
-    const year = Number(full[3])
+  const parts = input.split('/')
+  if (parts.length === 3) {
+    const first = parseSlashSegment(parts[0])
+    const second = parseSlashSegment(parts[1])
+    const year = parseSlashSegment(parts[2])
+    if (first === null || second === null || year === null) return null
     return (
       makeLocalDate(year, second, first) ?? makeLocalDate(year, first, second)
     )
   }
-  const partial = /^(\d{1,2})\/(\d{1,2})$/.exec(input)
-  if (partial) {
-    const first = Number(partial[1])
-    const second = Number(partial[2])
+  if (parts.length === 2) {
+    const first = parseSlashSegment(parts[0])
+    const second = parseSlashSegment(parts[1])
+    if (first === null || second === null) return null
     const year = yearFrom.getFullYear()
     return (
       makeLocalDate(year, second, first) ?? makeLocalDate(year, first, second)

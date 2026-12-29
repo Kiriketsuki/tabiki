@@ -24,6 +24,8 @@ describe('parseDate', () => {
     ['15 apr 2026', '2026-04-15'],
     ['  2   APR   2027  ', '2027-04-02'],
     ['01/02/2026', '2026-02-01'],
+    ['1 / 2 / 2026', '2026-02-01'],
+    ['001 / 002 / 2026', '2026-02-01'],
     ['2024-02-29', '2024-02-29'],
     ['29/02/2024', '2024-02-29'],
     ['1900-01-01', '1900-01-01'],
@@ -66,6 +68,9 @@ describe('parseDate', () => {
   it('uses yearFrom for partial slash dates', () => {
     const result = parseDate('18/5', new Date(2031, 4, 10))
     expect(result.ok && formatIsoDate(result.date)).toBe('2031-05-18')
+
+    const spaced = parseDate('18 /5', new Date(2031, 4, 10))
+    expect(spaced.ok && formatIsoDate(spaced.date)).toBe('2031-05-18')
   })
 
   it.each([
@@ -107,5 +112,14 @@ describe('date-helpers', () => {
   it('lists every day of a leap and non-leap February', () => {
     expect(eachDayOfMonth(parseIsoDate('2024-02-01')!)).toHaveLength(29)
     expect(eachDayOfMonth(parseIsoDate('2025-02-01')!)).toHaveLength(28)
+  })
+
+  it('rejects year 0000 in parseIsoDate and pads years below 1000', () => {
+    expect(parseIsoDate('0000-01-01')).toBeNull()
+    const early = parseIsoDate('0500-04-15')!
+    expect(formatIsoDate(early)).toBe('0500-04-15')
+    expect(formatShortDate(early)).toContain('0500')
+    expect(formatMonthYear(early)).toBe('April 0500')
+    expect(formatLongDate(early)).toContain('0500')
   })
 })
