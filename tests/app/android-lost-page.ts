@@ -17,6 +17,7 @@ import {
   startApp,
   stopApp,
 } from './android-phone'
+import { leaveCalls } from './android-late-calls'
 import { answerOf, atOnce, becomeRoot, hasHalfSave } from './android-root'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
@@ -25,8 +26,6 @@ const OUT = 'app-check'
 const STOPS = 40
 const LOST = 'Words that you did not save are gone.'
 const TRIP = '/trips/portugal-sample'
-/** The phone needs longer for them than Android needs to end a page and its screen. */
-const CALLS = 4000
 /** The app counts the lost pages of the last minute. */
 const OVER_A_MINUTE = 65_000
 /**
@@ -50,28 +49,6 @@ async function pageAgain(): Promise<Page> {
   await phone.close().catch(() => undefined)
   phone = await connect()
   return openApp(phone)
-}
-
-/**
- * Leaves many calls in the phone, so that some come to a plugin after its screen is gone.
- * The question about the backup takes long, and the question to the database waits for it.
- */
-async function leaveCalls(page: Page): Promise<void> {
-  await page.evaluate((calls) => {
-    type Ask = (plugin: string, name: string, data?: object) => Promise<unknown>
-    const { Capacitor: phone } = window as unknown as {
-      Capacitor: { nativePromise: Ask }
-    }
-    const ignore = () => undefined
-    for (let call = 0; call < calls; call++) {
-      phone.nativePromise('PhoneBackup', 'state').catch(ignore)
-      if (call % 10 > 0) continue
-      phone
-        .nativePromise('TripDatabase', 'run', { sql: 'SELECT 1' })
-        .catch(ignore)
-      phone.nativePromise('TripFiles', 'list').catch(ignore)
-    }
-  }, CALLS)
 }
 
 async function losePage(): Promise<Page> {
