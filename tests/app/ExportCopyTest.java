@@ -1,0 +1,78 @@
+package app.tabiki.shell;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Arrays;
+
+/** A documents provider can refuse a write, fail on close or report no size. */
+public final class ExportCopyTest {
+    private static final byte[] FILE = new byte[2_100_007];
+
+    private static final class Folder implements ExportCopy.Document {
+        private final String fault;
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private boolean closed;
+        private boolean deleted;
+        private boolean read;
+
+        Folder(String fault) {
+            this.fault = fault;
+        }
+
+        public OutputStream open() throws IOException {
+            if (fault.equals("open")) throw new IOException();
+            return new OutputStream() {
+                @Override public void write(int b) throws IOException {
+                    if (fault.equals("write") && bytes.size() > 100_000) throw new IOException();
+                    bytes.write(b);
+                }
+                @Override public void close() throws IOException {
+                    closed = true;
+                    if (fault.equals("close")) throw new IOException();
+                }
+            };
+        }
+
+        public long size() {
+            if (!closed) throw new AssertionError("Size came before close");
+            if (fault.equals("unknown") || fault.equals("short read")) return -1;
+            if (fault.equals("short") || fault.equals("refuse delete")) return bytes.size() - 1;
+            if (fault.equals("long")) return bytes.size() + 1;
+            return bytes.size();
+        }
+
+        public InputStream read() {
+            read = true;
+            return new ByteArrayInputStream(bytes.toByteArray(), 0, bytes.size() - (fault.equals("short read") ? 1 : 0));
+        }
+
+        public boolean delete() {
+            deleted = true;
+            return !fault.equals("refuse delete");
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
+        for (String kind : new String[]{"size", "unknown"}) {
+            Folder target = new Folder(kind);
+            ExportCopy.write(new ByteArrayInputStream(FILE), FILE.length, target);
+            if (!target.closed || target.deleted || target.read != kind.equals("unknown")
+                || !Arrays.equals(target.bytes.toByteArray(), FILE)) throw new AssertionError(kind);
+        }
+        for (String fault : new String[]{"open", "write", "close", "short", "long", "short read", "refuse delete", "source"}) {
+            Folder target = new Folder(fault);
+            try {
+                ExportCopy.write(new ByteArrayInputStream(FILE), FILE.length + (fault.equals("source") ? 1 : 0), target);
+                throw new AssertionError("A bad save counted: " + fault);
+            } catch (IOException error) {
+                if (!target.deleted || (error instanceof ExportCopy.LeftBehind) != fault.equals("refuse delete"))
+                    throw new AssertionError("Missing cleanup result: " + fault);
+            }
+        }
+        System.out.println("OK  Android checked the closed document and removed incomplete copies");
+    }
+}

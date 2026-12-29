@@ -25,6 +25,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - android/**
+      - tests/app/ExportCopyTest.java
       - scripts/native-licences.mjs
       - scripts/licences/chromium.txt
       - tests/app/native-licences.py
@@ -89,6 +90,11 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-
+
+      - name: Check a cut off file and a folder that refuses a write
+        run: |
+          javac -d "$RUNNER_TEMP" android/app/src/main/java/app/tabiki/shell/ExportCopy.java tests/app/ExportCopyTest.java
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportCopyTest
 
       - name: Build the app
         working-directory: android

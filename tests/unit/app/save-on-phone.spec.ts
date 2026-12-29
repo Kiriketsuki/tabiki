@@ -82,9 +82,13 @@ it.each([
   ['saved', 'You saved the backup in the folder you chose.'],
   ['cancelled', 'No backup was saved.'],
   ['full', 'Free some space'],
+  ['left', 'Delete the incomplete file'],
+  ['private', 'Tabiki could not remove its private copy'],
   ['failed', 'Tabiki could not save'],
 ])('explains %s without the app frame', async (answer, message) => {
-  if (answer === 'full')
+  if (answer === 'left') phone.saveExport.mockRejectedValue({ code: 'INCOMPLETE' })
+  else if (answer === 'private') phone.discardExport.mockRejectedValue({ code: 'CLEANUP' })
+  else if (answer === 'full')
     phone.beginExport.mockRejectedValue({ code: 'NO_SPACE' })
   else if (answer === 'failed')
     phone.saveExport.mockRejectedValue(new Error('broken'))
