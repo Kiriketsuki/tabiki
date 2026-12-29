@@ -286,6 +286,10 @@ The [window tests](../tests/e2e/windows.spec.ts) also check the names and the pa
 
 ### Map and focus
 
+- The first notice that Tabiki works without a signal can make the map shorter.
+  At 320 pixels, [the top pin](https://github.com/Kiriketsuki/tabiki/actions/runs/52512831641) started 17 pixels above the map. A drag could end before Tabiki saved the position.
+  [After the repair](https://github.com/Kiriketsuki/tabiki/actions/runs/52515366564), both pins stayed inside at 320, 390 and 565 pixels by day and by night.
+  If the notice arrives during a drag, Tabiki waits for the person to let go before it fits the map.
 - On Trips, each trip pin has a row in Your trips. On Today, the name of the next stop leads to its map.
   The map of the trip names Lisbon and Porto. Both names also stand in Destinations in Edit trip.
   A saved place with no day stands in Choose a day for these places.
@@ -345,11 +349,14 @@ The [window tests](../tests/e2e/windows.spec.ts) also check the names and the pa
 These ratios use the colour values of the two themes.
 The fine line only separates parts of the page. The line below a field uses the main ink.
 More contrast gives the quiet words the main ink and makes the focus line thicker.
+We made Chromium ignore the function that mixes colours.
+[The empty box for plain letters](https://github.com/Kiriketsuki/tabiki/actions/runs/52514325855) kept a solid line in the main ink of each paper.
 In forced colours a line under the selected choice stays when a shadow goes away.
 
 In Settings, Plain letters for names starts off.
 It gives the names and notes the same letters as the rest of the page.
 Each device keeps its own choice. The size of the text stays the same.
+[Delete all trips](https://github.com/Kiriketsuki/tabiki/actions/runs/52512492306) kept the choice of letters and colours after both windows opened again.
 
 ### Large text and keys
 
