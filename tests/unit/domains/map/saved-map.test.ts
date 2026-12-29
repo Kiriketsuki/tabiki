@@ -439,6 +439,118 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     expect(await restoreMap(trip)).toBeNull()
   })
 
+  /** Two finished copies, as after a stop in the middle of a second save. */
+  async function twoCopies(second = Date.UTC(2026, 11, 2)) {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) })
+    const old = await saveMap(trip, area, { request })
+    const tiles = copyOf(old)
+    vi.setSystemTime(second)
+    const next = await saveMap(trip, area, { request })
+    vi.useRealTimers()
+    stores.set(old.cache, tiles)
+    return { old, next }
+  }
+  const name = (map: SavedMap) =>
+    localStorage.setItem(list, JSON.stringify(map))
+  const loseTile = (map: SavedMap) => {
+    const entries = stores.get(map.cache)!
+    entries.delete([...entries.keys()][0])
+  }
+
+  it('offers and removes the map that the trip shows, and not an older one', async () => {
+    const { old, next } = await twoCopies()
+    name(old)
+    expect(await savedMaps()).toEqual([next])
+    expect(await removeMap(next)).toBe(true)
+    expect(names()).toEqual([])
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it.each([
+    ['the same time', Date.UTC(2026, 11, 1)],
+    ['a clock that went back', Date.UTC(2026, 10, 1)],
+  ])('leaves no copy after a removal with %s', async (_when, second) => {
+    await twoCopies(second)
+    const [offered] = await savedMaps()
+    expect(offered).toEqual(await restoreMap(trip))
+    expect(await removeMap(offered)).toBe(true)
+    expect(names()).toEqual([])
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('keeps the new map when a person confirms an older choice', async () => {
+    const { old, next } = await twoCopies()
+    for (const named of [old, next]) {
+      name(named)
+      expect(await removeMap(old)).toBe(false)
+      expect(await restoreMap(trip)).toEqual(next)
+    }
+  })
+
+  it('removes the map when the phone has no room for its list', async () => {
+    const map = await stopAfter(() => saveMap(trip, area, { request }))
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    expect(await savedMaps()).toEqual([map])
+    expect(await removeMap(map)).toBe(true)
+    expect(names()).toEqual([])
+    expect(await restoreMap(trip)).toBeNull()
+  })
+
+  it('removes the map that a full check chose', async () => {
+    const { old, next } = await twoCopies()
+    const entries = stores.get(next.cache)!
+    const [tile] = entries.keys()
+    entries.set(tile, new Response('x', { headers: { 'Content-Length': '3' } }))
+    expect(await restoreMap(trip, 'bodies')).toEqual(old)
+    expect(await removeMap(old)).toBe(true)
+    expect(names()).toEqual([])
+  })
+
+  it('offers a map that lacks a tile, because it still needs space', async () => {
+    const map = await saveMap(trip, area, { request })
+    loseTile(map)
+    expect(await restoreMap(trip)).toBeNull()
+    expect(await savedMaps()).toEqual([map])
+    expect(await removeMap(map)).toBe(true)
+    expect(names()).toEqual([])
+    expect(localStorage.getItem(list)).toBeNull()
+  })
+
+  it.each(['cancel', 'space', 'list'])(
+    'keeps the only whole map when the next save ends with %s',
+    async (reason) => {
+      const { old, next } = await twoCopies()
+      loseTile(next)
+      const controller = new AbortController()
+      if (reason === 'space')
+        estimate.mockResolvedValueOnce({ usage: 999, quota: 1000 })
+      const full = vi.spyOn(localStorage, 'setItem')
+      if (reason === 'list')
+        full.mockImplementation(() => {
+          throw new DOMException('Full', 'QuotaExceededError')
+        })
+      await expect(
+        saveMap(trip, area, {
+          request,
+          progress: () => controller.abort(),
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow()
+      full.mockRestore()
+      expect(await restoreMap(trip)).toEqual(old)
+    },
+  )
+
+  it('removes nothing while a save of this map runs', async () => {
+    const map = await saveMap(trip, area, { request })
+    await withMapAccess(trip, () =>
+      expect(removeMap(map)).rejects.toBeInstanceOf(MapBusy),
+    )
+    expect(await restoreMap(trip)).toEqual(map)
+  })
+
   it('leaves a running download alone when a person removes the map', async () => {
     const map = await saveMap(trip, area, { request })
     const running = `tabiki-map-${trip}:${crypto.randomUUID()}`
