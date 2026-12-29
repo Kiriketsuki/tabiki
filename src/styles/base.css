@@ -106,7 +106,8 @@ pre {
     animation-delay: 0s !important;
     transition-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: var(--motion-instant) !important;
+    /* Even a short transition on each child can leave old ink on new paper. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
