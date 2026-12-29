@@ -20,6 +20,18 @@ describe('The lines of the walk on the virtual iPhone', () => {
     expect(missingLine('offline', SETUP)).toBe(SAID.offline)
   })
 
+  it('checks the order of the deletes and the last empty start', () => {
+    expect(missingLine('delete-one', OPEN)).toBe(SAID.other)
+    expect(missingLine('delete-all', log(SAID.gone))).toBe(SAID.question)
+    expect(missingLine('delete-all', log(SAID.gone, SAID.question))).toBe(
+      SAID.gone,
+    )
+    expect(
+      missingLine('delete-all', log(SAID.question, SAID.gone)),
+    ).toBeUndefined()
+    expect(missingLine('empty', log(SAID.gone))).toBe(SAID.empty)
+  })
+
   it('fail when a page without the web does not name its saved map', () => {
     expect(missingLine('offline', OPEN)).toBe(SAID.offline)
   })

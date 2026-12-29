@@ -1,5 +1,12 @@
 /** What the walk on the virtual iPhone writes, and what the Mac must read in each start. */
-export const PHASES = ['setup', 'open', 'offline'] as const
+export const PHASES = [
+  'setup',
+  'open',
+  'offline',
+  'delete-one',
+  'delete-all',
+  'empty',
+] as const
 export type Phase = (typeof PHASES)[number]
 
 export const STOPS = 40
@@ -11,6 +18,10 @@ export const SAID = {
   map: 'MAP The map is open',
   day: `DAY ${DAY} is open`,
   ticket: 'END The ticket shows its letters',
+  other: 'END Only the other trip and its files stay',
+  question: 'STEP The second trip stays after a restart and a cancel',
+  gone: 'END No trip, ticket, small picture or map stays',
+  empty: 'END The phone stays empty after a restart',
 } as const
 
 const AGAIN = [SAID.map, SAID.day, SAID.stops, SAID.ticket]
@@ -18,6 +29,9 @@ const NEEDED: Readonly<Record<Phase, readonly string[]>> = {
   setup: [SAID.stops, SAID.saved],
   open: AGAIN,
   offline: [SAID.offline, ...AGAIN],
+  'delete-one': [SAID.other],
+  'delete-all': [SAID.question, SAID.gone],
+  empty: [SAID.empty],
 }
 
 /** Names the first line that is not there in its order. A good walk gives nothing. */

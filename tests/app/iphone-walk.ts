@@ -11,6 +11,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -29,8 +30,8 @@ import {
   untilAppRuns,
 } from './iphone-phone'
 import { LARGEST } from './map-streets'
-import { backupBeforeATrip } from './walk/backup'
-import { missingLine, type Phase } from './walk/lines'
+import { backupBeforeATrip, twoTrips } from './walk/backup'
+import { missingLine, type Phase, SAID } from './walk/lines'
 
 const OUT = 'app-check'
 const LIMIT = 900_000
@@ -87,8 +88,35 @@ const fileForThePage = (name: string): string => {
   return join(app, 'public', `${name}.txt`)
 }
 
+/** Plant a camera file after launch, so the start cannot remove it for the delete. */
+function checkFolders(before: boolean) {
+  const data = simctl('get_app_container', PHONE, APP, 'data').trim()
+  const photos = join(data, 'tmp', 'WKWebFileUpload-Q4s59Kpw')
+  const support = readdirSync(join(data, 'Library', 'Application Support'))
+  if (before) {
+    if (!support.includes('tickets'))
+      throw new Error('Missing tickets before the delete.')
+    mkdirSync(photos)
+    writeFileSync(join(photos, 'image.jpg'), 'camera')
+    writeFileSync(join(photos, 'keep.jpg'), 'another picture')
+    return
+  }
+  if (support.includes('tickets') || support.includes('tickets-waiting'))
+    throw new Error('A ticket folder stayed after the delete.')
+  if (
+    readdirSync(photos).join() !== 'keep.jpg' ||
+    readFileSync(join(photos, 'keep.jpg'), 'utf8') !== 'another picture'
+  )
+    throw new Error('Delete all trips must remove only the camera file.')
+  console.log(
+    'OK  The tickets and the temporary photo are gone. The other picture stays.',
+  )
+}
+
 /** Starts the app and waits for the end of the walk. */
 async function walk(name: string, phase: Phase): Promise<void> {
+  if (phase === 'delete-all')
+    rmSync(fileForThePage('seen-files'), { force: true })
   for (const part of ['map', 'day'])
     rmSync(fileForThePage(`seen-${part}`), { force: true })
   writeFileSync(fileForThePage('walk-phase'), phase)
@@ -104,6 +132,14 @@ async function walk(name: string, phase: Phase): Promise<void> {
     const path = join(OUT, `${name}-${part}.png`)
     simctl('io', PHONE, 'screenshot', path)
     return path
+  }
+  if (phase === 'delete-all') {
+    await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
+    if (log.includes('WALK ' + SAID.question)) {
+      checkFolders(true)
+      picture('question')
+      writeFileSync(fileForThePage('seen-files'), 'files')
+    }
   }
   await until(/WALK (MAP|END|FAULT)/)
   if (/WALK MAP/.test(log)) {
@@ -130,6 +166,7 @@ async function walk(name: string, phase: Phase): Promise<void> {
   for (const [, kind, text] of lines) console.log(`${name}: ${kind} ${text}`)
   const missing = missingLine(phase, log)
   if (missing) throw new Error(`"${name}" did not say: ${missing}`)
+  if (phase === 'delete-all') checkFolders(false)
   console.log(`OK  ${name}`)
 }
 
@@ -169,4 +206,13 @@ await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+simctl('uninstall', PHONE, APP)
+
+// Keep the two trips separate from the map walk and its other ticket.
+writeFileSync(page, offline)
+writeFileSync(join(copy, 'public', 'walk-backup.zip'), await twoTrips())
+simctl('install', PHONE, copy)
+await walk('17-delete-one-trip', 'delete-one')
+await walk('18-delete-all-trips', 'delete-all')
+await walk('19-no-trips-after-a-restart', 'empty')
 simctl('uninstall', PHONE, APP)
