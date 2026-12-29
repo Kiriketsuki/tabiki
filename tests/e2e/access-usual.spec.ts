@@ -992,6 +992,7 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
          writeFileSync(dir+'/'+name+'-'+width+'.log',JSON.stringify(facts))
          await page.screenshot({path:dir+'/'+key+'.png',animations:'disabled'})
          if(stage==='after')expect.soft((box.active||name==='preview-ok')&&box.middle,key+' focus').toBe(true)
+         if(stage==='after'&&name==='check-price'&&size>=200)expect.soft(box.head&&box.foot,key+' both edges').toBe(true)
        }
      }
     })
