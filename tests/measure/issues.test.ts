@@ -8,6 +8,7 @@ const finding: Finding = {
   screen: 'ae3030f8ae3030f8',
   seed: 559,
   path: [4, 2],
+  words: ['Edit trip', 'Type words'],
   run: 1234,
   trace: 4567,
   picture: 4567,
@@ -26,6 +27,18 @@ function issue(number: number, sample = finding): Issue {
 void test('a fault owns one issue across seeds, repairs and a return', () => {
   const next = { ...finding, seed: 27, run: 2345 }
   equal(ticket(finding).fingerprint, ticket(next).fingerprint)
+  equal(
+    ticket(finding).body.includes('Import sample, Edit trip, Type words'),
+    true,
+  )
+  equal(
+    ticket({ ...finding, name: 'early-save' }).title.includes('before Save'),
+    true,
+  )
+  equal(
+    ticket({ ...finding, name: 'overflow' }).title.includes('sideways'),
+    true,
+  )
   notEqual(
     ticket(finding).fingerprint,
     ticket({ ...next, name: 'dead-end' }).fingerprint,
@@ -82,4 +95,8 @@ void test('a number has one fingerprint and a report cannot supply links or mark
   throws(() => ticket({ ...metric, trace: -3 }))
   throws(() => ticket({ ...finding, seed: Number.NaN }))
   throws(() => ticket({ ...finding, screen: 'bad link' }))
+  throws(() => ticket({ ...finding, words: ['Edit trip'] }))
+  throws(() =>
+    ticket({ ...finding, words: ['Edit trip', '[link](https://example.org)'] }),
+  )
 })

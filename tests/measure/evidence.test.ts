@@ -1,6 +1,7 @@
 import { deepStrictEqual, equal, throws } from 'node:assert/strict'
 import { test } from 'node:test'
-import { numbers, walk } from './evidence.ts'
+import { faults } from '../../tools/explorer/walk.ts'
+import { numbers, walk, type Drill } from './evidence.ts'
 import { ticket, type Issue } from './issues.ts'
 
 const proof = { run: 28, trace: 30, picture: 31 }
@@ -8,37 +9,61 @@ const replay = {
   engine: 'playwright',
   seed: 559,
   path: [1],
+  words: ['Edit trip'],
+  trace: '1'.repeat(32),
   screen: 'a'.repeat(16),
   fault: 'missing-name',
   stage: 'complete',
 } as const
 
-void test('a replay on another screen or without a repair cannot close the drill', () => {
-  const trial = { ...replay, engine: 'chromium' } as const
-  const repaired = { ...replay, fault: undefined }
-  const planted = { trial, replay, repaired }
+void test('only seven different faults with real repeats and repairs can close the drill', () => {
+  const trial = {
+    ...replay,
+    engine: 'chromium',
+    trace: '2'.repeat(32),
+  } as const
+  const repaired = { ...replay, trace: '3'.repeat(32), fault: undefined }
+  const drills = faults.map((fault) => ({
+    trial: { ...trial, fault },
+    replay: { ...replay, fault },
+    repaired,
+  }))
   const record = {
     seed: 559,
     replay,
     runs: { chromium: trial },
     confirmedBy: 'chromium',
-    planted,
+    drills,
   } as const
-  equal(walk(record, proof)?.kind, 'drill')
+  const drill = walk(record, proof)
+  equal(drill?.kind, 'drill')
+  equal(drill?.name, 'missing-name')
+  deepStrictEqual(drill?.words, ['Edit trip'])
+  throws(() => walk({ ...record, drills: drills.slice(1) }, proof))
+  const last = drills.at(-1)!
+  const replace = (entry: Drill) =>
+    walk({ ...record, drills: [...drills.slice(0, -1), entry] }, proof)
+  throws(() => replace(drills[0]))
+  throws(() => replace({ ...last, repaired: { ...repaired, path: [0] } }))
+  throws(() => replace({ ...last, repaired: { ...repaired, stage: 'walk' } }))
   throws(() =>
-    walk({ ...record, planted: { ...planted, repaired: replay } }, proof),
+    replace({ ...last, repaired: { ...repaired, trace: replay.trace } }),
   )
   throws(() =>
-    walk(
-      {
-        ...record,
-        planted: { ...planted, repaired: { ...repaired, path: [0] } },
-      },
-      proof,
-    ),
+    replace({ ...last, replay: { ...last.replay, fault: 'dead-end' } }),
   )
-  const sample = { ...record, planted: undefined }
+  throws(() =>
+    replace({ ...last, replay: { ...last.replay, screen: 'b'.repeat(16) } }),
+  )
+  const sample = { ...record, drills: [] }
   equal(walk(sample, proof)?.kind, 'walk')
+  throws(() =>
+    walk({ ...sample, replay: { ...replay, words: ['Save'] } }, proof),
+  )
+  throws(() =>
+    walk({ ...sample, replay: { ...replay, trace: trial.trace } }, proof),
+  )
+  throws(() => walk({ ...sample, confirmedBy: 'blood' }, proof))
   throws(() =>
     walk({ ...sample, replay: { ...replay, screen: '0'.repeat(16) } }, proof),
   )

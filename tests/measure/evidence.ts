@@ -1,45 +1,74 @@
 import { equal, ok } from 'node:assert/strict'
+import { confirmDrill } from '../../tools/explorer/report.ts'
 import {
+  checkWords,
+  faults,
   repeat,
-  samePath,
   type Engine,
   type Trip,
 } from '../../tools/explorer/walk.ts'
 import { own, ticket, type Finding, type Issue } from './issues.ts'
 
 type Proof = Pick<Finding, 'run' | 'trace' | 'picture'>
-type Visit = Trip & { stage: string }
+type Visit = Trip & { stage: string; trace: string }
+export type Drill = { trial: Visit; replay: Visit; repaired: Visit }
 type Summary = {
   seed: number
   confirmedBy: Engine | null
   replay: Visit
   runs: Partial<Record<Engine, Visit | null>>
-  planted?: { trial: Visit; replay: Visit; repaired: Visit }
+  drills: Drill[]
 }
 
 export function walk(data: Summary, proof: Proof): Finding | undefined {
-  const { planted, confirmedBy, seed } = data
-  if (!planted && !confirmedBy) return
-  const first = planted?.trial ?? (confirmedBy && data.runs[confirmedBy])
-  const replay = planted?.replay ?? data.replay
-  ok(first?.stage === 'complete' && replay.stage === 'complete')
-  ok(replay.fault && repeat(first, replay) && replay.seed === seed)
-  if (planted) {
-    const { repaired } = planted
-    equal(replay.fault, 'missing-name')
-    ok(
-      repaired.stage === 'complete' &&
-        !repaired.fault &&
-        samePath(first, repaired),
-    )
+  const { drills, confirmedBy, seed } = data
+  ok(Array.isArray(drills))
+  function check(...visits: Visit[]) {
+    for (const v of visits) {
+      equal(v.stage, 'complete')
+      equal(v.seed, seed)
+      ok(['chromium', 'blood', 'playwright'].includes(v.engine))
+      ok(typeof v.trace === 'string' && /^[a-f0-9]{32}$/.test(v.trace))
+      ok(typeof v.screen === 'string' && /^[a-f0-9]{16}$/.test(v.screen))
+      ok(
+        Array.isArray(v.path) &&
+          v.path.length <= 16 &&
+          v.path.every(
+            (id) => Number.isSafeInteger(id) && id >= 0 && id < 10000,
+          ) &&
+          checkWords(v.words, v.path.length),
+      )
+    }
+    equal(new Set(visits.map((v) => v.trace)).size, visits.length)
   }
+  let replay: Visit
+  if (drills.length) {
+    equal(drills.length, faults.length)
+    for (const fault of faults) {
+      const entry = drills.find((d) => d.trial.fault === fault)
+      ok(entry)
+      check(entry.trial, entry.replay, entry.repaired)
+      confirmDrill(fault, entry.trial, entry.replay, entry.repaired)
+    }
+    // The drill exercises one issue from creation through closure, even with seven checks.
+    replay = drills.find((d) => d.trial.fault === 'missing-name')!.replay
+  } else {
+    if (confirmedBy === null) return
+    const first = data.runs[confirmedBy]
+    ok(first && first.engine === confirmedBy)
+    replay = data.replay
+    check(first, replay)
+    ok(repeat(first, replay))
+  }
+  ok(replay.fault && faults.includes(replay.fault))
   return {
     ...proof,
     seed,
-    kind: planted ? 'drill' : 'walk',
+    kind: drills.length ? 'drill' : 'walk',
     name: replay.fault,
     screen: replay.screen,
     path: replay.path,
+    words: replay.words,
   }
 }
 

@@ -1,5 +1,6 @@
 import { ok } from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { checkWords, descriptions } from '../../tools/explorer/walk.ts'
 
 export type Finding = {
   kind: 'walk' | 'metric' | 'drill'
@@ -10,6 +11,7 @@ export type Finding = {
   picture: number
   screen?: string
   path?: readonly number[]
+  words?: readonly string[]
   value?: number
   limit?: number
   unit?: string
@@ -23,14 +25,6 @@ export type Issue = {
   user: { login: string; type: string } | null
   labels: { name: string }[]
   pull_request?: unknown
-}
-
-const descriptions = {
-  'page-error': 'The page reports an error',
-  'dead-end': 'The page has no way on',
-  'lost-words': 'Words go away without a question',
-  'slow-step': 'A step takes more than five seconds',
-  'missing-name': 'A control has no name',
 }
 
 const repo = 'https://github.com/Kiriketsuki/tabiki'
@@ -67,6 +61,7 @@ export function ticket(f: Finding) {
         f.path.length <= 16 &&
         f.path.every((v) => Number.isSafeInteger(v) && v >= 0 && v < 10000),
     )
+    ok(checkWords(f.words, f.path.length))
     const drill = f.kind === 'drill'
     if (drill) ok(f.name === 'missing-name')
     key = drill ? 'drill/missing-name' : 'walk/' + f.name + '/' + f.screen
@@ -77,6 +72,8 @@ export function ticket(f: Finding) {
     step =
       'Run **Explore Tabiki** with this seed' +
       (drill ? ' and the drill' : '') +
+      '.\n\n' +
+      ['Import sample', ...f.words].join(', ') +
       '.\n\nThe control numbers in order are ' +
       (f.path.join(', ') || 'none') +
       '.'
@@ -101,7 +98,7 @@ export function ticket(f: Finding) {
     f.kind === 'metric'
       ? 'Find each browser in the traces and the pictures folder.'
       : f.kind === 'drill'
-        ? 'See the check and repaired folders.'
+        ? 'See the `check-missing-name` and `repaired-missing-name` folders.'
         : 'See the replay folder.',
     'The fingerprint is `' + fingerprint + '`.',
     ...(f.kind === 'metric'
