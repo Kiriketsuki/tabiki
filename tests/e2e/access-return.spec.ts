@@ -1,18 +1,104 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { test, expect } from '@playwright/test'
-import { phone } from '@test/helpers/filled-trip'
-import { stubNetwork } from '@test/helpers/real-database'
+/** Check the open screen in both themes before moving on to the next one. */
+import { expect, test, type Locator } from '@playwright/test'
+import { faultsInBothThemes } from '@test/helpers/accessibility'
+import {
+  booking,
+  fillPhone,
+  flight,
+  phone,
+  trip,
+} from '@test/helpers/filled-trip'
+import { previewSample, stubNetwork } from '@test/helpers/real-database'
 
-test.use({...phone, viewport:{width:414,height:896},reducedMotion:'reduce'})
-test.describe.configure({retries:0,timeout:100_000})
-mkdirSync('pictures/return',{recursive:true})
-for(const way of ['tap','click','key'] as const){
-test('the position of the link after '+way, async({page})=>{
+test.use({ ...phone, reducedMotion: 'reduce' })
+
+test('the first version left the licence link below the bar', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const faults: string[] = []
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' }).first()
+  const check = (screen: string, ready: Locator) =>
+    test.step(screen, async () => {
+      await expect(ready).toBeVisible()
+      faults.push(...(await faultsInBothThemes(page, screen)))
+    })
+
   await stubNetwork(page)
+  await page.goto('/')
+  await check('no trips', page.getByText('No trips yet.'))
+  await page.goto('/import')
+  await check('import', button('Choose a file'))
+  await button('Text').click()
+  await check('import of a text', page.locator('textarea').first())
+
+  await fillPhone(page)
+  await check('settings', button('Restore'))
+  await page.goto('/')
+  await check('trips', page.locator('.field-journal__row').first())
+  await previewSample(page, (_name, text) =>
+    text.replaceAll('Arrive in Lisbon', 'Land in Lisbon'),
+  )
+  await check('preview', button('Import'))
+  await button('Import').click()
+  await check('compare trips', button('Save this trip'))
+
+  await page.goto(trip + '/today')
+  await check('today', page.locator('.today-next'))
+  await page.goto(trip)
+  await check('plan', page.locator('.open-day__stops button').first())
+  // The window tests check the popups and their focus in both themes.
+  await page.getByRole('tab', { name: 'bookings' }).click()
+  await check('bookings', page.locator('.bookings-tab__row').first())
+  await page.goto(booking(flight))
+  await check('booking', button('Edit'))
+  await expect(page.locator('.booking-times')).toMatchAriaSnapshot(`
+    - term: Departure
+    - definition: Sun 9 May, 23:50
+    - term: Arrival
+    - definition: Mon 10 May, 09:10
+  `)
+  await page.goto(booking('new'))
+  await check('new booking', button(/^Save/))
+  await page.goto(trip + '?sheet=budget')
+  await check('budget', button('Change'))
+  await button('Change').click()
+  await check('budget form', button('Save budget'))
+
+  await page.goto(trip + '/share')
+  await check('share', page.getByRole('heading', { level: 1 }))
+  await page.goto('/s')
+  await check('shared link', page.getByRole('heading', { level: 1 }))
+  await page.goto('/open-file')
+  await check('file from another app', page.getByRole('heading', { level: 1 }))
+  await page.goto('/privacy.html')
+  await check('privacy', page.getByRole('heading', { level: 1 }))
+
+  await page.goto(trip)
+  await button('By hour').click()
+  await check('by hour', page.locator('.plan-hour-column').first())
+  await button('Whole trip').click()
+  await check('whole trip', page.locator('.plan-trip-overview'))
+  await button('By day').click()
+  await button('Find a place').click()
+  const tools = page.getByRole('region', { name: 'Find a place' })
+  await tools.getByText('Stops and ways', { exact: true }).press('Enter')
+  await check('map tools', tools.getByRole('list', { name: 'Stops and ways' }))
+
+  // Use a small list like the two files inside the phone app.
+  // Start the app as usual. Only Settings needs the parts of the phone.
   await page.goto('/')
   const settings = page.getByRole('link', { name: 'Settings' })
   await expect(settings).toBeVisible()
   await page.evaluate(() => {
+    const answer = new Promise((resolve) => {
+      window.addEventListener(
+        'backup-ready',
+        () => resolve({ wasRestored: false, copy: 'at-apple' }),
+        { once: true },
+      )
+    })
     Object.assign(window, {
       androidBridge: {},
       Capacitor: {
@@ -23,8 +109,7 @@ test('the position of the link after '+way, async({page})=>{
             methods: [{ name: 'state', rtype: 'promise' }],
           },
         ],
-        nativePromise: () =>
-          Promise.resolve({ wasRestored: false, copy: 'possible' }),
+        nativePromise: () => answer,
       },
     })
   })
@@ -40,59 +125,59 @@ test('the position of the link after '+way, async({page})=>{
       },
     })
   })
-
-  await page.evaluate(()=>{
-    document.documentElement.style.fontSize='312%'
-    const main=document.querySelector('main')!
-    main.style.setProperty('overflow-anchor','none')
+  await settings.press('Enter')
+  const licences = page.getByRole('link', { name: 'Open source licences' })
+  await licences.press('Enter')
+  const back = button('Back to Settings')
+  await expect(back).toBeFocused()
+  const search = page.getByRole('searchbox', { name: 'Find a part or licence' })
+  await expect(search).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(search).toBeFocused()
+  const part = page.locator('summary').filter({ hasText: phonePart })
+  await part.press('Enter')
+  await check(
+    'open source licences',
+    page.getByText('Terms of the sample licence'),
+  )
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '312%'
   })
-  const frame=()=>page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
-  const click=async(button:typeof settings)=>{
-    if(way==='key')await button.press('Enter')
-    else if(way==='tap')await button.tap()
-    else await button.click()
-  }
-  await click(settings)
-  const link=page.getByRole('link',{name:'Open source licences'})
-  const back=page.getByRole('button',{name:'Back to Settings'})
-  const select=async(repair:boolean,log:unknown[])=>{
-    await click(link)
-    await expect(back).toBeFocused()
-    await page.getByRole('searchbox',{name:'Find a part or licence'}).waitFor()
-    await frame()
-    await click(back)
-    await expect(link).toBeFocused()
-    await link.evaluate((e,keep)=>{if(!keep)e.removeAttribute('data-follow-focus')},repair)
-    const metrics=async(phase:string)=>{
-      const m=await link.evaluate((e,phase)=>{
-        const box=e.getBoundingClientRect()
-        const main=e.closest('main')!
-        const title=document.querySelector('#backup-title')!
-        const sheet=document.querySelector('.settings')!
-        return {phase,active:e===document.activeElement,keyboard:e.matches(':focus-visible'),follow:e.hasAttribute('data-follow-focus'),top:Math.round(box.top),h:Math.round(box.height),
-        view:[main.clientHeight,main.scrollHeight,Math.round(main.scrollTop)],sheet:Math.round(sheet.getBoundingClientRect().height),title:Math.round(title.getBoundingClientRect().height),
-        hit:e.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)),
-        phoneText:document.body.innerText.includes('If the backup of your phone')}
-      },phase)
-      log.push({repair,...m})
-    }
-    await metrics('return')
-    await frame()
-    await page.evaluate(()=>document.fonts.ready.then(()=>undefined))
-    await frame()
-    await metrics('ready')
-    await page.locator('#backup-title').evaluate(h=>{h.style.paddingBlockEnd='120vh'})
-    await metrics('note')
-    await frame()
-    await metrics('paint')
-    await page.waitForTimeout(500)
-    await metrics('after')
-    await page.screenshot({path:'pictures/return/'+way+'-'+repair+'.png'})
-  }
-  const rows:unknown[]=[]
-  for(const yes of [false,true]){
-    await select(yes,rows)
-    writeFileSync('pictures/return/'+way+'.json',JSON.stringify(rows))
-  }
+  await expect(part).toBeFocused()
+  await expect(part).toBeInViewport({ ratio: 0.5 })
+  await search.focus()
+  await page.keyboard.press('Tab')
+  await expect(part).toBeFocused()
+  await expect(part).toBeInViewport({ ratio: 0.5 })
+  await back.press('Enter')
+  await expect(licences).toBeFocused()
+  await expect(licences).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(back).toBeFocused()
+  await page.goBack()
+  await expect(licences).toBeFocused()
+
+  // On the iPhone the backup note can arrive after a tap on Back.
+  await licences.tap()
+  await back.tap()
+  await expect(licences).toBeFocused()
+  await expect(licences).toBeInViewport({ ratio: 1 })
+  // Recreate the link before Settings asked to keep it in view.
+  await licences.evaluate((link) => link.removeAttribute('data-follow-focus'))
+  await page.locator('main').evaluate(async (main) => {
+    // Wait for focus to settle. WebKit does not keep the scroll anchor.
+    main.style.setProperty('overflow-anchor', 'none')
+    await document.fonts.ready
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done())),
+    )
+    window.dispatchEvent(new Event('backup-ready'))
+  })
+  await expect(page.getByText(/If the backup of your iPhone/)).toBeVisible()
+  await expect(licences).not.toBeInViewport()
+  await page.screenshot({path:'pictures/return/before.png'})
+  await expect(licences).toBeFocused()
+
+  expect(faults).toEqual([])
 })
-}
