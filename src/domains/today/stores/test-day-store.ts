@@ -1,3 +1,4 @@
+import { readTripNote, writeTripNote } from '@/shared/phone-choices'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { setClockOffset } from '@/shared/clock'
@@ -79,7 +80,7 @@ export const useTestDayStore = defineStore('test-day', () => {
 
 function readText(): string | null {
   try {
-    return localStorage.getItem(TEST_DAY_KEY)
+    return readTripNote(TEST_DAY_KEY)
   } catch {
     return null
   }
@@ -88,8 +89,7 @@ function readText(): string | null {
 /** A private window can refuse the storage. The test then ends at a restart. */
 function writeText(text: string | undefined): void {
   try {
-    if (text === undefined) localStorage.removeItem(TEST_DAY_KEY)
-    else localStorage.setItem(TEST_DAY_KEY, text)
+    writeTripNote(TEST_DAY_KEY, text)
   } catch {
     // The clock of this window already has the new time.
   }

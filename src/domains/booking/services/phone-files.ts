@@ -28,7 +28,7 @@ export interface TripFiles {
   list(): Promise<{ readonly paths: readonly string[] }>
   /** Removes only the temporary photos of the camera. */
   clearCamera(): Promise<void>
-  deleteAll(): Promise<void>
+  deleteAll(call?: { readonly retiredOnly: true }): Promise<void>
 }
 
 interface ReportFile {

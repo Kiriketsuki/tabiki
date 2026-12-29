@@ -5,7 +5,7 @@ import type { TripDatabase } from '@/shared/db/PhoneSqliteAdapter'
 const toSqlite = (value: string | number | null): SQLInputValue =>
   Number.isInteger(value) ? BigInt(value as number) : value
 
-/** Stands in for the native part of the phone app, with the same three commands. */
+/** Stands in for the native part of the phone app. */
 export function fakeTripDatabase(path: string): TripDatabase {
   let connection: DatabaseSync | undefined
   const close = () => {
@@ -34,6 +34,9 @@ export function fakeTripDatabase(path: string): TripDatabase {
           rows: rows as unknown as Array<Array<string | number | null>>,
         })
       })
+    },
+    checked() {
+      return Promise.resolve()
     },
     delete() {
       close()

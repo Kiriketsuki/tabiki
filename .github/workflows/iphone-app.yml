@@ -101,6 +101,11 @@ jobs:
           swiftc ios/App/App/SaveDialog.swift tests/app/SaveDialogTest.swift -o "$RUNNER_TEMP/save-dialog"
           "$RUNNER_TEMP/save-dialog"
 
+      - name: Check the trip files after a restart
+        run: |
+          swiftc ios/App/App/TripRemoval.swift tests/app/TripRemovalTest.swift -o "$RUNNER_TEMP/trip-removal"
+          "$RUNNER_TEMP/trip-removal"
+
       # The project file has no name. It comes from capacitor.config.ts.
       - name: Build the app
         run: |

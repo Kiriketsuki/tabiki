@@ -20,6 +20,7 @@ import {
 import { leaveCalls } from './android-late-calls'
 import { answerOf, atOnce, becomeRoot, hasHalfSave } from './android-root'
 import { takePicture } from './android-windows'
+import { startDatabasePage } from './database/android-page'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -156,9 +157,8 @@ try {
     {
       async start(onLine) {
         const tabiki = await pageAgain()
-        tabiki.on('console', (message) => onLine(message.text()))
-        // The page saves without an end, so nobody waits for it.
-        void tabiki.evaluate(testPage).catch(() => undefined)
+        expect(pathOf(tabiki)).toBe('/')
+        await startDatabasePage(tabiki, testPage, onLine)
       },
       hasHalfSave,
     },

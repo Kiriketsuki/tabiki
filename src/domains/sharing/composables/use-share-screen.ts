@@ -48,6 +48,11 @@ const messageOf = (error: unknown): string =>
 function problemOf(result: PublishResult, isStop: boolean): string {
   switch (result.kind) {
     case 'waiting':
+      if (
+        result.reason === 'still-signed-in' ||
+        result.reason === 'phone-choice'
+      )
+        return new ShareStoreError(result.reason).message
       // The status already says in plain words that the stop waits.
       return isStop ? '' : WAITING
     case 'check-lines':
@@ -238,7 +243,12 @@ export function useShareScreen(
       isStillOpen &&
       (result.kind === 'newer' ||
         (askToReplace.value && result.kind === 'check-lines'))
-    const isOver = result.kind === 'waiting' && now !== null && !isWaiting(now)
+    const isOver =
+      result.kind === 'waiting' &&
+      result.reason !== 'still-signed-in' &&
+      result.reason !== 'phone-choice' &&
+      now !== null &&
+      !isWaiting(now)
     problem.value = isOver ? '' : problemOf(result, isStop)
   }
 
@@ -313,7 +323,9 @@ export function useShareScreen(
 
   const signIn = (email: string, password: string) =>
     run(async () => {
-      sessions.save(await store.signIn(email, password))
+      const next = store.signIn(email, password)
+      if (sessions.change) await sessions.change(next)
+      else sessions.save(await next)
       await show(await publisher.resume(tripId))
     })
 

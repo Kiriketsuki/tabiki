@@ -39,6 +39,22 @@ export interface SavedMap {
 
 const storageKey = (trip: string) => MAP_PREFIX + trip
 const prefix = (trip: string) => 'tabiki-map-' + encodeURIComponent(trip) + ':'
+
+/** Accept only the exact spelling used for a saved map or an interrupted download. */
+export function tripOfMapCache(name: string): string | undefined {
+  const parts =
+    /^tabiki-map-([^:]+):([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(
+      name,
+    )
+  if (!parts) return
+  try {
+    const id = decodeURIComponent(parts[1])
+    if (prefix(id) + parts[2] === name) return id
+  } catch {
+    // Another cache can contain an incomplete percent escape.
+  }
+}
+
 const localKey = (key: string) => cacheKey('/__map/' + key)
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 
@@ -207,14 +223,20 @@ export function hasMapRecord(trip: string) {
 }
 
 // Unlike removing a single map, deleting the trip also removes interrupted saves.
-export async function forgetTripMap(trip: string) {
+export async function forgetTripMap(trip: string, savedOnly = false) {
+  await forgetMapTiles(trip, savedOnly)
+  forgetWalks(trip)
+}
+
+/** A phone short of space can drop tiles and still keep the walking times. */
+export async function forgetMapTiles(trip: string, savedOnly = true) {
   if (globalThis.caches) {
     for (const name of await caches.keys()) {
-      if (name.startsWith(prefix(trip))) await caches.delete(name)
+      if (!name.startsWith(prefix(trip))) continue
+      if (!savedOnly || tripOfMapCache(name) === trip) await caches.delete(name)
     }
   }
   localStorage.removeItem(storageKey(trip))
-  forgetWalks(trip)
 }
 
 export function saveMap(

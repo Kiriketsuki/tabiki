@@ -121,9 +121,11 @@ jobs:
         run: |
           sources=android/app/src/main/java/app/tabiki/shell
           javac -d "$RUNNER_TEMP" "$sources/WorkLine.java" "$sources/ScreenLock.java" \
+            "$sources/TripRemoval.java" tests/app/TripRemovalTest.java \
             tests/app/WorkLineTest.java tests/app/ScreenLockTest.java
           java -cp "$RUNNER_TEMP" app.tabiki.shell.WorkLineTest
           java -cp "$RUNNER_TEMP" app.tabiki.shell.ScreenLockTest
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.TripRemovalTest
 
       - name: Build the app
         working-directory: android

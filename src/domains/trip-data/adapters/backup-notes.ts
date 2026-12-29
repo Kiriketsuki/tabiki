@@ -1,3 +1,4 @@
+import { readTripNote, writeTripNote } from '@/shared/phone-choices'
 import { isPhoneApp } from '@/shared/phone-app'
 
 const key = 'tabiki.lastBackup'
@@ -11,7 +12,9 @@ export function forgetUnconfirmedBackup() {
     const date = localStorage.getItem(key)
     if (date && date === localStorage.getItem(confirmed)) return
     for (const note of [key, contentsKey, confirmed]) {
-      if (localStorage.getItem(note) !== null) localStorage.removeItem(note)
+      if (note === contentsKey) writeTripNote(contentsKey)
+      else if (localStorage.getItem(note) !== null)
+        localStorage.removeItem(note)
     }
   } catch {
     // Storage can be unavailable on the recovery page.
@@ -47,7 +50,7 @@ const isSavedTrip = (value: unknown): value is SavedTrip => {
 export function lastContents(): readonly SavedTrip[] | null {
   try {
     if (isPhoneApp() && lastBackup() === null) return null
-    const saved: unknown = JSON.parse(localStorage.getItem(contentsKey) ?? '')
+    const saved: unknown = JSON.parse(readTripNote(contentsKey) ?? '')
     return Array.isArray(saved) && saved.every(isSavedTrip) ? saved : null
   } catch {
     return null
@@ -62,12 +65,12 @@ export function rememberBackup(
 ) {
   try {
     if (saved) {
-      localStorage.removeItem(contentsKey)
+      writeTripNote(contentsKey)
       localStorage.setItem(confirmed, date)
     }
     localStorage.setItem(key, date)
     // Without a list, the list of an older backup must go away too.
-    localStorage.setItem(contentsKey, JSON.stringify(trips))
+    writeTripNote(contentsKey, JSON.stringify(trips))
   } catch {
     // The device can still save a file when the browser blocks local storage.
   }
