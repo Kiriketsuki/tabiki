@@ -1,6 +1,7 @@
 import { readonly, ref } from 'vue'
 import { never, requestLock } from '@/shared/page-away'
 import { isPhoneApp } from '@/shared/phone-app'
+import { ensureWorkerPlannerFiles } from '@/shared/planner-files'
 
 const WINDOW = 'tabiki:window'
 const RELOADED = 'tabiki:update-reload'
@@ -114,7 +115,8 @@ function onReturn() {
   else register()
 }
 
-function activate(worker: ServiceWorker): Promise<boolean> {
+async function activate(worker: ServiceWorker): Promise<boolean> {
+  if (!(await ensureWorkerPlannerFiles(worker))) return false
   const sw = navigator.serviceWorker
   return new Promise((resolve) => {
     function finish() {

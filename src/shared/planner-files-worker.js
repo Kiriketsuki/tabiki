@@ -90,12 +90,27 @@ self.addEventListener('activate', (event) =>
   event.waitUntil(cleanPlannerFiles()),
 )
 
+async function ensurePlannerFilesReady() {
+  if (!(await holdsAnyPlannerFiles())) return true
+  await loadMissingPlannerFiles()
+  const cache = await caches.open(PLANNER_CACHE)
+  const found = await Promise.all(
+    PLANNER_FILES.map((file) => cache.match(file)),
+  )
+  return found.every(Boolean)
+}
+
 self.addEventListener('message', (event) => {
-  if (event.data?.type !== 'KEEP_PLANNER_FILES') return
+  const type = event.data?.type
+  if (type !== 'KEEP_PLANNER_FILES' && type !== 'ENSURE_PLANNER_FILES') return
   const port = event.ports?.[0]
+  const work =
+    type === 'ENSURE_PLANNER_FILES'
+      ? ensurePlannerFilesReady()
+      : loadMissingPlannerFiles().then(() => true)
   event.waitUntil(
-    loadMissingPlannerFiles()
-      .then(() => port?.postMessage({ ok: true }))
+    work
+      .then((ok) => port?.postMessage({ ok }))
       .catch(() => port?.postMessage({ ok: false })),
   )
 })

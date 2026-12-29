@@ -5,6 +5,7 @@ import { cacheKey } from '@/shared/cache-key'
 
 describe('Issue 452 & 644: planner-files and load-places cacheKey', () => {
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     vi.resetModules()
@@ -78,5 +79,102 @@ describe('Issue 452 & 644: planner-files and load-places cacheKey', () => {
     expect(cacheKey('/__tabiki-planner__')).toBe(
       'https://tabiki.local/__tabiki-planner__',
     )
+  })
+
+  it('checks both active and waiting workers via reply ports and blocks activation when a waiting file fails', async () => {
+    vi.stubEnv('DEV', false)
+    vi.stubGlobal('location', new URL('https://tabiki.app/'))
+    const store = new Map<string, Map<string, Response>>()
+    const openCache = (name: string) => {
+      let bucket = store.get(name)
+      if (!bucket) {
+        bucket = new Map()
+        store.set(name, bucket)
+      }
+      return Promise.resolve({
+        match: (key: string) => Promise.resolve(bucket.get(key)?.clone()),
+        put: (key: string, value: Response) => {
+          bucket.set(key, value)
+          return Promise.resolve()
+        },
+        keys: () =>
+          Promise.resolve(
+            [...bucket.keys()].map((url) => ({
+              url: new URL(url, 'https://tabiki.app').href,
+            })),
+          ),
+      })
+    }
+    vi.stubGlobal('caches', {
+      open: openCache,
+      keys: () => Promise.resolve([...store.keys()]),
+    })
+
+    const v1Files = [
+      '/assets/places-v1.js',
+      '/assets/ImportView-v1.js',
+      '/assets/backup-service-v1.js',
+    ]
+    const v2Files = [
+      '/assets/places-v2.js',
+      '/assets/ImportView-v2.js',
+      '/assets/backup-service-v2.js',
+    ]
+    let v2BackupAvailable = false
+
+    const makeFakeWorker = (files: readonly string[]) =>
+      ({
+        postMessage(
+          data: { type?: string },
+          transfer?: readonly MessagePort[],
+        ) {
+          const port = transfer?.[0]
+          void (async () => {
+            try {
+              const cache = await openCache('tabiki-planner-files')
+              for (const file of files) {
+                if (file.includes('backup-service-v2') && !v2BackupAvailable) {
+                  throw new Error('network failed')
+                }
+                await cache.put(file, new Response('export {}'))
+              }
+              port?.postMessage({ ok: true })
+            } catch {
+              port?.postMessage({ ok: false })
+            }
+          })()
+        },
+      }) as unknown as ServiceWorker
+
+    const activeWorker = makeFakeWorker(v1Files)
+    const waitingWorker = makeFakeWorker(v2Files)
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        controller: activeWorker,
+        getRegistration: () =>
+          Promise.resolve({
+            active: activeWorker,
+            waiting: waitingWorker,
+            installing: null,
+          }),
+      },
+    })
+
+    const { keepPlannerFiles, ensureWorkerPlannerFiles } =
+      await import('@/shared/planner-files')
+
+    // Reader starts their first trip while V2 waits; V2's backup file fails.
+    expect(await keepPlannerFiles()).toBe(false)
+    // Waiting worker must not activate with only 2 of 3 files.
+    expect(await ensureWorkerPlannerFiles(waitingWorker)).toBe(false)
+
+    // Once V2's third file becomes available, activation succeeds with all 3 files.
+    v2BackupAvailable = true
+    expect(await ensureWorkerPlannerFiles(waitingWorker)).toBe(true)
+    const plannerCache = store.get('tabiki-planner-files')
+    expect(plannerCache).toBeDefined()
+    for (const file of v2Files) {
+      expect(plannerCache?.has(file)).toBe(true)
+    }
   })
 })

@@ -33,10 +33,13 @@ async function markPlanner(): Promise<void> {
   }
 }
 
-function askWorker(worker: ServiceWorker): Promise<boolean> {
+function askWorker(
+  worker: ServiceWorker,
+  type: 'KEEP_PLANNER_FILES' | 'ENSURE_PLANNER_FILES',
+): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof MessageChannel === 'undefined') {
-      worker.postMessage({ type: 'KEEP_PLANNER_FILES' })
+      worker.postMessage({ type })
       resolve(true)
       return
     }
@@ -47,7 +50,7 @@ function askWorker(worker: ServiceWorker): Promise<boolean> {
       resolve(event.data?.ok === true)
     }
     try {
-      worker.postMessage({ type: 'KEEP_PLANNER_FILES' }, [channel.port2])
+      worker.postMessage({ type }, [channel.port2])
     } catch {
       clearTimeout(timeout)
       resolve(false)
@@ -76,15 +79,22 @@ async function cacheAllPlannerFiles(): Promise<boolean> {
   if (typeof navigator === 'undefined' || !navigator.serviceWorker) return true
   try {
     const registration = await navigator.serviceWorker.getRegistration()
-    for (const next of [registration?.installing, registration?.waiting]) {
-      next?.postMessage({ type: 'KEEP_PLANNER_FILES' })
-    }
     const active = registration?.active ?? navigator.serviceWorker.controller
-    if (!active) {
+    const targets = [
+      ...new Set(
+        [active, registration?.waiting, registration?.installing].filter(
+          (worker): worker is ServiceWorker => Boolean(worker),
+        ),
+      ),
+    ]
+    if (targets.length === 0) {
       scheduleRetryOnOnline()
       return false
     }
-    const ok = await askWorker(active)
+    const results = await Promise.all(
+      targets.map((worker) => askWorker(worker, 'KEEP_PLANNER_FILES')),
+    )
+    const ok = results.every(Boolean)
     if (!ok) scheduleRetryOnOnline()
     return ok
   } catch (reason) {
@@ -92,6 +102,18 @@ async function cacheAllPlannerFiles(): Promise<boolean> {
     scheduleRetryOnOnline()
     return false
   }
+}
+
+/**
+ * Confirms that a waiting worker has every planner-only file cached before
+ * activating it on a planner phone. Reader phones pass immediately.
+ */
+export async function ensureWorkerPlannerFiles(
+  worker: ServiceWorker,
+): Promise<boolean> {
+  if (isBuiltIn()) return true
+  if (!(await hasPlannerMarker())) return true
+  return askWorker(worker, 'ENSURE_PLANNER_FILES')
 }
 
 /**
