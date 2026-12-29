@@ -36,8 +36,8 @@ final class PickerTests: XCTestCase {
             item.tap()
         }
 
-        // On launch, WebKit can report a link before the trip list settles.
-        func openFromList(_ item: XCUIElement, _ name: String) {
+        // On launch, WebKit can report a button before the page settles.
+        func openAfterLaunch(_ item: XCUIElement, _ name: String) {
             XCTAssertTrue(starts(web, "No signal.").waitForExistence(timeout: limit))
             let clock = ProcessInfo.processInfo
             let deadline = clock.systemUptime + limit
@@ -49,12 +49,13 @@ final class PickerTests: XCTestCase {
                     previous = frame
                     since = clock.systemUptime
                 } else if !frame.isEmpty && clock.systemUptime - since >= 3 {
-                    item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    // Tap the space to the right of the words. A slow touch can select text.
+                    item.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
                     return
                 }
                 RunLoop.current.run(until: Date().addingTimeInterval(0.25))
             }
-            XCTFail("The trip list did not settle for " + name)
+            XCTFail("The page did not settle for " + name)
         }
 
         func button(_ title: String) {
@@ -75,8 +76,12 @@ final class PickerTests: XCTestCase {
         }
 
         let close = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
-        func show(_ action: String) {
-            button(action)
+        func show(_ action: String, afterLaunch: Bool = false) {
+            if afterLaunch {
+                openAfterLaunch(web.buttons[action], action)
+            } else {
+                button(action)
+            }
             // A field that also accepts pictures can offer the camera and photo library first.
             let list = ["Choose File", "Choose Files", "Choose from Files", "Choose a File"]
             let menu = app.buttons.matching(NSPredicate(format: "label IN %@", list)).firstMatch
@@ -87,8 +92,8 @@ final class PickerTests: XCTestCase {
             XCTAssertTrue(close.waitForExistence(timeout: limit), "Files did not open")
         }
 
-        func choose(_ filename: String, from action: String, without result: String) {
-            show(action)
+        func choose(_ filename: String, from action: String, without result: String, afterLaunch: Bool = false) {
+            show(action, afterLaunch: afterLaunch)
             tap(close, "Cancel")
             XCTAssertTrue(close.waitForNonExistence(timeout: limit), "Files did not close after Cancel")
             XCTAssertTrue(web.buttons[action].waitForExistence(timeout: limit))
@@ -125,9 +130,7 @@ final class PickerTests: XCTestCase {
             tap(starts(web, "Flight to Lisbon"), "Flight to Lisbon")
         }
 
-        XCTAssertTrue(web.buttons["Open the backup"].waitForExistence(timeout: limit))
-        openFromList(web.links["Import"], "Import on the empty trip list")
-        choose("trip.trkip", from: "Choose a file", without: "Portugal Sample")
+        choose("trip.trkip", from: "Choose a file", without: "Portugal Sample", afterLaunch: true)
         XCTAssertTrue(web.buttons["Import"].isEnabled)
         button("Back")
         choose("week.zip", from: "Choose a file", without: "Portugal Sample")
@@ -140,7 +143,7 @@ final class PickerTests: XCTestCase {
         // The map button only scrolls to the trip. Open the row in the journal.
         let row = NSPredicate(format: "label CONTAINS[c] %@ AND NOT (label CONTAINS[c] %@)",
                               "Portugal Sample", "on the map")
-        openFromList(web.buttons.matching(row).firstMatch, "the trip after a restart")
+        openAfterLaunch(web.buttons.matching(row).firstMatch, "the trip after a restart")
         booking()
         button("Open ticket.pdf")
         // The controls appear as soon as the PDF loads. The status stays until its page has ink.

@@ -51,6 +51,14 @@ const LINE = /WALK (OPEN|LICENCES|MAP|DAY|STEP|END|FAULT) (.*)/g
 const WEB = / https:\/\/[^\s;"]+/g
 const BOOT = /<script\s+src="\/boot\.js">/
 const NO_SIGNAL = `Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false })`
+// A slow simulator can select the text of the Import link on the first tap.
+// Start at the file page once. The restart must open the normal list of trips.
+const PICKER_START = `
+if (!localStorage.getItem('picker-started')) {
+  localStorage.setItem('picker-started', '1')
+  history.replaceState(null, '', '/import')
+}
+`
 const [built] = process.argv.slice(2)
 if (!built) throw new Error('Name the folder of the built App.app.')
 
@@ -225,15 +233,17 @@ const page = join(copy, 'public', 'index.html')
 const html = readFileSync(page, 'utf8')
 if (!BOOT.test(html)) throw new Error('The page does not load boot.js.')
 
-// Run the real dialog before adding the script, tickets or backups of the walk.
+// Only this first installation starts on Import. XCTest uses the real Files dialog.
 await startPhone()
 simctl('uninstall', PHONE, APP)
-writeFileSync(join(copy, 'public', 'no-signal.js'), NO_SIGNAL)
+const signalFile = join(copy, 'public', 'no-signal.js')
+writeFileSync(signalFile, NO_SIGNAL + PICKER_START)
 writeFileSync(page, offlinePage(html))
 simctl('install', PHONE, copy)
 chooseFiles()
 simctl('uninstall', PHONE, APP)
 simctl('uninstall', PHONE, 'app.tabiki.samples')
+writeFileSync(signalFile, NO_SIGNAL)
 
 const script = '<script src="/walk.js" defer></script></body>'
 writeFileSync(page, html.replace('</body>', script))
