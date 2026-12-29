@@ -1604,7 +1604,8 @@ const handleEditSubmit = async ({
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  /* On a short screen, focus can scroll a hidden margin and take the whole plan off the page. */
+  overflow: clip;
   background: var(--paper-bg);
   color: var(--paper-ink);
 }
