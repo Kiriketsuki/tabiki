@@ -7,7 +7,8 @@ import {
   type Ref,
 } from 'vue'
 
-const SMALLEST_STRIP_PX = 240
+// Leave room for a pin when a phone turns on its side.
+const SMALLEST_STRIP_PX = 48
 const GAP_PX = 16
 
 /**

@@ -1309,6 +1309,13 @@ usePoiLayer({
   border-color: var(--paper-quiet);
 }
 
+/* The edge of the canvas lies under the frame. Draw the focus on the paper. */
+.trip-map-surface:has(canvas:focus-visible) .trip-map-surface__frame {
+  box-shadow: inset 0 0 0 var(--paper-gap) var(--paper-bg);
+  outline: var(--paper-focus);
+  outline-offset: calc(-1 * var(--paper-gap));
+}
+
 .trip-map-surface__frame--covered {
   visibility: hidden;
 }
