@@ -1,0 +1,130 @@
+{
+  "run": 52437792289,
+  "attempt": 1,
+  "sha": "6fd7a070a08ffdc103f940e9e0127ee9233eed9d",
+  "at": "2026-12-29T03:08:11.325Z",
+  "browsers": {
+    "chromium": {
+      "tests": 9,
+      "retried": 0,
+      "retryRate": 0,
+      "steps": {
+        "start": {
+          "p50": 351.100098,
+          "p95": 393.899902,
+          "n": 3
+        },
+        "database.open": {
+          "p50": 226.4,
+          "p95": 258.7,
+          "n": 3
+        },
+        "import": {
+          "p50": 86.4,
+          "p95": 99.9,
+          "n": 3
+        },
+        "save": {
+          "p50": 10.7,
+          "p95": 48.3,
+          "n": 96
+        },
+        "map.ready": {
+          "p50": 100.15,
+          "p95": 162.6,
+          "n": 6
+        },
+        "flight.ready": {
+          "p50": 1313.7,
+          "p95": 1434.9,
+          "n": 3
+        }
+      },
+      "offlineBytes": 4774743
+    },
+    "firefox": {
+      "tests": 9,
+      "retried": 0,
+      "retryRate": 0,
+      "steps": {
+        "start": {
+          "p50": 410,
+          "p95": 413,
+          "n": 3
+        },
+        "database.open": {
+          "p50": 251,
+          "p95": 251,
+          "n": 3
+        },
+        "import": {
+          "p50": 93,
+          "p95": 94,
+          "n": 3
+        },
+        "save": {
+          "p50": 6,
+          "p95": 34,
+          "n": 96
+        },
+        "map.ready": {
+          "p50": 116,
+          "p95": 139,
+          "n": 6
+        },
+        "flight.ready": {
+          "p50": 1611,
+          "p95": 1659,
+          "n": 3
+        }
+      },
+      "offlineBytes": 4774743
+    },
+    "webkit": {
+      "tests": 9,
+      "retried": 0,
+      "retryRate": 0,
+      "steps": {
+        "start": {
+          "p50": 592,
+          "p95": 617,
+          "n": 3
+        },
+        "database.open": {
+          "p50": 394,
+          "p95": 400,
+          "n": 3
+        },
+        "import": {
+          "p50": 113,
+          "p95": 131,
+          "n": 3
+        },
+        "save": {
+          "p50": 11,
+          "p95": 124,
+          "n": 96
+        },
+        "map.ready": {
+          "p50": 313.5,
+          "p95": 704,
+          "n": 6
+        },
+        "flight.ready": {
+          "p50": 1938,
+          "p95": 2320,
+          "n": 3
+        }
+      },
+      "offlineBytes": 4774743
+    }
+  },
+  "extra": [
+    {
+      "name": "offline.bytes",
+      "value": 4774743,
+      "unit": "bytes",
+      "limit": null
+    }
+  ]
+}
