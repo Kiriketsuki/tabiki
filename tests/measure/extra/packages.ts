@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { mapParts } from '../../../scripts/licences/bundled.ts'
 
 export function builtPaths(
   modules: string[],
@@ -28,17 +29,40 @@ export function builtPaths(
   return paths
 }
 
+type Versions = Record<string, { version: string }>
+
+// Use the same folders as the web notices. The version must also match the bundle.
+export function lockedParts(
+  parts: ReturnType<typeof mapParts>,
+  packages: Versions,
+) {
+  return parts.flatMap(({ name, version }) => {
+    const path = 'node_modules/' + name
+    return packages[path]?.version === version ? [path] : []
+  })
+}
+
 export function readBuiltPaths() {
   const read = (file: string) => readFileSync(file, 'utf8')
   const pwa = createRequire(import.meta.resolve('vite-plugin-pwa'))
   const workbox = createRequire(pwa.resolve('workbox-build'))
-  return builtPaths(
+  const paths = builtPaths(
     JSON.parse(read('build/licences/modules.json')) as string[],
     read('dist/sw.js'),
     read('android/capacitor.settings.gradle'),
     read('ios/App/CapApp-SPM/Package.swift'),
     (name) => workbox.resolve(name),
   )
+  // Vite sees one module for the code that MapLibre already bundled.
+  const map = 'node_modules/maplibre-gl'
+  if (paths.has(map)) {
+    const { packages } = JSON.parse(read('package-lock.json')) as {
+      packages: Versions
+    }
+    const parts = mapParts(packages[map].version)
+    for (const path of lockedParts(parts, packages)) paths.add(path)
+  }
+  return paths
 }
 
 type Report = {
