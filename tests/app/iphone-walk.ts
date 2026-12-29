@@ -118,8 +118,23 @@ function checkFolders(before: boolean) {
   )
 }
 
-/** Starts the app and waits for the end of the walk. */
 type Close = 'stop' | 'home' | 'later'
+
+let lastPid = 0
+
+/** During launch the simulator can still list the app from the previous step. */
+async function freshProcess() {
+  const end = Date.now() + 30_000
+  do {
+    const pid = await untilAppRuns()
+    if (pid !== lastPid) {
+      lastPid = pid
+      return pid
+    }
+    await wait(100)
+  } while (Date.now() < end)
+  throw new Error('The simulator still lists the previous app.')
+}
 
 async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   // Look up the folder once. A simctl query can take longer than the delay under test.
@@ -135,9 +150,6 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   let log = ''
   const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
-  const pid = await untilAppRuns()
-  const started = how ? identity(pid) : ''
-  if (how) writeFileSync(fileForThePage('seen-driver'), 'driver')
   const end = Date.now() + (how || phase === 'empty' ? 240_000 : LIMIT)
   const until = async (words: RegExp) => {
     while (!words.test(log) && Date.now() < end) await wait(how ? 10 : 500)
@@ -147,69 +159,81 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
     simctl('io', PHONE, 'screenshot', path)
     return path
   }
-  if (phase === 'delete-all') {
-    await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
-    if (log.includes('WALK ' + SAID.question)) {
-      checkFolders(true)
-      picture('question')
-      writeFileSync(fileForThePage('seen-files'), 'files')
+  try {
+    if (how) {
+      await until(new RegExp('WALK (OPEN ' + phase + '|FAULT)'))
+      if (!log.includes('WALK OPEN ' + phase))
+        throw new Error('The new page did not announce its step.')
     }
-  }
-  if (phase === 'offline') {
-    await until(/WALK (LICENCES|MAP|END|FAULT)/)
-    if (/WALK LICENCES/.test(log)) {
-      picture('licences')
-      writeFileSync(fileForThePage('seen-licences'), 'licences')
+    const pid = how ? await freshProcess() : await untilAppRuns()
+    const started = how ? identity(pid) : ''
+    if (how) writeFileSync(fileForThePage('seen-driver'), 'driver')
+    if (phase === 'delete-all') {
+      await until(new RegExp('WALK (' + SAID.question + '|FAULT|END)'))
+      if (log.includes('WALK ' + SAID.question)) {
+        checkFolders(true)
+        picture('question')
+        writeFileSync(fileForThePage('seen-files'), 'files')
+      }
     }
-  }
-  await until(/WALK (MAP|END|FAULT)/)
-  if (/WALK MAP/.test(log)) {
-    await wait(MAP_MS)
-    picture('map')
-    writeFileSync(fileForThePage('seen-map'), 'map')
-    await until(/WALK (DAY|FAULT)/)
-    await wait(MAP_MS)
-    await checkDayPicture(
-      name,
-      (part) => {
-        const result = coloursOfTheDay(picture(part))
-        const { colours, largest } = result
-        console.log(
-          `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
-        )
-        return result
-      },
-      keepLog,
-    )
-    writeFileSync(fileForThePage('seen-day'), 'day')
-  }
-  await until(/WALK (END|FAULT)/)
-  if (how && !log.includes('WALK FAULT')) {
-    await until(/WALK END [^\r\n]* at \d{13}/)
-    const sent = Number(/WALK END [^\r\n]* at (\d{13})/.exec(log)?.[1])
-    if (!sent || missingLine(phase, log)) {
-      keepLog()
-      throw new Error('No time for the final page check.')
+    if (phase === 'offline') {
+      await until(/WALK (LICENCES|MAP|END|FAULT)/)
+      if (/WALK LICENCES/.test(log)) {
+        picture('licences')
+        writeFileSync(fileForThePage('seen-licences'), 'licences')
+      }
     }
-    // Keep all screenshots and simulator queries out of the direct stop.
-    if (how !== 'stop') simctl('launch', PHONE, 'com.apple.springboard')
-    const home = Date.now()
-    if (how === 'later') {
-      picture('home')
-      await wait(Math.max(0, home + 10_000 - Date.now()))
+    await until(/WALK (MAP|END|FAULT)/)
+    if (/WALK MAP/.test(log)) {
+      await wait(MAP_MS)
+      picture('map')
+      writeFileSync(fileForThePage('seen-map'), 'map')
+      await until(/WALK (DAY|FAULT)/)
+      await wait(MAP_MS)
+      await checkDayPicture(
+        name,
+        (part) => {
+          const result = coloursOfTheDay(picture(part))
+          const { colours, largest } = result
+          console.log(
+            `${name}: the map of the ${part} has ${colours} colours, the largest has ${(largest * 100).toFixed(1)} %`,
+          )
+          return result
+        },
+        keepLog,
+      )
+      writeFileSync(fileForThePage('seen-day'), 'day')
     }
-    if (identity(pid) !== started || app.exitCode !== null || app.signalCode)
-      throw new Error('The app ended before its restart.')
-    process.kill(pid, 'SIGKILL')
-    const stopped = Date.now()
+    await until(/WALK (END|FAULT)/)
+    if (how && !log.includes('WALK FAULT')) {
+      await until(/WALK END [^\r\n]* at \d{13}/)
+      const sent = Number(/WALK END [^\r\n]* at (\d{13})/.exec(log)?.[1])
+      if (!sent || sent > Date.now() || missingLine(phase, log)) {
+        throw new Error('No valid time for the final page check.')
+      }
+      // Keep all screenshots and simulator queries out of the direct stop.
+      if (how !== 'stop') simctl('launch', PHONE, 'com.apple.springboard')
+      const home = Date.now()
+      if (how === 'later') {
+        picture('home')
+        await wait(Math.max(0, home + 10_000 - Date.now()))
+      }
+      if (identity(pid) !== started || app.exitCode !== null || app.signalCode)
+        throw new Error('The app ended before its restart.')
+      process.kill(pid, 'SIGKILL')
+      const stopped = Date.now()
+      const pageMs = stopped - sent
+      const signalMs = stopped - home
+      if (pageMs < 0 || signalMs < 0)
+        throw new Error('The stop clock went backwards.')
+      console.log(`${name} ms from page ${pageMs}, from signal ${signalMs}`)
+    } else {
+      picture('end')
+      app.kill()
+    }
+  } finally {
+    // A missing process or failed signal must leave the page checks available.
     keepLog()
-    const pageMs = stopped - sent
-    const signalMs = stopped - home
-    console.log(`${name} ms from page ${pageMs}, from signal ${signalMs}`)
-  } else {
-    keepLog()
-    picture('end')
-    app.kill()
   }
   await wait(END_MS)
   const lines = [...log.matchAll(LINE)]

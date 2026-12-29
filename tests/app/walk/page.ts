@@ -143,6 +143,7 @@ async function reportCount(when: string) {
 
 async function walk(): Promise<void> {
   const phase = await phaseOfTheStart()
+  if (phase === 'delete-one' || phase === 'delete-all') say('OPEN ' + phase)
   if (phase === 'delete-one') {
     await restoreBackup()
     sampleNotes()
