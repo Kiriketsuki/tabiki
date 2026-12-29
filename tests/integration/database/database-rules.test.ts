@@ -10,7 +10,9 @@ import {
 import { MigrationRunner } from '@/shared/db/MigrationRunner'
 import { migrations } from '@/shared/db/migrations'
 import { openAppDatabase } from '@test/helpers/app-database'
+import { saveFullSampleTrip } from '@test/helpers/full-sample-trip'
 import { fakeTripDatabase } from '@test/helpers/phone-database'
+import { checkImportedValues } from '../../app/database/import-values'
 import { DATABASE_RULES, PHONE_RULES, prepare } from '../../app/database/rules'
 
 let folder: string
@@ -64,6 +66,21 @@ describe.each([
     await prepare(test.db)
     await check(test)
   })
+})
+
+it('keeps every saved row when the import rule runs twice after a transfer', async () => {
+  const { db, tables } = await openAppDatabase()
+  await saveFullSampleTrip(db)
+  const before = await tables()
+  // The app stopped before the previous check could remove its trip.
+  await db.execute(`INSERT INTO trips
+    (id, format_version, name, start_date, end_date, home_currency, created_at, updated_at)
+    SELECT 'rule-import-values', format_version, name, start_date, end_date, home_currency, created_at, updated_at
+    FROM trips WHERE id = 'portugal-sample'`)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await checkImportedValues(db)
+    expect(await tables()).toEqual(before)
+  }
 })
 
 describe('the database of the phone', () => {
