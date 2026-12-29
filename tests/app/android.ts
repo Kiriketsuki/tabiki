@@ -19,6 +19,7 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
+import { becomeRoot } from './android-root'
 import { checkReportCleanup } from './database/report-cleanup'
 
 const OUT = 'app-check'
@@ -41,6 +42,8 @@ mkdirSync(OUT, { recursive: true })
 adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
+// The release app on the virtual Play phone does not allow run-as.
+await becomeRoot()
 const phone = await connect()
 
 const picture = (name: string) =>
@@ -402,6 +405,33 @@ try {
     }
   })
 
+  await step('Read the licences in flight mode', async () => {
+    await expect(
+      page.getByText('No signal. Tabiki saves everything on this device.'),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'Open source licences' }).click()
+    const rows = page.locator('summary')
+    await expect(rows.filter({ hasText: '@vue/runtime-dom' })).toHaveCount(1, {
+      timeout: START_LIMIT,
+    })
+    await expect(rows.filter({ hasText: '@capacitor/android' })).toHaveCount(1)
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('8-licences')
+    // The web copy of SQLite can have a different version.
+    await page.getByRole('searchbox').fill('3.50.1')
+    await closeKeyboard(page)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText('SQLite')
+    await expect(rows).toContainText('3.50.1')
+    await expect(rows).toContainText('Public domain')
+    await rows.click()
+    await expect(page.getByText(/The authors of SQLite/)).toBeVisible()
+    await page.waitForTimeout(SCREEN_MS)
+    await picture('8-licence-open')
+    await page.getByRole('button', { name: 'Back to Settings' }).click()
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  })
+
   await step(
     'Give the Android share menu one report in flight mode',
     async () => {
@@ -420,28 +450,23 @@ try {
           { timeout: START_LIMIT },
         )
         .toBe(true)
-      const file = adb(
-        'run-as',
-        APP,
-        'find',
-        'cache/tabiki-reports',
-        '-type',
-        'f',
-      ).trim()
-      expect(file).toMatch(
-        /^cache\/tabiki-reports\/[\da-f-]+\/tabiki-report\.txt$/,
+      const cache = `/data/data/${APP}/cache/tabiki-reports`
+      const file = adb('find', cache, '-type', 'f').trim()
+      expect(file.startsWith(cache + '/')).toBe(true)
+      expect(file.slice(cache.length)).toMatch(
+        /^\/[\da-f-]+\/tabiki-report\.txt$/,
       )
-      expect(adb('run-as', APP, 'cat', file)).toBe(shown)
+      expect(adb('cat', file)).toBe(shown)
       await page.waitForTimeout(SCREEN_MS)
       await picture('8-report-menu')
       adb('input', 'keyevent', 'KEYCODE_BACK')
 
       const folder = file.slice(0, file.lastIndexOf('/'))
-      adb('run-as', APP, 'chmod', '500', folder)
+      adb('chmod', '500', folder)
       try {
         await page.evaluate(checkReportCleanup)
       } finally {
-        adb('run-as', APP, 'chmod', '700', folder)
+        adb('chmod', '700', folder)
       }
     },
   )

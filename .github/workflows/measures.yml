@@ -7,6 +7,7 @@ on:
     types: [completed]
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/measures.yml'
       - 'tests/measure/**'
@@ -17,8 +18,30 @@ permissions:
   contents: read
 
 jobs:
+  draft-files:
+    if: github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.files.outputs.measure }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The first parent of the test merge holds the target branch.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD -- .github/workflows/measures.yml tests/measure/)
+          if [ -n "$files" ]; then echo 'measure=true' >> "$GITHUB_OUTPUT"; fi
+
   measure:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: draft-files
+    # The other runs skip draft-files. Check cancellation so they can still start.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (!github.event.pull_request.draft || needs.draft-files.outputs.measure == 'true') &&
+      !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -72,8 +95,23 @@ jobs:
       - name: Count attempts and measure the normal offline copy
         run: |
           node tests/measure/numbers.ts
+      - name: Compare with earlier runs before we add this one
+        run: |
+          history=$(git ls-remote --heads origin refs/heads/measures)
+          if [[ -n $history ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/measures
+            git worktree add --detach out/history FETCH_HEAD
+          fi
+          node tests/measure/judge.ts
           node tests/measure/history.ts
           node tests/measure/check-page.ts
+      - name: Keep the limits and the evidence for each alarm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: judgment
+          path: out/judge.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Keep one summary for this run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -87,13 +125,13 @@ jobs:
           path: |
             out/history/index.html
             pictures/
-          retention-days: 7
+          retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: spans
           path: out/spans/
-          retention-days: 7
+          retention-days: 30
       - name: Keep a failed browser check red after we save the evidence
         if: steps.sample.outcome == 'failure'
         run: exit 1

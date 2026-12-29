@@ -71,17 +71,29 @@ function prepareTicketsBeforeTrips(db: ISqliteAdapter): void {
     })
 }
 
-/** The bars, the back button and the files of other apps. The web app never loads this. */
+/** The bars, the back button, files and links. The web app never loads this. */
 function startPhoneParts(): void {
   Promise.all([
     import('./app/phone-back'),
     import('./app/phone-bars'),
     import('./app/phone-incoming'),
+    import('./app/phone-links'),
   ])
-    .then(([{ watchBackButton }, { keepBarsReadable }, { receiveFiles }]) => {
-      keepBarsReadable()
-      return Promise.all([watchBackButton(router), receiveFiles(router)])
-    })
+    .then(
+      ([
+        { watchBackButton },
+        { keepBarsReadable },
+        { receiveFiles },
+        { receiveLinks },
+      ]) => {
+        keepBarsReadable()
+        return Promise.all([
+          watchBackButton(router),
+          receiveFiles(router),
+          receiveLinks(router),
+        ])
+      },
+    )
     .catch((error: unknown) => {
       logger.error('[phone] a part of the phone app did not start', error)
     })

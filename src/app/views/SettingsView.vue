@@ -6,6 +6,7 @@ import {
   canKeepTrips,
 } from '@/shared/db/persistent-storage'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
+import { onBeforeRouteUpdate, RouterLink, routerKey } from 'vue-router'
 import {
   computed,
   defineAsyncComponent,
@@ -51,7 +52,10 @@ import { useActiveTripStore } from '@/domains/today/stores/active-trip-store'
 import { COMMON_CURRENCY_OPTIONS } from '@/shared/currency-options'
 import type { ThemeChoice } from '@/shared/theme/useThemeStore'
 
-// Only the phone app needs it, so the web app does not load it.
+defineProps<{ licences?: boolean }>()
+
+// Only the phone app needs these, so the web app does not load them.
+const LicencesView = defineAsyncComponent(() => import('./LicencesView.vue'))
 const PhoneCopyWords = defineAsyncComponent(
   () => import('@/domains/trip-data/components/PhoneCopyWords.vue'),
 )
@@ -75,6 +79,15 @@ const {
   explain,
   backUp,
 } = useBackup()
+// Both screens share the Settings route. Keep a pending question and its
+// answer together, even if the person uses Forward instead of the link.
+const working = computed(() => wiping.value || !!busy.value)
+if (inject(routerKey, null)) {
+  onBeforeRouteUpdate((to) => {
+    if (working.value && to.query['show'] === 'licences' && isPhoneApp())
+      return false
+  })
+}
 const sharing = inject(SHARING_KEY, null) ?? (db ? sharingFor(db) : null)
 const picker = ref<HTMLInputElement>()
 function dateWords(moment: number): string {
@@ -195,7 +208,8 @@ const currency = computed({
 </script>
 
 <template>
-  <PaperSheet class="settings" split>
+  <LicencesView v-if="licences" />
+  <PaperSheet v-else class="settings" split>
     <RestoreDialog
       v-if="pending"
       :question="pending.question"
@@ -221,18 +235,11 @@ const currency = computed({
         <strong v-if="backupDue(last)">Save a new backup this week.</strong>
       </p>
       <div class="settings__backup">
-        <PaperButton
-          kind="primary"
-          :disabled="!db || !!busy || wiping"
-          @click="backUp"
-        >
+        <PaperButton kind="primary" :disabled="!db || working" @click="backUp">
           <FieldIcon name="download" />
           {{ busy === 'save' ? 'Saving…' : 'Back up everything' }}
         </PaperButton>
-        <PaperButton
-          :disabled="!db || !!busy || wiping"
-          @click="picker?.click()"
-        >
+        <PaperButton :disabled="!db || working" @click="picker?.click()">
           <FieldIcon name="upload" />
           {{ busy === 'restore' ? 'Restoring…' : 'Restore' }}
         </PaperButton>
@@ -359,7 +366,7 @@ const currency = computed({
 
     <section class="settings__section paper-fold">
       <h2 class="settings__section-title">Something is wrong?</h2>
-      <ReportButton :disabled="!!busy || wiping" />
+      <ReportButton :disabled="working" />
       <small
         >You can read the whole report before you decide who gets it.</small
       >
@@ -376,6 +383,12 @@ const currency = computed({
       <a class="settings__privacy" href="/privacy.html"
         >What Tabiki knows about you</a
       >
+      <template v-if="isPhoneApp() && !working">
+        <br />
+        <RouterLink class="settings__privacy" to="/settings?show=licences">
+          Open source licences
+        </RouterLink>
+      </template>
       <template v-if="contact">
         <br />
         Questions about Tabiki:
