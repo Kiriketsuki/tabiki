@@ -56,6 +56,10 @@ const signalReturns = (page: Page) =>
 const offer = (page: Page) =>
   page.getByRole('button', { name: 'Save the map for use without a signal' })
 
+/** Without a service worker, a new page load empties the caches of WebKit. */
+const openToday = (page: Page) =>
+  page.getByRole('link', { name: 'Today', exact: true }).tap()
+
 test('the text shows while the map code is still blocked, and nothing jumps', async ({
   page,
 }) => {
@@ -145,8 +149,7 @@ for (const browser of ['this browser', 'Chrome before version 130']) {
     await checkIn(page)
     await page.goto('/settings')
     await saveTiles(page, TRIP, [PORTO_HOTEL])
-    // Without a service worker, a new page load empties the caches of WebKit.
-    await page.getByRole('link', { name: 'Today', exact: true }).tap()
+    await openToday(page)
     await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
     expect(requests).toEqual([])
   })
@@ -161,11 +164,9 @@ for (const loss of ['a tile before opening Today', 'the cache on return']) {
     await checkIn(page)
     await page.goto('/settings')
     await saveTiles(page, TRIP, [PORTO_HOTEL])
-    const openToday = () =>
-      page.getByRole('link', { name: 'Today', exact: true }).tap()
     const onReturn = loss === 'the cache on return'
     if (onReturn) {
-      await openToday()
+      await openToday(page)
       await expect(drawn(page)).toBeVisible({ timeout: 20_000 })
     }
     const removed = await page.evaluate(
@@ -186,7 +187,7 @@ for (const loss of ['a tile before opening Today', 'the cache on return']) {
       await page.evaluate(() =>
         document.dispatchEvent(new Event('visibilitychange')),
       )
-    else await openToday()
+    else await openToday(page)
 
     await expect
       .soft(figure(page))
@@ -233,7 +234,7 @@ test('a stop outside the saved map has its own reason', async ({ page }) => {
   await checkIn(page)
   await page.goto('/settings')
   await saveTiles(page, TRIP, [{ lat: 38.7101, lng: -9.1375 }])
-  await page.goto(TODAY)
+  await openToday(page)
   await expect(figure(page)).toContainText(
     'No signal. This stop is outside your saved map.',
   )
