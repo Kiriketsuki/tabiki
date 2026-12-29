@@ -14,7 +14,17 @@ function fileName(name: string): string {
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .replace(/\.{2,}/g, '.')
     .trim()
-  return plain && plain !== '.' ? plain : 'ticket'
+  if (!plain || plain === '.') return 'ticket'
+
+  // The iPhone stages the file under this name. Cut at a whole character
+  // and leave room for the extension within the 255 bytes of a file name.
+  const utf8 = new TextEncoder()
+  const room = new Uint8Array(255)
+  if (utf8.encodeInto(plain, room).read === plain.length) return plain
+  const ending = /\.[^.\s]{1,16}$/u.exec(plain)?.[0] ?? ''
+  const stem = room.subarray(utf8.encode(ending).length)
+  const { read } = utf8.encodeInto(plain, stem)
+  return plain.slice(0, read).trimEnd().replace(/\.$/, '') + ending
 }
 
 /** A browser can start a download. Only the phone apps can confirm a save. */
