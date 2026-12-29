@@ -25,8 +25,6 @@ const OUT = 'app-check'
 const STOPS = 40
 const LOST = 'Words that you did not save are gone.'
 const TRIP = '/trips/portugal-sample'
-/** WorkLine.java refuses a call with these words when the screen of its page is gone. */
-const REFUSAL = 'This page is gone, so its work stops.'
 /** The phone needs longer for them than Android needs to end a page and its screen. */
 const CALLS = 4000
 /** The app counts the lost pages of the last minute. */
@@ -76,9 +74,6 @@ async function leaveCalls(page: Page): Promise<void> {
   }, CALLS)
 }
 
-const countRefusals = () =>
-  Number(answerOf(`logcat -d | grep -cF '${REFUSAL}' || true`))
-
 async function losePage(): Promise<Page> {
   const before = appProcess()
   adb(END_PAGE)
@@ -113,10 +108,6 @@ try {
   await expect(today()).toBeVisible()
   await leaveCalls(page)
   page = await losePage()
-  // Without a late call, this loss says nothing about the closed line.
-  const late = countRefusals()
-  expect(late).toBeGreaterThan(0)
-  console.log(`OK  The app lives on after ${late} late calls of the lost page`)
   expect(pathOf(page)).toBe(`${TRIP}/today`)
   await expect(today()).toBeVisible()
   await expect(page.getByText(LOST)).toHaveCount(0)

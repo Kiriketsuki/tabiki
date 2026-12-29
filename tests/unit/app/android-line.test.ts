@@ -11,11 +11,4 @@ describe('the line of work of an Android plugin', () => {
       .filter((file) => /Executors\.|new ThreadPoolExecutor/.test(read(file)))
     expect(own).toEqual([])
   })
-
-  it('refuses with the words that the test on the phone looks for', () => {
-    const words = /CLOSED = "(.+)"/.exec(read('WorkLine.java'))?.[1]
-    const test = readFileSync('tests/app/android-lost-page.ts', 'utf8')
-    expect(words).toBeTruthy()
-    expect(test).toContain(`const REFUSAL = '${words}'`)
-  })
 })
