@@ -1,4 +1,4 @@
-export type Copies = 'original' | 'edited'
+export type Copies = 'original' | 'edited' | 'second' | 'none'
 
 interface Storage {
   rows(sql: string): Promise<readonly (readonly unknown[])[]>
@@ -13,7 +13,7 @@ function same(actual: unknown, expected: unknown, what: string) {
 
 const letters = (text: string) => [...new TextEncoder().encode(text)]
 
-/** Read the phone after the page says that the restore finished. */
+/** Read the phone after the page says that the change finished. */
 export async function checkCopies(left: Copies, files: Storage) {
   const edited = left === 'edited'
   const codes = [
@@ -35,7 +35,12 @@ export async function checkCopies(left: Copies, files: Storage) {
     },
   ]
 
-  const trips = ['portugal-sample', 'second']
+  const trips =
+    left === 'none'
+      ? []
+      : left === 'second'
+        ? ['second']
+        : ['portugal-sample', 'second']
   same(
     (await files.rows('SELECT id FROM trips ORDER BY id')).flat(),
     trips,
@@ -46,14 +51,14 @@ export async function checkCopies(left: Copies, files: Storage) {
     await files.rows(
       'SELECT trip_id, id, confirmation_code FROM bookings ORDER BY id',
     ),
-    codes,
+    codes.slice(0, trips.length === 2 ? 4 : trips.length),
     'booking codes',
   )
   same(
     await files.rows(
       'SELECT (SELECT count(*) FROM days), (SELECT count(*) FROM items)',
     ),
-    [[7, 40]],
+    trips.length === 2 ? [[7, 40]] : [[0, 0]],
     'days and stops',
   )
   const rows = await files.rows(

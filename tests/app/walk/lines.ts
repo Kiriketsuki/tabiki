@@ -9,6 +9,10 @@ export const PHASES = [
   'cleanup',
   'restore',
   'restored',
+  'two-trips',
+  'delete-one',
+  'delete-all',
+  'empty',
 ] as const
 export type Phase = (typeof PHASES)[number]
 
@@ -28,6 +32,12 @@ export const SAID = {
   cleanup: 'END The ticket is gone even when the report stays',
   restored: 'END Both restore choices keep the right codes and files',
   kept: 'END Both trips still have the expected codes and files after restart',
+  both: 'END Both trips have their tickets and map tiles',
+  cold: 'STEP Both tickets and map tiles survived the restart',
+  other: 'END Only the other trip and its files stay',
+  question: 'STEP The second trip stays after a restart and a cancel',
+  gone: 'END No trip, ticket, small picture or map stays',
+  empty: 'END The phone stays empty after a restart',
 } as const
 
 const AGAIN = [SAID.map, SAID.day, SAID.stops, SAID.ticket]
@@ -41,6 +51,10 @@ const NEEDED: Readonly<Record<Phase, readonly string[]>> = {
   cleanup: [SAID.cleanup],
   restore: [SAID.restored],
   restored: [SAID.kept],
+  'two-trips': [SAID.both],
+  'delete-one': [SAID.cold, SAID.other],
+  'delete-all': [SAID.question, SAID.gone],
+  empty: [SAID.empty],
 }
 
 /** Names the first line that is not there in its order. A good walk gives nothing. */
