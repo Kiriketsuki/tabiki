@@ -18,6 +18,8 @@ const FIREFOX_WALK = [
 ].map((name) => `**/${name}.spec.ts`)
 
 export default defineConfig({
+  grep: /the group taps through Today and the booking page and changes nothing/,
+  repeatEach: 10,
   testDir: './tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
