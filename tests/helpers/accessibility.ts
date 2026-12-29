@@ -5,17 +5,14 @@ import axe from 'axe-core'
 /** Keep every A and AA rule, even when axe calls the fault small. */
 const levels = /^wcag2(?:1|2)?aa?$/
 
-async function scan(page: Page, contrastOnly = false) {
+async function scan(page: Page) {
   const options: axe.RunOptions = { resultTypes: ['violations'] }
-  if (contrastOnly)
-    options.runOnly = { type: 'rule', values: ['color-contrast'] }
   // The Playwright adapter also collects results from frames on other origins.
   if (page.frames().length > 1)
     return (await new AxeBuilder({ page }).options(options).analyze())
       .violations
 
-  // A second run with the same copy of axe can still see the previous ink.
-  // Start a fresh check in the page, even when only the theme changed.
+  // For a single document we only need to send the script once per scan.
   await page.evaluate(axe.source)
   return page.evaluate(async (options) => {
     if (!('axe' in window)) throw new Error('The page could not load axe.')
@@ -26,21 +23,7 @@ async function scan(page: Page, contrastOnly = false) {
 
 async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
   const violations = await scan(page)
-  let faults = violations
-  if (
-    page.context().browser()?.browserType().name() === 'webkit' &&
-    violations.some(({ id }) => id === 'color-contrast')
-  ) {
-    // On a change of theme, WebKit can give axe the old ink on the new paper.
-    // Ask it to paint, then check every colour again. Keep all other findings.
-    await page.screenshot()
-    const contrast = await scan(page, true)
-    faults = [
-      ...violations.filter(({ id }) => id !== 'color-contrast'),
-      ...contrast,
-    ]
-  }
-  return faults
+  return violations
     .filter(
       ({ impact, tags }) =>
         impact === 'serious' ||
@@ -53,17 +36,13 @@ async function faultsInTheme(page: Page, screen: string): Promise<string[]> {
     })
 }
 
-/** A colour in the middle of its fade has no contrast of its own. */
-async function endFades(page: Page): Promise<void> {
+async function waitForPaper(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const frame = () =>
       new Promise<void>((done) => requestAnimationFrame(() => done()))
     await document.fonts.ready
     // The media change and the new style can reach WebKit in separate frames.
     await frame()
-    for (const fade of document.getAnimations()) {
-      if (fade instanceof CSSTransition) fade.finish()
-    }
     await frame()
   })
 }
@@ -83,7 +62,7 @@ export async function faultsInBothThemes(
         colorScheme,
       )
     }
-    await endFades(page)
+    await waitForPaper(page)
     faults.push(...(await faultsInTheme(page, `${screen}, ${colorScheme}`)))
   }
   return faults
