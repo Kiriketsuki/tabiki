@@ -10,6 +10,7 @@ import '@/shared/install-prompt'
 import { untilPageStays } from './app/leaving'
 import { loadPagesEarly, watchPageFiles } from './app/page-files'
 import { openOnToday } from '@/domains/today/open-on-today'
+import { forgetUnconfirmedBackup } from '@/domains/trip-data/adapters/backup-file'
 import { useThemeStore } from '@/shared/theme/useThemeStore'
 import {
   DB_KEY,
@@ -158,6 +159,7 @@ async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
   const started = measure?.('start') // @measure
   await deleteLateTraces()
+  forgetUnconfirmedBackup()
   lookForLostWords()
   lookForLostFiles()
   const app = createApp(App)

@@ -20,6 +20,7 @@ export const KEPT_NOTES: ReadonlySet<string> = new Set([
   'tabiki:lost-trips-hint-hidden',
   'tabiki:planner-session',
   'tabiki.lastBackup',
+  'tabiki.confirmedBackup',
   'tabiki.nothingToMove',
 ])
 

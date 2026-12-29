@@ -1,21 +1,37 @@
 import { ref } from 'vue'
 import { localDate, phoneTimeZone } from '@/shared/clock'
-import { isStorageFull } from '@/shared/db/storage-full'
-import { downloadZip } from './zip-adapter'
+import { isPhoneApp } from '@/shared/phone-app'
+import { saveFile } from '@/shared/save-file'
 
 const key = 'tabiki.lastBackup'
+const confirmed = 'tabiki.confirmedBackup'
+const contentsKey = 'tabiki.lastBackupTrips'
 const week = 7 * 24 * 60 * 60 * 1000
+
+/** Older phone apps counted a tap on a download link, even when no file arrived. */
+export function forgetUnconfirmedBackup() {
+  if (!isPhoneApp()) return
+  try {
+    const date = localStorage.getItem(key)
+    if (date && date === localStorage.getItem(confirmed)) return
+    for (const note of [key, contentsKey, confirmed]) {
+      if (localStorage.getItem(note) !== null) localStorage.removeItem(note)
+    }
+  } catch {
+    // Storage can be unavailable on the recovery page.
+  }
+}
 
 export function lastBackup(): number | null {
   try {
-    const timestamp = Number(localStorage.getItem(key))
+    const date = localStorage.getItem(key)
+    if (isPhoneApp() && date !== localStorage.getItem(confirmed)) return null
+    const timestamp = Number(date)
     return timestamp > 0 && timestamp <= Date.now() ? timestamp : null
   } catch {
     return null
   }
 }
-
-const contentsKey = 'tabiki.lastBackupTrips'
 
 /** A trip that a backup holds with all of its files. */
 export interface SavedTrip {
@@ -45,6 +61,7 @@ const isSavedTrip = (value: unknown): value is SavedTrip => {
 /** The trips in the last backup, or null when the app does not know them. */
 export function lastContents(): readonly SavedTrip[] | null {
   try {
+    if (isPhoneApp() && lastBackup() === null) return null
     const saved: unknown = JSON.parse(localStorage.getItem(contentsKey) ?? '')
     return Array.isArray(saved) && saved.every(isSavedTrip) ? saved : null
   } catch {
@@ -68,22 +85,15 @@ export async function saveBackup(
   const file = new File([bytes as Uint8Array<ArrayBuffer>], filename, {
     type: 'application/zip',
   })
-  const data = { files: [file] }
-  let shared = false
+  const result = await saveFile(file, filename, { shareOnWeb: true })
+  if (scope === 'trip' || result === 'cancelled') return result
   try {
-    if (navigator.canShare?.(data) && navigator.share) {
-      await navigator.share(data)
-      shared = true
+    const date = String(now.getTime())
+    if (result === 'saved') {
+      localStorage.removeItem(contentsKey)
+      localStorage.setItem(confirmed, date)
     }
-  } catch (error) {
-    if (isStorageFull(error)) throw error
-    if (error instanceof DOMException && error.name === 'AbortError')
-      return 'cancelled'
-  }
-  if (!shared) downloadZip(file, filename)
-  if (scope === 'trip') return shared ? 'shared' : 'download'
-  try {
-    localStorage.setItem(key, String(now.getTime()))
+    localStorage.setItem(key, date)
     // Without a list, the list of an older backup must go away too.
     localStorage.setItem(
       contentsKey,
@@ -93,5 +103,5 @@ export async function saveBackup(
     // The device can still save a file when the browser blocks local storage.
   }
   backupTurns.value += 1
-  return shared ? 'shared' : 'download'
+  return result
 }

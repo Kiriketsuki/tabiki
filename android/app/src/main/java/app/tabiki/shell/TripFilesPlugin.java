@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 public class TripFilesPlugin extends Plugin {
 
     private final ExecutorService line = Executors.newSingleThreadExecutor();
+    private DocumentExport exports;
 
     private interface Work {
         JSObject run() throws Exception;
@@ -93,7 +94,20 @@ public class TripFilesPlugin extends Plugin {
     @Override
     public void load() {
         line.execute(() -> deleteFolder(waiting()));
+        exports = new DocumentExport(bridge, line);
     }
+
+    @PluginMethod
+    public void beginExport(PluginCall call) { exports.begin(call); }
+
+    @PluginMethod
+    public void appendExport(PluginCall call) { exports.append(call); }
+
+    @PluginMethod
+    public void saveExport(PluginCall call) { exports.save(call); }
+
+    @PluginMethod
+    public void discardExport(PluginCall call) { exports.discard(call); }
 
     @PluginMethod
     public void append(PluginCall call) {
@@ -177,12 +191,16 @@ public class TripFilesPlugin extends Plugin {
     @PluginMethod
     public void deleteAll(PluginCall call) {
         inLine(call, () -> {
-            make(waiting());
-            if (root().exists()) {
-                Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
-                syncFolder(root().getParentFile());
+            try {
+                make(waiting());
+                if (root().exists()) {
+                    Os.rename(root().getPath(), new File(waiting(), UUID.randomUUID().toString()).getPath());
+                    syncFolder(root().getParentFile());
+                }
+                deleteFolder(waiting());
+            } finally {
+                exports.clear();
             }
-            deleteFolder(waiting());
             return new JSObject();
         });
     }

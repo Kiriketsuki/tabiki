@@ -4,6 +4,8 @@ import { DialogTitle } from '@headlessui/vue'
 import { PaperButton } from '@/shared/ui/paper'
 import SafeQuestion from '@/shared/ui/SafeQuestion.vue'
 import { storageAdvice } from '@/shared/db/storage-full'
+import { FileSaveError } from '@/shared/save-file'
+import { isPhoneApp } from '@/shared/phone-app'
 import { useBudgetStore } from '@/domains/budget/stores/budget-store'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { requireUnchanged } from '@/domains/trip-data/services/unchanged-trip'
@@ -75,18 +77,23 @@ async function backup() {
       await import('@/domains/trip-data/services/backup-service')
     const archive = await new BackupService(db).createForTrip(id)
     const result = await saveBackup(archive, 'trip')
-    notice.value =
-      result === 'cancelled'
-        ? 'You cancelled the backup. Your trip is still here.'
-        : result === 'download'
-          ? 'Check your downloads for the backup before you delete this trip.'
-          : 'Check that you saved the backup before you delete this trip.'
+    notice.value = {
+      cancelled: isPhoneApp()
+        ? 'No backup was saved. Your trip is still here.'
+        : 'You cancelled the backup. Your trip is still here.',
+      download:
+        'Check your downloads for the backup before you delete this trip.',
+      shared: 'Check that you saved the backup before you delete this trip.',
+      saved: 'You saved the backup in the folder you chose.',
+    }[result]
   } catch (reason) {
     error.value =
       storageAdvice(reason) ??
-      (reason instanceof TestDayOpenError
+      (reason instanceof FileSaveError
         ? reason.message
-        : 'Tabiki could not back up the whole trip. Check your files and try again.')
+        : reason instanceof TestDayOpenError
+          ? reason.message
+          : 'Tabiki could not back up the whole trip. Check your files and try again.')
   } finally {
     start(null)
   }

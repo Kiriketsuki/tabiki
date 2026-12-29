@@ -101,7 +101,8 @@ The search in `OverpassClient.ts` sends the area and the kind of place. The requ
 The map area may be far from the phone. These calls never ask the phone for its location.
 Before submission, check what each server keeps, including search terms and network addresses. Check the actual server in `VITE_PLACE_SERVER`.
 
-The app calls none of the [APIs that need a reason](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api).
+The app checks the free space before it saves a file. It needs room for the private copy and the file in Files.
+The privacy file gives [reason E174.1](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) for that check. The number stays on the phone.
 `TripFilesPlugin.swift` and `IncomingFilesPlugin.swift` read file sizes. They use neither a file date nor a call to `stat`.
 `PageKeeper.swift` reads the clock with `Date()`. It never asks how long the phone has run.
 Capacitor has its own privacy file in `node_modules/@capacitor/ios/Sources/Capacitor`.
