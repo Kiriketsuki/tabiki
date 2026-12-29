@@ -22,9 +22,10 @@ function fileName(name: string): string {
   const room = new Uint8Array(255)
   if (utf8.encodeInto(plain, room).read === plain.length) return plain
   const ending = /\.[^.\s]{1,16}$/u.exec(plain)?.[0] ?? ''
-  const stem = room.subarray(utf8.encode(ending).length)
-  const { read } = utf8.encodeInto(plain, stem)
-  return plain.slice(0, read).trimEnd().replace(/\.$/, '') + ending
+  const space = room.subarray(utf8.encode(ending).length)
+  const { read } = utf8.encodeInto(plain, space)
+  const stem = plain.slice(0, read).replace(/[.\s]+$/u, '')
+  return (stem || 'ticket') + ending
 }
 
 /** A browser can start a download. Only the phone apps can confirm a save. */

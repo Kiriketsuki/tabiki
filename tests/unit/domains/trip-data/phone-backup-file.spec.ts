@@ -165,6 +165,10 @@ it.each([
   ['x'.repeat(250) + '.part.pdf', 'x'.repeat(250) + '.pdf'],
   ['y'.repeat(300), 'y'.repeat(255)],
   ['z'.repeat(251) + '.pdf', 'z'.repeat(251) + '.pdf'],
+  ['.' + ' '.repeat(270) + 'ticket.pdf', 'ticket.pdf'],
+  ['.' + ' '.repeat(270) + 'ticket', 'ticket'],
+  ['. '.repeat(135) + 'ticket.pdf', 'ticket.pdf'],
+  ['Pass. ' + ' '.repeat(270) + 'ticket.pdf', 'Pass.pdf'],
 ])(
   'keeps the ending of a long ticket name on the phone, case %#',
   async (name, safe) => {
