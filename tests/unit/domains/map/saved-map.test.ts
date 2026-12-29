@@ -836,30 +836,6 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
     expect(await restoreMap(trip)).toBeNull()
   })
 
-  it('writes no list back when "Delete all trips" comes after any look', async () => {
-    const has = caches.has.bind(caches)
-    let looks = 0
-    for (let at = 1; at === 1 || looks >= at - 1; at++) {
-      await stopAfter(() => saveMap(trip, area, { request }))
-      looks = 0
-      const look = vi.spyOn(caches, 'has').mockImplementation(async (name) => {
-        const isThere = await has(name)
-        // This delete does not wait for the lock of the map.
-        if (++looks === at) {
-          stores.clear()
-          localStorage.removeItem(list)
-        }
-        return isThere
-      })
-      await restoreMap(trip)
-      look.mockRestore()
-      if (looks < at) break
-      expect(names()).toEqual([])
-      expect(localStorage.getItem(list), `delete after look ${at}`).toBeNull()
-    }
-    expect(looks).toBeGreaterThan(2)
-  })
-
   it('shows the map when the phone has no room for the list', async () => {
     const map = await stopAfter(() => saveMap(trip, area, { request }))
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {

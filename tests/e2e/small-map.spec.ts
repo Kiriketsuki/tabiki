@@ -236,11 +236,11 @@ test('the signal goes away while Today checks a missing tile', async ({
   await page.goto('/settings')
   await saveTiles(page, TRIP, [PORTO_HOTEL])
   await page.evaluate(() => {
-    const match = Cache.prototype.match
-    Cache.prototype.match = async function (key, options) {
-      if (typeof key !== 'string' || !key.includes('/__map/'))
+    const match = CacheStorage.prototype.match
+    CacheStorage.prototype.match = async function (key, options) {
+      if (typeof key !== 'string' || !/\/__map\/\d+\/\d+\/\d+$/.test(key))
         return match.call(this, key, options)
-      Cache.prototype.match = match
+      CacheStorage.prototype.match = match
       await new Promise<void>((resume) => {
         document.documentElement.dataset.checkingTile = 'yes'
         window.addEventListener('test:missing-tile', () => resume(), {

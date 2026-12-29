@@ -2,6 +2,7 @@ import { requestLock } from '@/shared/page-away'
 import { forgetWalks } from '@/domains/route/services/saved-walks'
 import { cacheKey } from '@/shared/cache-key'
 import { MAP_PREFIX } from './map-notes'
+import { isDeletingAll } from '@/shared/db/delete-traces'
 import { areTripsKept, askToKeepTrips } from '@/shared/db/persistent-storage'
 import { isPhoneApp } from '@/shared/phone-app'
 import {
@@ -264,11 +265,9 @@ async function repairList(map: SavedMap, noted: SavedMap | null) {
   try {
     await withMapAccess(map.trip, async () => {
       const isSame = current(map.trip)?.cache === noted?.cache
-      if (!isSame || !(await caches.has(map.cache))) return
-      writeList(map)
+      const isThere = isSame && (await caches.has(map.cache))
       // "Delete all trips" does not wait for this lock.
-      if (!(await caches.has(map.cache)))
-        localStorage.removeItem(storageKey(map.trip))
+      if (isThere && !isDeletingAll()) writeList(map)
     })
   } catch {
     // The map works without this list too. The next start tries again.
