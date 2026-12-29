@@ -29,6 +29,9 @@ vi.mock('@/shared/motion', () => ({ cameraDuration: () => FLIGHT_MS }))
 function fakeMap(height: number) {
   const state = {
     easing: false,
+    dragging: false,
+    height,
+    canvasHeight: height,
     padding: 0,
     bearing: 0,
     center: { lng: -8.9, lat: 39.9 },
@@ -42,13 +45,19 @@ function fakeMap(height: number) {
   const map = {
     state,
     stop,
-    getContainer: () => ({ clientHeight: height }),
+    getContainer: () => ({ clientHeight: state.height }),
+    getCanvas: () => ({ clientHeight: state.canvasHeight }),
+    resize: vi.fn(() => {
+      state.canvasHeight = state.height
+      store.handleMoveEnd({ type: 'moveend' })
+    }),
     getPadding: () => ({ bottom: state.padding }),
     getCenter: () => state.center,
     getZoom: () => 6,
     getBearing: () => state.bearing,
     getPitch: () => 0,
     isEasing: () => state.easing,
+    isMoving: () => state.easing || state.dragging,
     setPadding: vi.fn(({ bottom }: { bottom: number }) => {
       stop()
       state.padding = bottom
@@ -176,6 +185,42 @@ describe('useMapCoreStore', () => {
     store.setBottomInset(200)
     expect(map.fitBounds).toHaveBeenCalledTimes(2)
     vi.useRealTimers()
+  })
+
+  it('fits the stops to the space left by a late notice', () => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    // The page already has its new height when the map still has the old one.
+    map.state.height = 479
+    const spaces: number[] = []
+    map.fitBounds.mockImplementationOnce(() => {
+      spaces.push(map.state.canvasHeight - map.state.padding)
+    })
+    store.setBottomInset(285)
+    expect(spaces).toEqual([194])
+    expect(store.hasSavedViewport()).toBe(false)
+  })
+
+  it('finishes a drag before it makes room for a notice', () => {
+    const { map, store } = fakeMap(520)
+    store.setBottomInset(308)
+    store.fitToCoordinates(STOPS, { atOnce: true })
+    map.state.dragging = true
+    map.state.height = 479
+    store.setBottomInset(300)
+    store.setBottomInset(285)
+    expect(map.state.canvasHeight).toBe(520)
+    expect(map.state.padding).toBe(308)
+    expect(store.hasSavedViewport()).toBe(false)
+
+    map.state.center.lng = -10.8
+    map.state.dragging = false
+    store.handleMoveEnd({ originalEvent: {} })
+    expect(store.getSavedViewport()?.center[0]).toBe(-10.8)
+    expect(map.state.canvasHeight).toBe(479)
+    expect(map.state.padding).toBe(285)
+    expect(map.fitBounds).toHaveBeenCalledOnce()
   })
 
   it('does not move the map to the stops when the sheet changes later', () => {
