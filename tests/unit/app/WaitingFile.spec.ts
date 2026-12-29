@@ -68,6 +68,17 @@ describe('The line about a file from another app', () => {
     expect(line.text()).toBe('')
   })
 
+  it('puts a long file name in the Tab order before the answer', async () => {
+    const name =
+      'The train from Lisbon to Porto on Friday '.repeat(5) + 'ticket.pdf'
+    addWaitingFile(new File(['pdf'], name))
+    const { line } = await openLine()
+    const steps = line.findAll('[tabindex="0"], button')
+    expect(steps.at(0)?.text()).toContain(name)
+    expect(steps.at(1)?.text()).toBe('Choose the booking')
+    expect(steps.at(2)?.text()).toBe('Do not keep it')
+  })
+
   it('offers no file while a booking takes one', async () => {
     const file = new File(['pdf'], 'ticket.pdf')
     addWaitingFile(file)
