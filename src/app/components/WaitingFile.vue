@@ -36,7 +36,11 @@ const file = computed(() =>
       <PaperButton @click="reportFailedFile(false)">OK</PaperButton>
     </template>
   </PaperMessage>
-  <PaperMessage v-if="lostFiles.length" class="waiting-file" kind="alert">
+  <PaperMessage
+    v-if="lostFiles.length"
+    class="waiting-file waiting-file--lost"
+    kind="alert"
+  >
     <span class="waiting-file__words" tabindex="0">
       Tabiki closed while <bdi>{{ lostNames }}</bdi> waited for a booking. Look
       at your bookings first. If a file is not there, open it with Tabiki again.
@@ -73,5 +77,13 @@ const file = computed(() =>
   max-block-size: var(--paper-notice);
   overflow-y: auto;
   overflow-wrap: anywhere;
+}
+
+/* On a short screen the largest letters need the space beside OK. */
+@media (height < 480px) {
+  .waiting-file--lost {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 </style>
