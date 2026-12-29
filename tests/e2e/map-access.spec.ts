@@ -74,6 +74,7 @@ test('the map keeps the focus in sight when the text grows', async ({
 
 for (const [width, height, size] of [
   [320, 568, 312],
+  [390, 844, 312],
   [664, 320, 100],
 ] as const) {
   test(`the keys show the map and the start of a stop at ${width} by ${height}`, async ({
@@ -91,7 +92,30 @@ for (const [width, height, size] of [
     const day = page.locator('.open-day')
     const map = day.locator('canvas')
     await expect(map).toBeVisible()
-    await day.getByRole('button', { name: 'Sample day' }).press('Tab')
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await day.getByRole('button', { name: 'Close this day' }).press('Tab')
+    const title = day.getByRole('button', { name: /Fly home/ })
+    await expect(title).toBeFocused()
+    // When the name fits the list, the date must leave both lines in view.
+    await expect
+      .poll(() =>
+        title.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          const panel = el.closest('[role="tabpanel"]')!
+          const shows = (y: number) =>
+            el.contains(document.elementFromPoint(box.x + box.width / 2, y))
+          return (
+            shows(box.top + 2) &&
+            (box.height > panel.clientHeight || shows(box.bottom - 2))
+          )
+        }),
+      )
+      .toBe(true)
+    await page.keyboard.press('Tab')
+    await expectFocusInView(day.getByRole('button', { name: 'Add stop' }))
+    await page.keyboard.press('Tab')
+    await expectFocusInView(day.getByRole('button', { name: 'Sample day' }))
+    await page.keyboard.press('Tab')
     await expect(map).toBeFocused()
     // The outer edge of the canvas ends under the printed frame.
     const frame = day.locator('.trip-map-surface__frame')
