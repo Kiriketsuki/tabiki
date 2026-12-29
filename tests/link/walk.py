@@ -148,7 +148,7 @@ def walk():
         need("Ready for flight mode", 60); show("older-app-saved-the-map"); tap("^Close$")
     new = os.environ.get("NEW_APP", "")
     tap("^Settings$")
-    if new:
+    if has_back:
         # Build 7 shows a date here, but it saves no file. The newer app must forget that date.
         tap("^Back up everything$"); need("^Last backup on this device", 60); show("older-app-shows-a-false-date")
     tap("^Dark$"); time.sleep(3); need_dark("older-app-in-dark")
@@ -186,7 +186,7 @@ def walk():
     print("### The newer app keeps the trip")
     start() if new else tap("^Open$")
     need("Portugal Sample", 90); need_dark("newer-app")
-    if new:
+    if has_back:
         tap("^Settings$"); need("^No backup on this device yet"); show("newer-app-forgets-the-false-date")
         if find("^Last backup on this device", 2): raise SystemExit("The newer app still shows the false date.")
     flight_mode("enable"); start()
@@ -212,7 +212,7 @@ def walk():
         if front(): raise SystemExit("The app did not go away.")
         print("### What Tabiki knows, without a signal")
         start(); tap("^Settings$", 90); scroll_to("What Tabiki knows about you"); tap("What Tabiki knows about you")
-        need("Tabiki never sends a report by itself" if new else "In short"); show("what-tabiki-knows")
+        need("Tabiki never sends a report by itself"); show("what-tabiki-knows")
         # The list of words can leave out the first lines of the box, and the picture shows them.
         adb("shell", "uiautomator", "dump", "/sdcard/s.xml", limit=30)
         nodes = re.findall(r"<node [^>]*>", adb("shell", "cat", "/sdcard/s.xml"))
