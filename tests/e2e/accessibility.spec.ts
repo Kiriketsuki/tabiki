@@ -86,5 +86,46 @@ test('each screen has names and enough contrast by day and by night', async ({
   await tools.getByText('Stops and ways', { exact: true }).press('Enter')
   await check('map tools', tools.getByRole('list', { name: 'Stops and ways' }))
 
+  // Use a small list like the two files inside the phone app.
+  // Start the app as usual. Only Settings needs the parts of the phone.
+  await page.goto('/')
+  const settings = page.getByRole('link', { name: 'Settings' })
+  await expect(settings).toBeVisible()
+  await page.evaluate(() => {
+    Object.assign(window, {
+      androidBridge: {},
+      Capacitor: {
+        isNativePlatform: () => true,
+        PluginHeaders: [
+          {
+            name: 'PhoneBackup',
+            methods: [{ name: 'state', rtype: 'promise' }],
+          },
+        ],
+        nativePromise: () =>
+          Promise.resolve({ wasRestored: false, copy: 'possible' }),
+      },
+    })
+  })
+  await page.route('**/*-licences.json', (route) => {
+    const name = route.request().url().endsWith('/native-licences.json')
+      ? 'Phone part'
+      : 'Web part'
+    return route.fulfill({
+      json: {
+        parts: [{ name, version: '1.2.3', licence: 'MIT', text: 0 }],
+        texts: ['Terms of the sample licence'],
+      },
+    })
+  })
+  await settings.press('Enter')
+  const licences = page.getByRole('link', { name: 'Open source licences' })
+  await licences.press('Enter')
+  await page.locator('summary').filter({ hasText: 'Phone part' }).press('Enter')
+  await check(
+    'open source licences',
+    page.getByText('Terms of the sample licence'),
+  )
+
   expect(faults).toEqual([])
 })
