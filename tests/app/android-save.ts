@@ -19,7 +19,7 @@ const TRIP = '/trips/portugal-sample'
 const list = () => adb('ls', '-1', DOWNLOADS).trim().split(/\r?\n/).sort()
 const bytes = (...args: string[]) =>
   execFileSync('adb', ['exec-out', ...args], { maxBuffer: 20_000_000 })
-const clean = () => !adb('ls', CACHE).includes('tabiki-exports')
+const clean = () => !adb('su', '0', 'ls', CACHE).includes('tabiki-exports')
 const last = (page: Page) =>
   page.evaluate(() => [
     localStorage.getItem('tabiki.lastBackup'),
@@ -84,9 +84,9 @@ export async function checkSaves(
     await chooseDownloads(phone)
     await newDocument(phone, suggested)
     await phone.screenshot({ path: 'app-check/save-' + label + '.png' })
-    const id = adb('ls', '-1', COPIES).trim()
+    const id = adb('su', '0', 'ls', '-1', COPIES).trim()
     expect(id).toMatch(/^[a-f0-9-]{36}$/)
-    const privateCopy = bytes('cat', COPIES + '/' + id + '/file')
+    const privateCopy = bytes('su', '0', 'cat', COPIES + '/' + id + '/file')
     await saveDocument(phone)
     await expect(
       page.getByText(/You saved the (backup|file) in the folder you chose\./),

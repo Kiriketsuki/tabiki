@@ -20,7 +20,6 @@ import {
   stopApp,
 } from './android-phone'
 import { DARK_POINTS, darkPoints } from './android-picture'
-import { becomeRoot } from './android-root'
 import { checkSaves } from './android-save'
 import { checkExportCleanup } from './walk/export'
 
@@ -44,8 +43,6 @@ mkdirSync(OUT, { recursive: true })
 adb('settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
 ignoreClosedConnections()
-// The release app on the virtual Play phone does not allow run-as.
-await becomeRoot()
 const phone = await connect()
 
 const picture = (name: string) =>
@@ -127,7 +124,7 @@ try {
   })
 
   await step('Check space, concurrent saves and the private copy', async () => {
-    const cache = () => adb('ls', `/data/data/${APP}/cache`)
+    const cache = () => adb('su', '0', 'ls', `/data/data/${APP}/cache`)
     expect(await page.evaluate(checkExportCleanup)).toBe('reload')
     expect(cache()).toContain('tabiki-exports')
     await page.reload()
@@ -333,6 +330,8 @@ try {
     await openBooking(page)
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await page.getByLabel('Booking code').fill('HALFACODE')
+    // Only the ordinary shell can give the app permission to read the ticket.
+    expect(adb('id', '-u').trim()).toBe('2000')
     share()
     page = await openApp(phone)
     // The changed form asks first, and the file waits as long as the person writes.
