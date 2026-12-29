@@ -23,6 +23,7 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/iphone*.ts
+      - tests/app/picker/**
       - tests/app/on-iphone.sh
       - tests/app/database/**
       - tests/app/stores/**

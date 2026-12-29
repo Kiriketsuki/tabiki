@@ -2,7 +2,7 @@
  * Walks through Tabiki on the virtual iPhone, with a trip, a ticket and a saved map. Then
  * it opens all of it without the web: npx tsx tests/app/iphone-walk.ts <folder of App.app>
  *
- * No tool can tap inside the app, so a script in a copy of the app does it. A virtual
+ * A script in a copy of the app checks the page. XCTest taps in Files. A virtual
  * iPhone has no flight mode. So the page loses the right to use any web address, and it
  * hears that there is no signal.
  */
@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bundlePage } from './database/bundle'
+import { chooseFiles } from './iphone-picker'
 import {
   APP,
   launch,
@@ -169,4 +170,12 @@ await walk('15-without-the-web', 'offline')
 simctl('shutdown', PHONE)
 switchOn()
 await walk('16-without-the-web-after-a-restart', 'offline')
+simctl('uninstall', PHONE, APP)
+
+// Start empty. Keep the page offline but remove the walk script. XCTest does the taps.
+if (!offline.includes(script))
+  throw new Error('Cannot remove the walk from the picker test.')
+writeFileSync(page, offline.replace(script, '</body>'))
+simctl('install', PHONE, copy)
+chooseFiles()
 simctl('uninstall', PHONE, APP)

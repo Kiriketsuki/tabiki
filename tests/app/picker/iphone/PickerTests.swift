@@ -1,0 +1,109 @@
+import XCTest
+
+/// The file taps belong to the system. No file is assigned to a web field in this walk.
+final class PickerTests: XCTestCase {
+    private let limit: TimeInterval = 120
+
+    @MainActor private func picture(_ name: String) {
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = "picker-" + name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    @MainActor func testChooseFiles() {
+        continueAfterFailure = false
+        let samples = XCUIApplication()
+        samples.launch()
+        XCTAssertTrue(samples.staticTexts["Three files ready"].waitForExistence(timeout: limit))
+        let app = XCUIApplication(bundleIdentifier: tabikiID)
+        app.launch()
+        let web = app.webViews.firstMatch
+
+        func named(_ root: XCUIElement, _ words: String) -> XCUIElement {
+            let label = NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@", words, words)
+            return root.descendants(matching: .any).matching(label).firstMatch
+        }
+
+        func starts(_ root: XCUIElement, _ words: String) -> XCUIElement {
+            let label = NSPredicate(format: "label BEGINSWITH[c] %@", words)
+            return root.descendants(matching: .any).matching(label).firstMatch
+        }
+
+        func tap(_ item: XCUIElement, _ name: String) {
+            XCTAssertTrue(item.waitForExistence(timeout: limit), "Missing " + name)
+            XCTAssertTrue(item.isEnabled, "The phone disabled " + name)
+            item.tap()
+        }
+
+        func button(_ title: String) {
+            tap(web.buttons[title], title)
+        }
+
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        func show(_ action: String) {
+            button(action)
+            // A field that also accepts pictures can offer the camera and photo library first.
+            let list = ["Choose File", "Choose Files", "Choose from Files", "Choose a File"]
+            let menu = app.buttons.matching(NSPredicate(format: "label IN %@", list)).firstMatch
+            if menu.waitForExistence(timeout: 5) { menu.tap() }
+            XCTAssertTrue(close.waitForExistence(timeout: limit), "Files did not open")
+        }
+
+        func choose(_ name: String, from action: String, without result: String) {
+            show(action)
+            tap(close, "Cancel")
+            XCTAssertTrue(web.buttons[action].waitForExistence(timeout: limit))
+            XCTAssertFalse(named(web, result).exists, "Cancel chose a file")
+            show(action)
+            // Files remembers the folder. On the first start it can show Recents.
+            let file = starts(app, name)
+            let folder = starts(app, "Travel Samples")
+            let local = starts(app, "On My iPhone")
+            if !file.waitForExistence(timeout: 3) {
+                if !folder.exists {
+                    if !local.exists {
+                        let browse = app.tabBars.buttons["Browse"]
+                        tap(browse, "Browse")
+                        if !local.waitForExistence(timeout: 3) && !folder.exists {
+                            tap(browse, "Browse")
+                        }
+                    }
+                    if !folder.exists { tap(local, "On My iPhone") }
+                }
+                tap(folder, "Travel Samples")
+            }
+            XCTAssertTrue(file.waitForExistence(timeout: limit), "Files hid " + name)
+            picture(name)
+            tap(file, name)
+            // Some versions mark the file and require a separate confirmation.
+            let open = app.buttons["Open"]
+            if open.waitForExistence(timeout: 3) && open.isEnabled && open.isHittable { open.tap() }
+            XCTAssertTrue(named(web, result).waitForExistence(timeout: limit), "Tabiki did not receive " + name)
+        }
+
+        func booking() {
+            tap(named(web, "Bookings"), "Bookings")
+            tap(starts(web, "Flight to Lisbon"), "Flight to Lisbon")
+        }
+
+        button("New trip or import")
+        button("Import a trip")
+        choose("trip", from: "Choose a file", without: "Portugal Sample")
+        XCTAssertTrue(web.buttons["Import"].isEnabled)
+        button("Back")
+        choose("week", from: "Choose a file", without: "Portugal Sample")
+        button("Import")
+        booking()
+        choose("ticket", from: "Add a file", without: "Open ticket.pdf")
+        XCTAssertTrue(named(web, "Ready for offline use.").waitForExistence(timeout: limit))
+        app.terminate()
+        app.launch()
+        tap(starts(web, "Portugal Sample"), "the trip after a restart")
+        booking()
+        button("Open ticket.pdf")
+        XCTAssertTrue(web.buttons["Zoom in"].waitForExistence(timeout: limit))
+        picture("offline")
+        app.terminate()
+    }
+}

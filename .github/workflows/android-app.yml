@@ -31,6 +31,7 @@ on:
       - src/shared/db/PhoneSqliteAdapter.ts
       - src/shared/db/SerialSqlite.ts
       - tests/app/android*.ts
+      - tests/app/picker/**
       - tests/app/database/**
       - tests/app/on-phone.sh
       - tests/app/phone-result.sh
