@@ -25,7 +25,6 @@ import {
   APP,
   launch,
   PHONE,
-  processOfApp,
   simctl,
   startPhone,
   switchOn,
@@ -82,10 +81,16 @@ function coloursOfTheDay(picture: string): {
   return { colours: counts.length, largest: Math.max(...counts) / all }
 }
 
-/** The page reads these files, for example to go on only after a picture. */
-const fileForThePage = (name: string): string => {
-  const app = simctl('get_app_container', PHONE, APP, 'app').trim()
-  return join(app, 'public', `${name}.txt`)
+/** The simulator PID came from launchctl. Check that the same app still owns it. */
+function identity(pid: number): string {
+  if (!Number.isInteger(pid) || pid <= 1) throw new Error('No app process.')
+  const stamp = execFileSync(
+    '/bin/ps',
+    ['-ww', '-p', String(pid), '-o', 'lstart=', '-o', 'comm='],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim()
+  if (!stamp) throw new Error('The app process ended.')
+  return stamp
 }
 
 /** Plant a camera file after launch, so the start cannot remove it for the delete. */
@@ -117,6 +122,10 @@ function checkFolders(before: boolean) {
 type Close = 'stop' | 'home' | 'later'
 
 async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
+  // Look up the folder once. A simctl query can take longer than the delay under test.
+  const root = simctl('get_app_container', PHONE, APP, 'app').trim()
+  const fileForThePage = (part: string) => join(root, 'public', part + '.txt')
+  if (how) rmSync(fileForThePage('seen-driver'), { force: true })
   if (phase === 'delete-all')
     rmSync(fileForThePage('seen-files'), { force: true })
   for (const part of ['licences', 'map', 'day'])
@@ -127,9 +136,11 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
   const keepLog = () => writeFileSync(join(OUT, `${name}.log`), log)
   app.stdout.on('data', (part: Buffer) => (log += part.toString()))
   const pid = await untilAppRuns()
+  const started = how ? identity(pid) : ''
+  if (how) writeFileSync(fileForThePage('seen-driver'), 'driver')
   const end = Date.now() + (how || phase === 'empty' ? 240_000 : LIMIT)
   const until = async (words: RegExp) => {
-    while (!words.test(log) && Date.now() < end) await wait(how ? 50 : 500)
+    while (!words.test(log) && Date.now() < end) await wait(how ? 10 : 500)
   }
   const picture = (part: string) => {
     const path = join(OUT, `${name}-${part}.png`)
@@ -173,21 +184,31 @@ async function walk(name: string, phase: Phase, how?: Close): Promise<void> {
     writeFileSync(fileForThePage('seen-day'), 'day')
   }
   await until(/WALK (END|FAULT)/)
-  keepLog()
-  picture('end')
   if (how && !log.includes('WALK FAULT')) {
-    const start = Date.now()
-    if (how !== 'stop') {
-      // Open the system Home screen on this simulator. Keep its picture as proof.
-      simctl('launch', PHONE, 'com.apple.springboard')
-      picture('home')
-      if (how === 'later') await wait(10_000)
+    await until(/WALK END [^\r\n]* at \d{13}/)
+    const sent = Number(/WALK END [^\r\n]* at (\d{13})/.exec(log)?.[1])
+    if (!sent || missingLine(phase, log)) {
+      keepLog()
+      throw new Error('No time for the final page check.')
     }
-    if (pid <= 1 || processOfApp() !== pid)
+    // Keep all screenshots and simulator queries out of the direct stop.
+    if (how !== 'stop') simctl('launch', PHONE, 'com.apple.springboard')
+    const home = Date.now()
+    if (how === 'later') {
+      picture('home')
+      await wait(Math.max(0, home + 10_000 - Date.now()))
+    }
+    if (identity(pid) !== started || app.exitCode !== null || app.signalCode)
       throw new Error('The app ended before its restart.')
     process.kill(pid, 'SIGKILL')
-    console.log(name + ' stop after ' + (Date.now() - start) + ' ms')
+    const stopped = Date.now()
+    keepLog()
+    const pageMs = stopped - sent
+    const signalMs = stopped - home
+    console.log(`${name} ms from page ${pageMs}, from signal ${signalMs}`)
   } else {
+    keepLog()
+    picture('end')
     app.kill()
   }
   await wait(END_MS)

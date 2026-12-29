@@ -146,16 +146,17 @@ async function walk(): Promise<void> {
   if (phase === 'delete-one') {
     await restoreBackup()
     sampleNotes()
+    await untilSeen('driver')
     await deleteOne()
     await reportCount('After one')
-    return say(SAID.other)
+    return say(SAID.other + ' at ' + Date.now())
   }
   if (phase === 'delete-all') {
     // Settings reloads the page after the delete. This note survives that reload.
     if (localStorage.getItem('tabiki:trips-deleted-at')) {
       await afterDelete()
       await reportCount('After all')
-      return say(SAID.gone)
+      return say(SAID.gone + ' at ' + Date.now())
     }
     await reportCount('Restart after one')
     sampleSession()
