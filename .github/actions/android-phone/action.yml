@@ -15,6 +15,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Get the Android driver for the system dialogs
+      if: inputs.part == 'walk'
+      shell: bash
+      run: npx playwright install android
+
     - name: Let the emulator use KVM
       shell: bash
       run: |
