@@ -35,8 +35,6 @@ export interface SavedMap {
   readonly downloadBytes: number
   readonly metadataBytes: number | null
   readonly savedAt: string
-  /** Counts the saves of this map, because the clock of a phone can go back. */
-  readonly turn?: number
 }
 
 const storageKey = (trip: string) => MAP_PREFIX + trip
@@ -56,6 +54,19 @@ export function tripOfMapCache(name: string): string | undefined {
     // Another cache can contain an incomplete percent escape.
   }
 }
+
+/**
+ * The name counts the saves of this map, because the clock of a phone can go back, and
+ * because the phone can give the name of a cache that it cannot read. Version 8 of a UUID
+ * is free for such a use. The names of older app versions have version 4, so they count as 0.
+ */
+function nameOf(trip: string, turn: number): string {
+  const id = crypto.randomUUID()
+  const count = turn.toString(16).padStart(8, '0')
+  return `${prefix(trip)}${count}${id.slice(8, 14)}8${id.slice(15)}`
+}
+const turnOf = (cache: string) =>
+  parseInt(/:([a-f0-9]{8})-[a-f0-9]{4}-8[^:]*$/.exec(cache)?.[1] ?? '0', 16)
 
 const localKey = (key: string) => cacheKey('/__map/' + key)
 /**
@@ -111,7 +122,6 @@ function listOf(trip: string, data: string | null): SavedMap | null {
       !Number.isInteger(map.overviewZoom) ||
       map.overviewZoom < 0 ||
       map.overviewZoom > MAX_OVERVIEW_ZOOM ||
-      !(map.turn === undefined || positive(map.turn)) ||
       !Number.isFinite(Date.parse(map.savedAt))
     )
       return null
@@ -189,7 +199,6 @@ interface Copies {
   readonly isSure: boolean
 }
 
-const turnOf = (map: SavedMap) => map.turn ?? 0
 const timeOf = (map: SavedMap) => Date.parse(map.savedAt)
 
 async function copiesOf(trip: string): Promise<Copies> {
@@ -208,7 +217,9 @@ async function copiesOf(trip: string): Promise<Copies> {
     }
     finished.push(name)
   }
-  maps.sort((a, b) => turnOf(b) - turnOf(a) || timeOf(b) - timeOf(a))
+  maps.sort(
+    (a, b) => turnOf(b.cache) - turnOf(a.cache) || timeOf(b) - timeOf(a),
+  )
   return { maps, finished, isSure }
 }
 
@@ -378,7 +389,7 @@ async function downloadMap(
   const keptByBrowser = askToKeep()
   await checkSpace(area.storageBytes)
   const previous = current(trip)
-  const name = prefix(trip) + crypto.randomUUID()
+  const name = nameOf(trip, Math.max(0, ...older.finished.map(turnOf)) + 1)
   const cache = await caches.open(name)
   const tiles = [...area.tiles]
   const lengths = new Map<string, number>()
@@ -408,7 +419,6 @@ async function downloadMap(
       ...stats,
       styleVersion: STYLE_VERSION,
       savedAt: new Date().toISOString(),
-      turn: Math.max(0, ...older.maps.map(turnOf)) + 1,
     }
     if (!(await complete(map, 'bodies', options.signal)))
       throw new Error('The saved map lacks a tile.')

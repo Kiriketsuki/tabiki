@@ -586,14 +586,52 @@ describe('Issue 681: the phone ends the app just after "Map saved"', () => {
 
   it('shows and removes the last save when an older version made the first', async () => {
     const { old, next } = await saveOverA(-1)
-    // An older version wrote no list beside the tiles and no number.
-    stores.get(old.cache)!.delete([...stores.get(old.cache)!.keys()].at(-1)!)
-    localStorage.setItem(list, JSON.stringify({ ...old, turn: undefined }))
+    // An older version wrote no list beside the tiles and no number into the name.
+    const cache = `tabiki-map-${trip}:ffffffff-ffff-4fff-bfff-ffffffffffff`
+    const tiles = copyOf(old)
+    tiles.delete([...tiles.keys()].at(-1)!)
+    stores.delete(old.cache)
+    stores.set(cache, tiles)
+    name({ ...old, cache })
     expect(await savedMaps()).toEqual([next])
-    // This map has no list beside its tiles, and the removal must still find it.
+    // The list in localStorage is the only one of this map, and the removal finds it.
     expect(await removeMap(next)).toBe(true)
     expect(names()).toEqual([])
     expect(await restoreMap(trip)).toBeNull()
+  })
+
+  /** The phone refuses each use of this copy, but it still names it. */
+  async function whileRefused<T>(map: SavedMap, work: () => Promise<T>) {
+    const [open, remove] = [caches.open, caches.delete].map((call) =>
+      call.bind(caches),
+    ) as [typeof caches.open, typeof caches.delete]
+    const refuse = (name: string) =>
+      name === map.cache ? Promise.reject(new Error('No answer')) : undefined
+    const opened = vi
+      .spyOn(caches, 'open')
+      .mockImplementation((name) => refuse(name) ?? open(name))
+    const removed = vi
+      .spyOn(caches, 'delete')
+      .mockImplementation((name) => refuse(name) ?? remove(name))
+    try {
+      return await work()
+    } finally {
+      opened.mockRestore()
+      removed.mockRestore()
+    }
+  }
+
+  it('shows the last save when the phone refused the older copy all the time', async () => {
+    let last = await saveMap(trip, area, { request })
+    // The same trouble can come again after normal saves.
+    for (let time = 0; time < 3; time++) {
+      const older = await saveMap(trip, area, { request })
+      localStorage.removeItem(list)
+      last = await whileRefused(older, () => saveMap(trip, area, { request }))
+      localStorage.removeItem(list)
+      expect(names()).toEqual([older.cache, last.cache])
+      expect(await restoreMap(trip)).toEqual(last)
+    }
   })
 
   /** The disk gives no answer for the list beside the tiles of this copy. */
