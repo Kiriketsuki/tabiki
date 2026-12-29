@@ -12,15 +12,34 @@ const WINDOW_MS = 1500
 
 const findWindow = () => systemWindow(adb('dumpsys', 'window', 'windows'))
 
+/** The log keeps each fault of our app, also when its window is gone already. */
+function expectNoFrozenTabiki(): void {
+  const fault = adb(
+    "logcat -d | grep -E 'ANR in (Window[{][0-9a-f]+ u0 )?app[.]tabiki' || true",
+  ).trim()
+  if (fault)
+    throw new Error(`Android says that our app froze. ${fault.split('\n')[0]}`)
+}
+
 async function takeAway({ app, button }: SystemWindow): Promise<void> {
-  console.log(`Android shows a window about ${app}. The test taps ${button}.`)
   const screen = adb(
     'uiautomator dump /sdcard/window.xml > /dev/null && cat /sdcard/window.xml; rm -f /sdcard/window.xml',
   )
   const [x, y] = middleOf(screen, button)
-  if (x !== undefined && y !== undefined)
+  // The look at the screen takes some seconds. A window about our app can come meanwhile,
+  // and it has the same buttons.
+  const now = findWindow()
+  if (
+    x !== undefined &&
+    y !== undefined &&
+    now?.app === app &&
+    now.button === button
+  ) {
+    console.log(`Android shows a window about ${app}. The test taps ${button}.`)
     adb('input', 'tap', String(x), String(y))
+  }
   await wait(WINDOW_MS)
+  expectNoFrozenTabiki()
 }
 
 /**
