@@ -158,7 +158,7 @@ if (!process.env.CHECK_USUAL) {
           }
         }
       }
-      if(node)await node.evaluate(n=>n.remove())
+      if(node)await node.evaluate(n=>n.parentNode?.removeChild(n))
     }
     writeFileSync(sheet+'/'+width+'.json',JSON.stringify(rows))
    })
