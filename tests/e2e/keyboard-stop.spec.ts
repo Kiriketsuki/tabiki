@@ -433,3 +433,36 @@ test('a trip file goes in and a stop changes with the keyboard', async ({
     page.getByRole('button', { name: /Arrive in Lisbon on EX101 early/ }),
   ).toBeVisible()
 })
+
+test('a person can read the whole report with keys before saving it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await stubNetwork(page)
+  await page.goto('/settings')
+  const open = page.getByRole('button', { name: 'Make a report' })
+  await expect(open).toBeEnabled()
+  expect.soft(await open.getAttribute('aria-haspopup')).toBe('dialog')
+  await open.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Make a report' })
+  const file = dialog.getByRole('region', { name: 'Report file' })
+  await expect(file).toBeVisible()
+  await dialog.getByLabel('What happened?').press('Tab')
+  await expect(file).toBeFocused()
+  expect(await showsFocus(page)).toBe(true)
+  await page.keyboard.press('End')
+  await expect
+    .poll(() =>
+      file.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const last = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.bottom - 1,
+        )
+        return el.contains(last)
+      }),
+    )
+    .toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+})
