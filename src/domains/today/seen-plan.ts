@@ -20,7 +20,7 @@ export type PlanChange =
   | { readonly kind: 'moved'; readonly now: SeenStop; readonly was: SeenStop }
   | { readonly kind: 'new' | 'place'; readonly now: SeenStop }
 
-const PREFIX = 'tabiki:seen-plan:'
+export const SEEN_PLAN_PREFIX = 'tabiki:seen-plan:'
 /** A lost stop comes first, because a person could go there for nothing. */
 const RANK: Readonly<Record<PlanChange['kind'], number>> = {
   removed: 0,
@@ -206,7 +206,7 @@ export function readSeenPlan(tripId: string): readonly SeenStop[] | undefined {
   if (kept) return kept
   try {
     const saved: unknown = JSON.parse(
-      localStorage.getItem(PREFIX + tripId) ?? 'null',
+      localStorage.getItem(SEEN_PLAN_PREFIX + tripId) ?? 'null',
     )
     return Array.isArray(saved) ? saved.filter(isSeenStop) : undefined
   } catch {
@@ -216,7 +216,7 @@ export function readSeenPlan(tripId: string): readonly SeenStop[] | undefined {
 
 export function saveSeenPlan(tripId: string, plan: readonly SeenStop[]): void {
   try {
-    localStorage.setItem(PREFIX + tripId, JSON.stringify(plan))
+    localStorage.setItem(SEEN_PLAN_PREFIX + tripId, JSON.stringify(plan))
     unsaved.delete(tripId)
   } catch {
     unsaved.set(tripId, plan)
@@ -232,7 +232,7 @@ export function retrySeenPlan(tripId: string): void {
 export function forgetSeenPlan(tripId: string): void {
   unsaved.delete(tripId)
   try {
-    localStorage.removeItem(PREFIX + tripId)
+    localStorage.removeItem(SEEN_PLAN_PREFIX + tripId)
   } catch {
     // Without access to the storage there is nothing to forget.
   }

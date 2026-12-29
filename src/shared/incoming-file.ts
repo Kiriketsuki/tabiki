@@ -1,3 +1,4 @@
+import { readTripNote, writeTripNote } from '@/shared/phone-choices'
 import { readonly, shallowRef } from 'vue'
 import { generateNanoid } from '@/lib/trkip-format/ids/generate-id'
 import { isPhoneApp } from './phone-app'
@@ -48,8 +49,7 @@ function writeNote(): void {
     ...waiting.map((file) => ({ id: idOfFile(file), name: file.name })),
   ]
   try {
-    if (note.length) localStorage.setItem(NOTE, JSON.stringify(note))
-    else localStorage.removeItem(NOTE)
+    writeTripNote(NOTE, note.length ? JSON.stringify(note) : undefined)
   } catch {
     // A full phone keeps no note. The file is then gone without a message.
   }
@@ -111,7 +111,7 @@ const isLostFile = (value: unknown): value is LostFile =>
 export function lookForLostFiles(): void {
   if (!isPhoneApp()) return
   try {
-    const note: unknown = JSON.parse(localStorage.getItem(NOTE) ?? '[]')
+    const note: unknown = JSON.parse(readTripNote(NOTE) ?? '[]')
     if (Array.isArray(note)) lost.value = note.filter(isLostFile)
   } catch {
     // Without a readable note, nobody knows about a lost file.

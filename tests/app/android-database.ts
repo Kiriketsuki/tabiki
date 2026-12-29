@@ -30,6 +30,7 @@ import {
   killApp,
 } from './android-root'
 import { takePicture } from './android-windows'
+import { startDatabasePage } from './database/android-page'
 import { bundlePage } from './database/bundle'
 import { testDatabase } from './database/kill-test'
 
@@ -136,9 +137,7 @@ try {
     {
       async start(onLine) {
         const tabiki = await openApp(phone)
-        tabiki.on('console', (message) => onLine(message.text()))
-        // The page saves without an end, so nobody waits for it.
-        void tabiki.evaluate(page).catch(() => undefined)
+        await startDatabasePage(tabiki, page, onLine)
       },
       hasHalfSave,
     },

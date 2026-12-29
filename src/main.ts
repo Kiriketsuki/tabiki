@@ -101,12 +101,30 @@ function startPhoneParts(): void {
 }
 
 /** The phone app keeps the trips in the database of the phone (#262). */
-async function openDatabase(): Promise<ISqliteAdapter> {
-  const db = isPhoneApp()
-    ? new (await import('@/shared/db/PhoneSqliteAdapter')).PhoneSqliteAdapter()
-    : new SqliteAdapter()
+async function openDatabase() {
+  if (isPhoneApp()) {
+    const { PhoneSqliteAdapter, tripDatabase } =
+      await import('@/shared/db/PhoneSqliteAdapter')
+    const { startPhoneChoices } =
+      await import('@/domains/sharing/services/planner-session')
+    const db = new PhoneSqliteAdapter()
+    try {
+      await db.init()
+    } finally {
+      // The native open first finishes any interrupted decision. Even a damaged
+      // database must leave the recovery screen a way to delete the old trips.
+      if (await startPhoneChoices(tripDatabase)) readPhoneNotes()
+    }
+    return db
+  }
+  const db = new SqliteAdapter()
   await db.init()
   return db
+}
+
+function readPhoneNotes() {
+  forgetUnconfirmedBackup()
+  lookForLostFiles()
 }
 
 /** The list of trips tells it to the person, so the app must open there and not on Today. */
@@ -131,6 +149,7 @@ async function provideDatabase(
     | undefined
 
   if (e2eDb) {
+    readPhoneNotes()
     app.provide(DB_KEY, e2eDb)
     return e2eDb
   }
@@ -140,7 +159,19 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
-  afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
+  if ('ticketCheck' in db && db.ticketCheck)
+    afterFirstScreen(() => {
+      import('@/domains/booking/services/phone-ticket-cleanup')
+        .then(({ checkPhoneTickets }) => checkPhoneTickets(db))
+        .catch(() => logger.error('[phone] could not check the tickets'))
+    })
+  else afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
+  if (isPhoneApp())
+    afterFirstScreen(() => {
+      import('./app/phone-trip-notes')
+        .then(({ forgetMissingTripNotes }) => forgetMissingTripNotes(db))
+        .catch(() => logger.error('[phone] could not check the trip notes'))
+    })
   keepTripsAtStart()
 
   const tripRepo = new TripRepository(db)
@@ -160,9 +191,7 @@ async function bootstrap(): Promise<void> {
   if (await updateBeforeStartup()) return
   const started = measure?.('start') // @measure
   await deleteLateTraces()
-  forgetUnconfirmedBackup()
   lookForLostWords()
-  lookForLostFiles()
   const app = createApp(App)
 
   const pinia = createPinia()

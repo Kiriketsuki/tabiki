@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PhoneSqliteAdapter,
@@ -12,6 +13,7 @@ import { migrations } from '@/shared/db/migrations'
 import { openAppDatabase } from '@test/helpers/app-database'
 import { saveFullSampleTrip } from '@test/helpers/full-sample-trip'
 import { fakeTripDatabase } from '@test/helpers/phone-database'
+import { startDatabasePage } from '../../app/database/android-page'
 import { checkImportedValues } from '../../app/database/import-values'
 import { DATABASE_RULES, PHONE_RULES, prepare } from '../../app/database/rules'
 
@@ -84,6 +86,86 @@ it('keeps every saved row when the import rule runs twice after a transfer', asy
 })
 
 describe('the database of the phone', () => {
+  it('runs the Android probe after the app has left the connection', async () => {
+    const phone = newPhone()
+    const { db: app } = await phoneDatabase(phone)
+    await app.execute('CREATE TABLE sample (n INTEGER)')
+    await app.execute('INSERT INTO sample VALUES (1)')
+    let inApp = true
+    const probe = () =>
+      phoneDatabase({
+        ...phone,
+        async run(call) {
+          const answer = await phone.run(call)
+          // A pending task of the old page can start between two setup statements.
+          if (inApp && call.sql === 'PRAGMA journal_mode = DELETE') {
+            await app.execute('BEGIN')
+            await app.execute('UPDATE sample SET n = 2')
+          }
+          return answer
+        },
+      })
+    await expect(probe()).rejects.toThrow(
+      /Safety level may not be changed inside a transaction/i,
+    )
+    expect(await app.execute('SELECT n FROM sample')).toEqual([{ n: 2 }])
+
+    // Leave the transaction open, as when Android drops the old document.
+    const home = 'https://localhost/'
+    const replaceState = vi.fn()
+    const nativePromise = vi
+      .fn()
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValue({ wasRestored: false })
+    vi.stubGlobal('window', { Capacitor: { nativePromise } })
+    vi.stubGlobal('history', { replaceState })
+    const page = {
+      url: () => home,
+      goto(url: string) {
+        expect(url).toBe(home + 'privacy.html')
+        inApp = false
+        vi.stubGlobal('document', { URL: url, querySelector: () => null })
+        return Promise.resolve()
+      },
+      on: vi.fn(),
+      async evaluate(work: string | (() => Promise<void>)) {
+        if (typeof work === 'function') return work()
+        expect(work).toBe('probe')
+        expect(replaceState).toHaveBeenCalledWith(null, '', '/')
+        expect(nativePromise).toHaveBeenCalledTimes(2)
+        const { db } = await probe()
+        expect(await db.execute('SELECT n FROM sample')).toEqual([{ n: 1 }])
+        expect(await db.execute('PRAGMA synchronous')).toEqual([
+          { synchronous: 3 },
+        ])
+      },
+    }
+    const evaluate = vi.spyOn(page, 'evaluate')
+    await startDatabasePage(page as unknown as Page, 'probe', vi.fn())
+    expect(evaluate).toHaveBeenLastCalledWith('probe')
+  })
+
+  it.each([
+    ['/', false],
+    ['/privacy.html', true],
+  ] as const)(
+    'refuses a different document or a running app (%s, %s)',
+    async (path, mounted) => {
+      vi.stubGlobal('document', {
+        URL: 'https://localhost' + path,
+        querySelector: (selector: string) => mounted && selector === '#app',
+      })
+      const page = {
+        url: () => 'https://localhost/',
+        goto: vi.fn(),
+        evaluate: (work: () => Promise<void>) => work(),
+      }
+      await expect(
+        startDatabasePage(page as unknown as Page, 'probe', vi.fn()),
+      ).rejects.toThrow('separate page')
+    },
+  )
+
   it('starts when the phone loses the first answer of a page', async () => {
     const phone = newPhone()
     let calls = 0

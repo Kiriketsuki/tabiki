@@ -12,8 +12,10 @@ import type { PlannerSession } from '@/domains/sharing/services/share-store'
 import { createSharing, SHARING_KEY } from '@/domains/sharing/sharing'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import * as backupFile from '@/domains/trip-data/adapters/backup-file'
-import { FilesLeftError } from '@/shared/db/delete-databases'
+import { FilesLeftError, PhoneFullError } from '@/shared/db/delete-databases'
+import * as databases from '@/shared/db/delete-databases'
 import * as phone from '@/shared/phone-app'
+import { openPhoneChoices } from '@/shared/phone-choices'
 import { sampleDevice } from '@test/helpers/backup-device'
 import { FakeShareStore, ShareServer } from '@test/helpers/share-server'
 import { pressWhenReady } from '@test/helpers/ready-button'
@@ -287,6 +289,58 @@ describe('a wipe of the database', () => {
         'Tabiki could not delete the trips. Try again.',
       ),
     )
+  })
+
+  it.each([false, true])(
+    'offers the choice on a full first start without using the sign-in (%s)',
+    async (end) => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/settings', component: SettingsView }],
+      })
+      await router.push('/settings')
+      const { wrapper, press, sharing, sql, store } = await openSettings(router)
+      const id = crypto.randomUUID()
+      vi.spyOn(phone, 'isPhoneApp').mockReturnValue(true)
+      vi.spyOn(sharing.sessions, 'load').mockReturnValue(null)
+      const remove = vi
+        .spyOn(databases, 'deleteDatabases')
+        .mockRejectedValue(new PhoneFullError())
+      const choose = vi.fn()
+      await openPhoneChoices(
+        { choices: () => Promise.resolve({ full: true }), choose },
+        id,
+      )
+      sql.exec('DELETE FROM shares')
+      const before = store.requests
+      await press('Delete all trips')
+      const box = wrapper.find('.safe-question input')
+      expect(box.exists()).toBe(true)
+      await box.setValue(end)
+      await press('Delete all trips')
+      await vi.waitFor(() =>
+        expect(remove).toHaveBeenCalledExactlyOnceWith(end ? id : undefined),
+      )
+      expect(choose).not.toHaveBeenCalled()
+      expect(store.requests).toBe(before)
+    },
+  )
+
+  it('names the full phone and keeps the sign-in when trips stay', async () => {
+    const { wrapper, wipe, save } = await openSettings()
+    save.mockClear()
+    deleteDatabase.mockImplementation(() => {
+      throw new PhoneFullError()
+    })
+    await wipe()
+    await vi.waitFor(() => {
+      const words = wrapper.find('.delete-all ~ [role=alert]').text()
+      expect(words).toContain('Your group can no longer open the links')
+      expect(words).toContain(
+        'This phone is full. Free some space and try again.',
+      )
+    })
+    expect(save).not.toHaveBeenCalledWith(null)
   })
 
   it('starts the app again when the phone keeps some files', async () => {

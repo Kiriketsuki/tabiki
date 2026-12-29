@@ -26,7 +26,7 @@ export interface MapCorner {
   readonly bottomPx: number
 }
 
-const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
+export const VIEWPORT_STORAGE_PREFIX = 'trkip:map:viewport:'
 const DEFAULT_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 /** Without a goal, a new trip shows the world. */
 const DEFAULT_CENTER: [number, number] = [15, 22]
