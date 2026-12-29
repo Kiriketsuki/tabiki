@@ -767,7 +767,7 @@ async function measure(page:Page,name:string) {
     await page.setViewportSize({width,height})
     await page.evaluate(size=>document.documentElement.style.fontSize=size+'%',scale)
     report[width+'-'+scale]=await shape(page)
-    if(width===320 && scale===312 && ['next-time','all','search','busy','friend-keep'].includes(name)){
+    if(width===320 && scale===312 && ['next-time','all','search','busy','photos','whole','hours'].includes(name)){
       const start=page.locator('.stop[data-mark="next"] .stop__start')
       if(await start.count()){
         const data:unknown[]=[]
