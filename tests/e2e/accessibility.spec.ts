@@ -127,11 +127,18 @@ test('each screen has names and enough contrast by day and by night', async ({
   await expect(search).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(search).toBeFocused()
-  await page.locator('summary').filter({ hasText: 'Phone part' }).press('Enter')
+  const part = page.locator('summary').filter({ hasText: 'Phone part' })
+  await part.press('Enter')
   await check(
     'open source licences',
     page.getByText('Terms of the sample licence'),
   )
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '312%'
+  })
+  await expect(part).toBeFocused()
+  await expect(part).toBeInViewport({ ratio: 0.5 })
   await back.press('Enter')
   await expect(licences).toBeFocused()
   await expect(licences).toBeInViewport()

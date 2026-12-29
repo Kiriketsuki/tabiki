@@ -144,6 +144,33 @@ for (const [width, height, size] of [
   })
 }
 
+test('the safe answer stays in view when the letters grow in Settings', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fillPhone(page)
+  const remove = page.getByRole('button', {
+    name: 'Delete all trips',
+    exact: true,
+  })
+  await remove.press('Enter')
+  const keep = page.getByRole('button', { name: 'Keep my trips', exact: true })
+  await expect(keep).toBeFocused()
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const size of [200, 312]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = percent + '%'
+    }, size)
+    await expect(keep).toBeFocused()
+    await expectMiddleInSight(keep)
+  }
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expectMiddleInSight(keep)
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
+  await expectMiddleInSight(remove)
+})
+
 test('Enter and Space open the trip, a day and a booking', async ({ page }) => {
   await stubNetwork(page)
   await page.clock.setFixedTime(new Date('2027-05-01T08:00:00Z'))
