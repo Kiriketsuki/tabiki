@@ -102,7 +102,12 @@ final class PickerTests: XCTestCase {
         tap(starts(web, "Portugal Sample"), "the trip after a restart")
         booking()
         button("Open ticket.pdf")
-        XCTAssertTrue(web.buttons["Zoom in"].waitForExistence(timeout: limit))
+        // The controls appear as soon as the PDF loads. The status stays until its page has ink.
+        let zoom = web.buttons["Zoom in"]
+        XCTAssertTrue(zoom.waitForExistence(timeout: limit))
+        XCTAssertTrue(starts(web, "Opening page").waitForNonExistence(timeout: limit))
+        XCTAssertFalse(starts(web, "Some text of this file").exists)
+        XCTAssertTrue(zoom.isHittable, "The ticket failed to open")
         picture("offline")
         app.terminate()
     }
