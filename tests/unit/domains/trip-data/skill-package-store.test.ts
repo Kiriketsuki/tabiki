@@ -212,7 +212,7 @@ describe('useSkillPackageStore — downloadAsZip', () => {
     await store.buildPackage('japan-2026', undefined, findWithEverything)
     expect(store.phase).toBe('complete')
 
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     expect(exportToZip).toHaveBeenCalledOnce()
     expect(downloadZip).toHaveBeenCalledOnce()
@@ -223,7 +223,7 @@ describe('useSkillPackageStore — downloadAsZip', () => {
     const store = useSkillPackageStore()
 
     await store.buildPackage('japan-2026', undefined, findWithEverything)
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     const zipArg = (exportToZip as ReturnType<typeof vi.fn>).mock.calls[0][0]
     expect(zipArg.tripSlug).toBe('trkip-skill')
@@ -233,10 +233,10 @@ describe('useSkillPackageStore — downloadAsZip', () => {
     )
   })
 
-  it('downloadAsZip is a no-op when phase is not complete', () => {
+  it('downloadAsZip is a no-op when phase is not complete', async () => {
     const store = useSkillPackageStore()
 
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     expect(exportToZip).not.toHaveBeenCalled()
     expect(store.phase).toBe('idle')
@@ -251,7 +251,7 @@ describe('useSkillPackageStore — downloadAsZip', () => {
     const store = useSkillPackageStore()
 
     await store.buildPackage('japan-2026', undefined, findWithEverything)
-    store.downloadAsZip()
+    await store.downloadAsZip()
 
     expect(store.phase).toBe('complete')
     expect(store.error).toBe('ZIP_FAILED')

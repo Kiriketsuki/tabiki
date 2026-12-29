@@ -1,6 +1,6 @@
 /**
- * Saves the map of a trip on a virtual Android phone and opens the trip without a signal,
- * after a complete stop of the app and after a restart of the phone:
+ * Saves a map on a virtual phone and opens the trip without a signal, both after
+ * a complete stop of the app and after a restart of the phone.
  * npx tsx tests/app/android-flight.ts
  */
 import { mkdirSync } from 'node:fs'
@@ -17,7 +17,6 @@ import {
   openApp,
   START_LIMIT,
   startFlightMode,
-  stopApp,
 } from './android-phone'
 import {
   coloursOfTheMap,
@@ -26,6 +25,8 @@ import {
   type MapColours,
 } from './android-picture'
 import { answerOf, becomeRoot } from './android-root'
+import { signalAtStart } from './android-signal'
+import { takePicture } from './android-windows'
 import { LARGEST } from './map-streets'
 
 const OUT = 'app-check'
@@ -46,7 +47,7 @@ let phone = await connect()
 
 async function lookAtTheMap(page: Page, name: string): Promise<MapColours> {
   await page.waitForTimeout(MAP_MS)
-  const picture = await phone.screenshot({ path: `${OUT}/${name}.png` })
+  const picture = await takePicture(phone, `${OUT}/${name}.png`)
   const map = await coloursOfTheMap(page, picture)
   console.log(
     `${name}: ${map.colours} colours, the largest has ${(map.largest * 100).toFixed(1)} %`,
@@ -69,6 +70,8 @@ const openTrip = async (page: Page) => {
 
 async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await openTrip(page)
+  const warning = page.getByText('No signal. You see your saved map.')
+  await expect(warning).toBeVisible()
   const whole = await lookAtTheMap(page, `${when}-whole-trip`)
   await page.getByRole('button', { name: /Day 4/ }).first().click()
   const day = await lookAtTheMap(page, `${when}-day-4`)
@@ -79,9 +82,7 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await page.goto(page.url())
   await page.getByRole('button', { name: 'Open all days' }).click()
   await expect(page.locator('[data-item-id]')).toHaveCount(STOPS)
-  await expect(
-    page.getByText('No signal. You see your saved map.'),
-  ).toBeVisible()
+  await expect(warning).toBeVisible()
   expectStreets(whole)
   expectStreets(day)
   await page.goto(new URL(BOOKING, page.url()).href)
@@ -89,7 +90,7 @@ async function lookAtTheTrip(page: Page, when: string): Promise<void> {
   await expect
     .poll(() => darkPoints(page), { timeout: START_LIMIT })
     .toBeGreaterThan(DARK_POINTS)
-  await phone.screenshot({ path: `${OUT}/${when}-ticket.png` })
+  await takePicture(phone, `${OUT}/${when}-ticket.png`)
   console.log(`OK  The trip, its saved map and its ticket open ${when}`)
 }
 
@@ -132,16 +133,14 @@ try {
   await panel.getByRole('button', { name: 'Save map', exact: true }).click()
   await expect(panel).toContainText('Map saved', { timeout: SAVE_LIMIT })
   await page.waitForTimeout(5000)
-  await phone.screenshot({ path: `${OUT}/map-is-saved.png` })
+  await takePicture(phone, `${OUT}/map-is-saved.png`)
   console.log(
     `The window says: ${(await panel.innerText()).replace(/\n+/g, ' | ')}`,
   )
   await expect(panel).toContainText('Ready for flight mode')
   console.log('OK  The map is saved, and the trip is ready for flight mode')
 
-  stopApp()
-  await startFlightMode()
-  page = await openApp(phone)
+  page = await signalAtStart(phone)
   await lookAtTheTrip(page, 'after-a-stop')
 
   await phone.close()

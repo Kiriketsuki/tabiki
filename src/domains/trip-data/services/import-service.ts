@@ -112,11 +112,10 @@ export class ImportService {
       status: 'success',
       trip: entities.trip,
       warnings: allWarnings,
-      missingFiles: await findMissingFiles(
-        this.db,
-        entities.trip.id,
-        this.files,
-      ),
+      missingFiles:
+        entities.booking_attachments.length === 0
+          ? []
+          : await findMissingFiles(this.db, entities.trip.id, this.files),
     }
   }
 }

@@ -72,7 +72,8 @@ run_part() {
       ;;
     both)
       timeout 300 bash tests/app/install-android.sh "$STORE_APK" -r &&
-        run_test tests/app/android-both.ts
+        run_test tests/app/android-both.ts &&
+        run_test tests/app/android-frozen.ts
       ;;
     flight) run_test tests/app/android-flight.ts ;;
     links) run_test tests/app/android-links.ts ;;

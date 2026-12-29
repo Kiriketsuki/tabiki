@@ -83,7 +83,7 @@ async function editStop() {
     adb('input', 'keyevent', 'KEYCODE_BACK')
   await tap(/^Save$/)
   await see(/TrainToBelem/)
-  picture('before')
+  await picture('before')
 }
 
 /** Read only when Tabiki has stopped. Include every stop and every attachment. */
@@ -115,7 +115,7 @@ try {
   await editStop()
   share('waiting.pdf')
   await see(/Which booking gets this file/)
-  picture('waiting')
+  await picture('waiting')
   await wait(NOTE_MS)
   const before = savedTrip()
   install(newer, to, true)
@@ -123,16 +123,16 @@ try {
   await see(/Tabiki closed while/)
   await see(/waiting\.pdf/)
   await see(/waited for a booking/)
-  picture('notice')
+  await picture('notice')
   await tap(/^OK$/)
   await openDay()
   await findStop(/TrainToBelem/)
-  picture('after')
+  await picture('after')
   savedTrip(before)
   console.log(
     'OK  The update kept the name of the waiting file and every stop in flight mode.',
   )
 } catch (error) {
-  picture('fault')
+  await picture('fault').catch(() => undefined)
   throw error
 }

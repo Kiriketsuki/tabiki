@@ -30,9 +30,11 @@ export interface Migration {
    *
    * Receives the adapter so migrations can execute arbitrary SQL in the
    * same connection. Schema-only migrations may use `executeBatch`; data
-   * migrations may call `execute` for reads first.
+   * migrations may call `execute` for reads first. When `options.empty` is
+   * true, the database has no rows yet so data-only repair statements can be
+   * skipped while keeping the exact same schema.
    */
-  up(db: ISqliteAdapter): Promise<void>
+  up(db: ISqliteAdapter, options?: { readonly empty?: boolean }): Promise<void>
 
   /**
    * Revert this migration.
@@ -166,7 +168,7 @@ export class MigrationRunner {
     await this.#ensureMigrationsTable(db)
     const inside = insideTransaction(this.db, db)
     for (const migration of migrations) {
-      await migration.up(inside)
+      await migration.up(inside, { empty: true })
       await this.#recordMigration(db, migration)
     }
     return new Set(migrations.map(({ version }) => version))

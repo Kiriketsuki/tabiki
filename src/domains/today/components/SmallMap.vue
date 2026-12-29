@@ -27,8 +27,8 @@ const props = defineProps<{
   next: StopCard
   current?: StopCard
   slug: string
-  /** The map on this phone. The page reads it again after each save. */
-  savedMap: SavedMap | null
+  /** Undefined while Today checks the tiles. */
+  savedMap?: SavedMap | null
   /** The page shows a way on foot, so its source needs a credit. */
   hasWalk?: boolean
 }>()
@@ -54,8 +54,8 @@ const plan = computed(() =>
     props.next.location,
     props.current?.location,
     size.value,
-    props.savedMap,
-    online.value,
+    props.savedMap ?? null,
+    props.savedMap !== undefined && online.value,
   ),
 )
 /** A new text means a new picture. The place, the width or the source changed. */
@@ -66,7 +66,8 @@ const picture = computed(() => {
 
 /** Says why there are no streets, and what helps. */
 const paperNote = computed(() => {
-  if (plan.value?.source.kind !== 'paper') return ''
+  if (props.savedMap === undefined || plan.value?.source.kind !== 'paper')
+    return ''
   return props.savedMap
     ? 'No signal. This stop is outside your saved map.'
     : 'No signal. Save the map on the Plan page next time.'
@@ -124,10 +125,10 @@ async function draw(): Promise<void> {
   }
 }
 
-/** A signal that comes back can finish the picture. The box keeps its place. */
+/** The signal can change while Today checks the tiles. */
 function onSignal(): void {
-  online.value = true
-  if (state.value === 'failed') void draw()
+  online.value = navigator.onLine
+  if (online.value && state.value === 'failed') void draw()
 }
 function onReturn(): void {
   if (document.visibilityState === 'visible') online.value = navigator.onLine
@@ -140,6 +141,7 @@ onMounted(() => {
     if (width > 0 && height > 0) size.value = { width, height }
   })
   window.addEventListener('online', onSignal)
+  window.addEventListener('offline', onSignal)
   document.addEventListener('visibilitychange', onReturn)
 })
 watch(
@@ -155,6 +157,7 @@ onUnmounted(() => {
   drawing?.abort()
   observer?.disconnect()
   window.removeEventListener('online', onSignal)
+  window.removeEventListener('offline', onSignal)
   document.removeEventListener('visibilitychange', onReturn)
 })
 

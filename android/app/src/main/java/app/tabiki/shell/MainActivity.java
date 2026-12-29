@@ -1,11 +1,15 @@
 package app.tabiki.shell;
 
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 
 public class MainActivity extends BridgeActivity {
 
@@ -14,6 +18,7 @@ public class MainActivity extends BridgeActivity {
      * because Android saves a screen in the background before its page goes.
      */
     private static String lostPage;
+    private final PageSignal signal = new PageSignal();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -24,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TripFilesPlugin.class);
         registerPlugin(PhoneBackupPlugin.class);
         if (savedInstanceState != null) getIntent().putExtra(IncomingFilesPlugin.TAKEN, true);
+        bridgeBuilder.addWebViewListener(signal);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         EdgeToEdge.enable(this);
@@ -31,7 +37,21 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() == null) return;
         // The web view is white until the page paints. So the paper behind it must show.
         getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
+        // An older web view can close the picker without a change or cancel event.
+        // Tell the page so it can remove the photo that Capacitor made before the tap.
+        getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> reply, FileChooserParams options) {
+                return super.onShowFileChooser(view, files -> {
+                    if (files == null || files.length == 0) getBridge().triggerWindowJSEvent("tabikiFileCancelled");
+                    reply.onReceiveValue(files);
+                }, options);
+            }
+        });
         getBridge().addWebViewListener(new PageKeeper(this::openAgain));
+        // Capacitor installs its list of page listeners after it loads the plugins.
+        var plugin = getBridge().getPlugin("TripFiles");
+        if (plugin != null && plugin.getInstance() instanceof TripFilesPlugin files) files.watchPage();
         String page = lostPage;
         lostPage = null;
         if (page != null) getBridge().getWebView().loadUrl(page);
@@ -48,10 +68,18 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        signal.refresh();
+    }
+
+    @Override
+    public void onDestroy() {
+        signal.close();
+        super.onDestroy();
     }
 
     /** Android allows nothing with a lost web view, so a new screen brings a new one. */
     private void openAgain(String page) {
+        signal.close();
         lostPage = page;
         recreate();
     }

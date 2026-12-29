@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Capacitor looks for a camera app before it asks that app to take a photo. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- The two rule files say what goes into a copy of the phone. Issue 437 has the reasons. -->
     <application
         android:allowBackup="@bool/phone_may_copy"

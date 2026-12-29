@@ -26,10 +26,30 @@ export interface TripFiles {
   }): Promise<{ readonly address?: string; readonly size?: number }>
   remove(call: { readonly path: string }): Promise<{ readonly found: boolean }>
   list(): Promise<{ readonly paths: readonly string[] }>
+  /** Removes only the temporary photos of the camera. */
+  clearCamera(): Promise<void>
   deleteAll(): Promise<void>
 }
 
-export const tripFiles = registerPlugin<TripFiles>('TripFiles')
+interface ReportFile {
+  shareReport(call: { readonly text: string }): Promise<void>
+}
+
+interface ExportFiles {
+  beginExport(call: {
+    id: string
+    name: string
+    type: string
+    size: number
+  }): Promise<void>
+  appendExport(call: { id: string; piece: string }): Promise<void>
+  saveExport(call: { id: string }): Promise<{ result: 'saved' | 'cancelled' }>
+  discardExport(call: { id: string }): Promise<void>
+}
+
+export const tripFiles = registerPlugin<TripFiles & ReportFile & ExportFiles>(
+  'TripFiles',
+)
 
 /** Three bytes make four letters, so each piece must end after a group of three. */
 const PIECE_BYTES = 3 * 256 * 1024
@@ -45,6 +65,32 @@ async function toBase64(piece: Blob): Promise<string> {
     text += String.fromCharCode(...bytes.subarray(at, at + LETTERS_AT_ONCE))
   }
   return btoa(text)
+}
+
+async function sendPieces(
+  file: Blob,
+  append: (piece: string) => Promise<void>,
+) {
+  // The first piece also creates an empty file.
+  for (let at = 0; at === 0 || at < file.size; at += PIECE_BYTES) {
+    await append(await toBase64(file.slice(at, at + PIECE_BYTES)))
+  }
+}
+
+/** Only the phone knows the place the person chose. The page gets no path. */
+export async function exportOnPhone(file: Blob, name: string, type: string) {
+  const id = crypto.randomUUID()
+  try {
+    await tripFiles.beginExport({ id, name, type, size: file.size })
+    await sendPieces(file, (piece) => tripFiles.appendExport({ id, piece }))
+    const answer = await tripFiles.saveExport({ id })
+    if (answer?.result === 'saved' || answer?.result === 'cancelled')
+      return answer.result
+    throw new Error('The phone did not confirm the save.')
+  } finally {
+    // A failed read in the page never reaches the system dialog.
+    await tripFiles.discardExport({ id })
+  }
 }
 
 /**
@@ -67,11 +113,7 @@ export const phoneFiles = (
   async add(path, file) {
     const id = crypto.randomUUID()
     try {
-      // An empty file also needs one piece, because the phone makes the file with it.
-      for (let at = 0; at === 0 || at < file.size; at += PIECE_BYTES) {
-        const piece = await toBase64(file.slice(at, at + PIECE_BYTES))
-        await phone.append({ id, piece })
-      }
+      await sendPieces(file, (piece) => phone.append({ id, piece }))
       await phone.finish({ id, path, size: file.size })
     } catch (error) {
       // A full phone needs the room back now, and not at the next start of the app.

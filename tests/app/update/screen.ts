@@ -1,17 +1,13 @@
 /** The signed app has no web view debugger. Read Android's own words instead. */
-import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { adb, START_LIMIT } from '../android-phone'
+import { adbCamera, takePicture } from '../android-windows'
 import { point } from './check'
 
-export function picture(name: string) {
-  writeFileSync(
-    `app-check/update-${name}.png`,
-    execFileSync('adb', ['exec-out', 'screencap', '-p'], {
-      maxBuffer: 50_000_000,
-    }),
-  )
+export async function picture(name: string) {
+  const path = `app-check/update-${name}.png`
+  if (name === 'fault') return adbCamera.screenshot({ path })
+  return takePicture(adbCamera, path)
 }
 
 function screen() {

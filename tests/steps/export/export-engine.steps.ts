@@ -1004,7 +1004,7 @@ Given('an export result is stored in the store', async function () {
   expect(store.phase).toBe('complete')
 })
 
-When('I trigger downloadAsZip via the store', function () {
+When('I trigger downloadAsZip via the store', async function () {
   // downloadZip uses DOM APIs that don't exist in Node — stub them for this test.
   // We only care that the store reaches 'complete', not that a real download fires.
   const g = global as Record<string, unknown>
@@ -1031,7 +1031,7 @@ When('I trigger downloadAsZip via the store', function () {
 
   try {
     const store = useExportStore()
-    store.downloadAsZip()
+    await store.downloadAsZip()
   } finally {
     if (hadUrl) g['URL'] = origUrl
     else delete g['URL']

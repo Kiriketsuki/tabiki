@@ -165,7 +165,7 @@ export function keepTicketsReady(
             const until = addDaysISO(today, DAYS_BEFORE_A_TRIP)
             return repository.findForTravel(today, until, openTripId())
           },
-          read: (path) => attachments.readAttachment(path),
+          read: (path) => attachments.readTicket(path),
           prepare: async (ticket) =>
             (await import('./pdf-ticket')).prepareTicket(ticket),
           marks,
