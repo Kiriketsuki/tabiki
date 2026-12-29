@@ -435,6 +435,8 @@ try {
       const files = page.locator('[data-file-row]')
       const takePhoto = page.getByRole('button', { name: 'Take photo' })
       const limit = { timeout: START_LIMIT }
+      const folder = `/sdcard/Android/data/${APP}/files/Pictures`
+      const pictures = () => adb('su', '0', 'ls', '-1', folder).trim()
       // The flight already has the Japanese ticket and the file from an email.
       await expect(files).toHaveCount(2, limit)
       // The camera has its own window. Wait for its buttons on the phone.
@@ -444,21 +446,26 @@ try {
       }
       await takePhoto.click()
       await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
       await picture('9-camera')
       adb('input', 'keyevent', 'KEYCODE_BACK')
       await phone.wait({ pkg: APP }, limit)
+      await expect.poll(pictures, limit).toBe('')
       await expect(files).toHaveCount(2, limit)
       await expect(
         page.getByText('Tabiki could not save the file'),
       ).toHaveCount(0)
 
       await takePhoto.click()
+      await phone.wait(shutter, limit)
+      await expect.poll(pictures, limit).toMatch(/^JPEG_.*\.jpg$/)
       await phone.tap(shutter, limit)
       await phone.tap(
         { res: 'com.android.camera2:id/done_button', enabled: true },
         limit,
       )
       await expect(files).toHaveCount(3, limit)
+      await expect.poll(pictures, limit).toBe('')
       // The small picture loads when its row comes into view.
       const row = files.filter({ hasText: /\.jpg\b/i })
       await row.scrollIntoViewIfNeeded()
@@ -472,7 +479,16 @@ try {
       await picture('9-booking-photo')
 
       stopApp()
+      // A stop during the save can leave a camera file. Leave the other picture alone.
+      adb(
+        'su',
+        '0',
+        'touch',
+        folder + '/JPEG_20270101_120000_123.jpg',
+        folder + '/keep.jpg',
+      )
       page = await openApp(phone)
+      await expect.poll(pictures, limit).toBe('keep.jpg')
       await openBooking(page)
       await page
         .getByRole('button', { name: `Open ${filename}`, exact: true })
@@ -484,6 +500,11 @@ try {
       await expect(photo).toBeVisible(limit)
       await page.waitForTimeout(SCREEN_MS)
       await picture('9-photo-after-restart')
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.getByRole('link', { name: 'Settings' }).click()
+      await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible(
+        limit,
+      )
     },
   )
 } catch (error) {

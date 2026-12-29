@@ -18,6 +18,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "find", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearCamera", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteAll", returnType: CAPPluginReturnPromise)
     ]
 
@@ -94,7 +95,35 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     override public func load() {
-        line.async { [self] in try? deleteFolder(waiting()) }
+        line.async { [self] in
+            try? deleteFolder(waiting())
+            try? removePhotos()
+        }
+    }
+
+    /// WKFileUploadPanel puts the camera JPEG in its own temporary folder.
+    /// Leave Files, the photo library and other temporary files alone.
+    private func removePhotos() throws {
+        let temporary = files.temporaryDirectory
+        for name in try namesIn(temporary) {
+            guard name.range(of: #"^WKWebFileUpload-[A-Za-z0-9]{8}$"#, options: .regularExpression) != nil else { continue }
+            let folder = temporary.appendingPathComponent(name, isDirectory: true)
+            let info = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard info.isDirectory == true, info.isSymbolicLink != true else { continue }
+            let photo = folder.appendingPathComponent("image.jpg")
+            guard files.fileExists(atPath: photo.path),
+                  try photo.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            try files.removeItem(at: photo)
+            // rmdir removes the folder only when it is empty.
+            _ = Darwin.rmdir(folder.path)
+        }
+    }
+
+    @objc func clearCamera(_ call: CAPPluginCall) {
+        inLine(call) { [self] in
+            try removePhotos()
+            return [:]
+        }
     }
 
     @objc func append(_ call: CAPPluginCall) {
@@ -188,6 +217,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
                 try sync(home())
             }
             try? deleteFolder(waiting())
+            try removePhotos()
             return [:]
         }
     }

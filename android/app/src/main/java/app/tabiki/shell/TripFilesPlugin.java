@@ -1,6 +1,7 @@
 package app.tabiki.shell;
 
 import android.net.Uri;
+import android.os.Environment;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -92,7 +93,26 @@ public class TripFilesPlugin extends Plugin {
 
     @Override
     public void load() {
-        line.execute(() -> deleteFolder(waiting()));
+        line.execute(() -> {
+            deleteFolder(waiting());
+            try {
+                removePhotos();
+            } catch (IOException ignored) {
+                // A later choice and Delete all trips try again.
+            }
+        });
+    }
+
+    private void removePhotos() throws IOException {
+        CameraPhotos.clear(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES));
+    }
+
+    @PluginMethod
+    public void clearCamera(PluginCall call) {
+        inLine(call, () -> {
+            removePhotos();
+            return new JSObject();
+        });
     }
 
     @PluginMethod
@@ -183,6 +203,7 @@ public class TripFilesPlugin extends Plugin {
                 syncFolder(root().getParentFile());
             }
             deleteFolder(waiting());
+            removePhotos();
             return new JSObject();
         });
     }

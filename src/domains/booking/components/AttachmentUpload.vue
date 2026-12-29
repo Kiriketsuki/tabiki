@@ -1,33 +1,60 @@
+<script lang="ts">
+import { isPhoneApp } from '@/shared/phone-app'
+import { logger } from '@/shared/logger'
+
+// Both buttons can offer the camera on an iPhone. A second choice can start
+// while the first file still needs its last bytes.
+let choices = 0
+function beginChoice() {
+  if (!isPhoneApp()) return
+  choices++
+  return async () => {
+    if (--choices) return
+    try {
+      const { tripFiles } =
+        await import('@/domains/booking/services/phone-files')
+      if (!choices) await tripFiles.clearCamera()
+    } catch {
+      // The phone tries again at the next start and when it deletes all trips.
+      logger.error('[camera] The phone could not remove the temporary photo.')
+    }
+  }
+}
+</script>
+
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { PaperButton } from '@/shared/ui/paper'
-import type { PersistedBookingAttachment } from '@/domains/booking/models/persisted'
+import type { BookingAttachmentKind } from '@/domains/booking/models/persisted'
 
-const props = withDefaults(
-  defineProps<{
-    kind: PersistedBookingAttachment['kind']
-    label?: string
-    accept?: string
-    capture?: 'user' | 'environment'
-  }>(),
-  {
-    label: 'Add a file',
-    accept: '*/*',
-    capture: undefined,
-  },
-)
-
-const emit = defineEmits<{
-  select: [file: File]
+const props = defineProps<{
+  kind: BookingAttachmentKind
+  label: string
+  accept: string
+  capture?: 'user' | 'environment'
+  save: (kind: BookingAttachmentKind, file: File) => Promise<void>
 }>()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+let release: ReturnType<typeof beginChoice>
+onBeforeUnmount(() => void release?.())
 
-function handleFilePick(event: Event): void {
-  const files = (event.target as HTMLInputElement).files
-  if (!files || files.length === 0) return
-  emit('select', files[0])
-  ;(event.target as HTMLInputElement).value = ''
+function choose() {
+  release ??= beginChoice()
+  inputRef.value?.click()
+}
+
+async function handleFilePick(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = event.type === 'change' ? input.files?.[0] : undefined
+  input.value = ''
+  const done = release ?? beginChoice()
+  release = undefined
+  try {
+    if (file) await props.save(props.kind, file)
+  } finally {
+    await done?.()
+  }
 }
 </script>
 
@@ -40,9 +67,10 @@ function handleFilePick(event: Event): void {
       :capture="props.capture"
       class="hidden"
       @change="handleFilePick"
+      @cancel="handleFilePick"
     />
 
-    <PaperButton class="upload" @click="inputRef?.click()">
+    <PaperButton class="upload" @click="choose">
       {{ props.label }}
     </PaperButton>
   </div>

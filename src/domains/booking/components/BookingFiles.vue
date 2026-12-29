@@ -144,14 +144,14 @@ async function remove(attachmentId: string): Promise<void> {
         kind="document"
         label="Add a file"
         accept=".pdf,image/*,message/rfc822"
-        @select="attach('document', $event)"
+        :save="attach"
       />
       <AttachmentUpload
         kind="photo"
         label="Take photo"
         accept="image/*"
         capture="environment"
-        @select="attach('photo', $event)"
+        :save="attach"
       />
     </div>
     <p v-else-if="attachmentSupport === false" role="status">
