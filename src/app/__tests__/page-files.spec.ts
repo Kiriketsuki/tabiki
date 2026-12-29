@@ -176,4 +176,35 @@ describe('page files', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(settings).toHaveBeenCalledTimes(1)
   })
+
+  it('skips planner-only pages when the device has no planner marker', async () => {
+    vi.useFakeTimers()
+    const planner = await import('@/shared/planner-files')
+    const marker = vi
+      .spyOn(planner, 'hasPlannerMarker')
+      .mockResolvedValue(false)
+    try {
+      const settings = vi.fn(() => Promise.resolve(HOME))
+      const importPage = vi.fn(() => Promise.resolve(HOME))
+      const sharePage = vi.fn(() => Promise.resolve(HOME))
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/', name: 'trips', component: HOME },
+          { path: '/settings', name: 'settings', component: settings },
+          { path: '/import', name: 'import', component: importPage },
+          { path: '/trips/:slug/share', name: 'share', component: sharePage },
+        ],
+      })
+      await router.push('/')
+      loadPagesEarly(router)
+
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(settings).toHaveBeenCalledTimes(1)
+      expect(importPage).not.toHaveBeenCalled()
+      expect(sharePage).not.toHaveBeenCalled()
+    } finally {
+      marker.mockRestore()
+    }
+  })
 })

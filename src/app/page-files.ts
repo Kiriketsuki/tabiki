@@ -2,6 +2,7 @@ import { readonly, ref } from 'vue'
 import type { RouteRecordNormalized, Router } from 'vue-router'
 import { logger } from '@/shared/logger'
 import { measure } from '@/shared/measure' // @measure
+import { hasPlannerMarker } from '@/shared/planner-files'
 import { untilPageStays } from './leaving'
 
 // Each page of the app has its own file. A new version of Tabiki removes the files
@@ -99,9 +100,12 @@ export function watchPageFiles(router: Router, load = loadWantedPage): void {
   })
 }
 
+const PLANNER_ROUTES = new Set(['import', 'share'])
+
 /**
  * Loads every page soon after the start. The app then keeps its pages when a new
- * version comes out or when the signal goes away.
+ * version comes out or when the signal goes away. Planner-only pages stay unloaded
+ * until the person creates an own trip or opens a planner tool.
  */
 export function loadPagesEarly(router: Router): void {
   const load = ({ components }: RouteRecordNormalized): Promise<unknown> => {
@@ -111,7 +115,14 @@ export function loadPagesEarly(router: Router): void {
     return (page as () => Promise<unknown>)().catch(() => undefined)
   }
   const pages = router.getRoutes()
-  const loadAll = () => void Promise.all(pages.map(load))
+  const loadAllowed = () => {
+    void hasPlannerMarker().then((includePlanner) => {
+      const wantedPages = includePlanner
+        ? pages
+        : pages.filter((route) => !PLANNER_ROUTES.has(String(route.name)))
+      void Promise.all(wantedPages.map(load))
+    })
+  }
   // A friend reads the cover of a shared trip, and the trip is the next page. The other
   // pages would only share a slow line with it.
   const next =
@@ -119,6 +130,6 @@ export function loadPagesEarly(router: Router): void {
     pages.find(({ name }) => name === 'trip-detail')
   if (next) {
     const limit = new Promise((resolve) => setTimeout(resolve, TRIP_FIRST_MS))
-    void Promise.race([load(next), limit]).then(loadAll)
-  } else setTimeout(loadAll, EARLY_AFTER_MS)
+    void Promise.race([load(next), limit]).then(loadAllowed)
+  } else setTimeout(loadAllowed, EARLY_AFTER_MS)
 }

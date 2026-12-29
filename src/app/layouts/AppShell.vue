@@ -10,6 +10,7 @@ import type { DestinationChanges } from '@/domains/trip/destination-drafts'
 import { TripRepository } from '@/domains/trip/repositories/TripRepository'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import { askToKeepTrips } from '@/shared/db/persistent-storage'
+import { keepPlannerFiles } from '@/shared/planner-files'
 import { useActiveTrip } from '@/domains/today/composables/use-active-trip'
 import PageNotice from '@/app/components/PageNotice.vue'
 import { useAddStopStore } from '@/domains/today/stores/add-stop-store'
@@ -36,6 +37,7 @@ provide(TRIP_ACTIONS_KEY, { newTrip: openNewTrip, importPage })
 let restoreFocus: (() => void) | undefined
 
 function openNewTrip(opener?: EventTarget | null): void {
+  void keepPlannerFiles()
   radialRef.value?.close()
   restoreFocus = () => {
     if (opener instanceof HTMLElement && opener.isConnected)
@@ -127,6 +129,7 @@ async function onModalSubmit(payload: {
     )
 
     void askToKeepTrips()
+    void keepPlannerFiles()
     restoreFocus = undefined
     isModalOpen.value = false
     await router.push({

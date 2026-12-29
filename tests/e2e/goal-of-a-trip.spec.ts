@@ -220,6 +220,13 @@ test.describe('The goal of a trip without a signal', () => {
     await page.waitForFunction(
       () => navigator.serviceWorker.controller !== null,
     )
+    // Opening the planner form once online caches the places list for flight mode.
+    await openForm(page)
+    await page.waitForFunction(async () => {
+      const cache = await caches.open('tabiki-planner-files')
+      const keys = await cache.keys()
+      return keys.some(({ url }) => /\/assets\/places-[\w-]+\.js$/.test(url))
+    })
     await context.setOffline(true)
     const later = await context.newPage()
     await later.goto('/')

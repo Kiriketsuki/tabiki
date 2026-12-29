@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { keepPlannerFiles } from '@/shared/planner-files'
 import { PaperSheet, PaperTitle } from '@/shared/ui/paper'
 import ImportFlow from '../components/ImportFlow.vue'
+
+void keepPlannerFiles()
 </script>
 
 <template>

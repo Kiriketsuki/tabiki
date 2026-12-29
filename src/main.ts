@@ -23,6 +23,7 @@ import { SqliteAdapter, type ISqliteAdapter } from '@/shared/db/SqliteAdapter'
 import { keepTripsAtStart } from '@/shared/db/persistent-storage'
 import { logger } from '@/shared/logger'
 import { isPhoneApp } from '@/shared/phone-app'
+import { resumePlannerFiles } from '@/shared/planner-files'
 import { lookForLostFiles } from '@/shared/incoming-file'
 import { checkLostFiles } from './app/lost-files'
 import { lookForLostWords } from '@/shared/unsaved-words'
@@ -167,7 +168,10 @@ async function bootstrap(): Promise<void> {
     const db = await provideDatabase(app)
     opened?.() // @measure
     await checkLostFiles(db)
-    afterFirstScreen(() => sendWaitingPublishes(db))
+    afterFirstScreen(() => {
+      sendWaitingPublishes(db)
+      void resumePlannerFiles()
+    })
     prepareTicketsBeforeTrips(db)
     await firstPage
       .then(async () => {

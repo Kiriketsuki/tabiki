@@ -2,13 +2,13 @@ import { inject, ref } from 'vue'
 import { storageAdvice } from '@/shared/db/storage-full'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
-import { BackupService } from '@/domains/trip-data/services/backup-service'
 import { TestDayOpenError } from '@/domains/trip-data/services/test-day-open-error'
-import { BackupError } from '@/domains/trip-data/adapters/backup-archive'
+import { BackupError } from '@/domains/trip-data/adapters/backup-records'
 import {
   lastBackup,
   saveBackup,
 } from '@/domains/trip-data/adapters/backup-file'
+import { keepPlannerFiles } from '@/shared/planner-files'
 
 /** Settings and the page that opens without the frame use the same backup. */
 export function useBackup() {
@@ -48,8 +48,11 @@ export function useBackup() {
 
   async function backUp() {
     if (!db || busy.value) return
+    void keepPlannerFiles()
     start('save')
     try {
+      const { BackupService } =
+        await import('@/domains/trip-data/services/backup-service')
       const archive = await new BackupService(db).create(
         (name) => skipped.value.push(name),
         (name) => skippedTrips.value.push(name),

@@ -4,8 +4,11 @@ import { useRoute } from 'vue-router'
 import { DB_KEY } from '@/domains/trip-data/injection-keys'
 import { SHARING_KEY, sharingFor } from '@/domains/sharing/sharing'
 import SharePanel from '@/domains/sharing/components/SharePanel.vue'
+import { keepPlannerFiles } from '@/shared/planner-files'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
 import { PaperSheet, PaperTitle } from '@/shared/ui/paper'
+
+void keepPlannerFiles()
 
 const route = useRoute()
 const slug = String(route.params['slug'])

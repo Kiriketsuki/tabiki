@@ -7,10 +7,10 @@ import { blockFunctions } from '@test/helpers/block-functions'
 /**
  * The first visit loads all these files, often on mobile data in another country.
  * A larger limit is a decision, so say in the pull request what the person gets for it.
- * Issue 533 added 245 KB for the list of 20,000 places. With it, "New trip" finds its goal
- * without a signal, also on the phone of a friend.
+ * Issue 452 moved planner-only screens and the 243 KB places list out of the first visit
+ * into tabiki-planner-files, loaded with the first own trip or planner action.
  */
-const LIMIT_KB = 1845
+const LIMIT_KB = 1550
 
 function offlineFiles() {
   const worker = readFileSync('dist/sw.js', 'utf8')
@@ -77,10 +77,14 @@ test('the offline copy holds what a start without a signal needs', () => {
   ]) {
     expect(names).toContainEqual(expect.stringMatching(needed))
   }
-  // The viewer comes with the first PDF. A friend with a shared trip never has one.
-  expect(names.filter((name) => /\.woff$|pdf.*min.*\.mjs$/.test(name))).toEqual(
-    [],
-  )
+  // The PDF viewer comes with the first PDF, and planner tools come with the first own trip.
+  expect(
+    names.filter((name) =>
+      /\.woff$|pdf.*min.*\.mjs$|assets\/(?:places|ImportView|ShareView|backup-service)-/.test(
+        name,
+      ),
+    ),
+  ).toEqual([])
 })
 
 test('a start without a signal has its database and its fonts', async ({

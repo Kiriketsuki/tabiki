@@ -1,4 +1,6 @@
+import { cacheKey } from '@/shared/cache-key'
 import { logger } from '@/shared/logger'
+import { keepPlannerFiles } from '@/shared/planner-files'
 import { readPlaces, type PlaceList } from './place-search'
 
 /** make-places.mjs writes a file for each of these. English is in the list itself. */
@@ -10,6 +12,7 @@ let hasOwnNames = false
 
 /** Reads the list once, when a form with a goal opens. It works without a signal. */
 export async function loadPlaces(): Promise<PlaceList> {
+  void keepPlannerFiles()
   list ??= readList().catch((reason: unknown) => {
     // The next form tries again.
     list = undefined
@@ -48,11 +51,12 @@ async function addOwnNames(places: PlaceList): Promise<void> {
   const address = `/places/${language}.txt`
   try {
     const kept = await caches.open(KEEP)
-    let names = await readNames(await kept.match(address), places.version)
+    const key = cacheKey(address)
+    let names = await readNames(await kept.match(key), places.version)
     if (!names) {
       const answer = await fetch(address)
       names = await readNames(answer.clone(), places.version)
-      if (names) await kept.put(address, answer)
+      if (names) await kept.put(key, answer)
     }
     if (names) {
       places.addNames(names)

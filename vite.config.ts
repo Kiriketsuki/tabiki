@@ -127,6 +127,108 @@ function testTraces(): Plugin {
 /** The line between the parts of Tabiki and the worker of Workbox. */
 const WORKER_STARTS = '// workbox'
 const PDF_VIEWER = /^assets\/pdf\.(?:worker\.)?min-[\w-]+\.mjs$/
+const PLANNER_ROOTS = [
+  '/src/domains/trip/places/places.txt?raw',
+  '/src/domains/trip-data/views/ImportView.vue',
+  '/src/domains/sharing/views/ShareView.vue',
+  '/src/domains/trip-data/services/backup-service.ts',
+  '/src/domains/trip/services/open-example.ts',
+  '/src/domains/trip-data/components/MoveIn.vue',
+  '/src/domains/trip-data/components/RestoredTrips.vue',
+] as const
+
+interface BundledChunk {
+  readonly type: 'chunk'
+  readonly fileName: string
+  readonly isEntry: boolean
+  readonly facadeModuleId: string | null
+  readonly moduleIds: readonly string[]
+  readonly imports: readonly string[]
+  readonly dynamicImports: readonly string[]
+  readonly viteMetadata?: {
+    readonly importedCss: ReadonlySet<string>
+    readonly importedAssets: ReadonlySet<string>
+  }
+}
+
+const normalizeModuleId = (id: string): string => id.replace(/\\/g, '/')
+
+function isPlannerRoot(chunk: BundledChunk): boolean {
+  const facade = chunk.facadeModuleId
+    ? normalizeModuleId(chunk.facadeModuleId)
+    : ''
+  if (PLANNER_ROOTS.some((root) => facade.endsWith(root))) return true
+  return chunk.moduleIds.some((id) =>
+    normalizeModuleId(id).endsWith('/src/domains/trip/places/places.txt?raw'),
+  )
+}
+
+/**
+ * Splits Rollup chunks into core offline files and planner-only files.
+ * Core follows every static import unconditionally and stops at planner roots
+ * on dynamic imports, so no core screen can ever miss a static dependency.
+ */
+function collectPlannerFiles(bundle: Record<string, unknown>): Set<string> {
+  const chunks = new Map<string, BundledChunk>()
+  for (const item of Object.values(bundle)) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      (item as { type?: unknown }).type === 'chunk'
+    ) {
+      const chunk = item as BundledChunk
+      chunks.set(chunk.fileName, chunk)
+    }
+  }
+
+  const plannerRoots = new Set<string>()
+  for (const chunk of chunks.values()) {
+    if (isPlannerRoot(chunk)) plannerRoots.add(chunk.fileName)
+  }
+
+  const coreFiles = new Set<string>()
+  const coreVisited = new Set<string>()
+  const coreQueue = [...chunks.values()]
+    .filter((chunk) => chunk.isEntry)
+    .map((chunk) => chunk.fileName)
+
+  while (coreQueue.length > 0) {
+    const name = coreQueue.pop()!
+    if (coreVisited.has(name)) continue
+    coreVisited.add(name)
+    coreFiles.add(name)
+    const chunk = chunks.get(name)
+    if (!chunk) continue
+    for (const css of chunk.viteMetadata?.importedCss ?? []) coreFiles.add(css)
+    for (const asset of chunk.viteMetadata?.importedAssets ?? [])
+      coreFiles.add(asset)
+    for (const dep of chunk.imports) coreQueue.push(dep)
+    for (const dep of chunk.dynamicImports) {
+      if (!plannerRoots.has(dep)) coreQueue.push(dep)
+    }
+  }
+
+  const plannerFiles = new Set<string>()
+  const plannerVisited = new Set<string>()
+  const plannerQueue = [...plannerRoots]
+  while (plannerQueue.length > 0) {
+    const name = plannerQueue.pop()!
+    if (plannerVisited.has(name) || coreFiles.has(name)) continue
+    plannerVisited.add(name)
+    plannerFiles.add(name)
+    const chunk = chunks.get(name)
+    if (!chunk) continue
+    for (const css of chunk.viteMetadata?.importedCss ?? []) {
+      if (!coreFiles.has(css)) plannerFiles.add(css)
+    }
+    for (const dep of chunk.imports) plannerQueue.push(dep)
+    for (const dep of chunk.dynamicImports) plannerQueue.push(dep)
+  }
+
+  return plannerFiles
+}
+
+let currentPlannerFiles = new Set<string>()
 
 /**
  * Puts the functions that an old browser lacks at the top of both viewer files. The rest
@@ -182,6 +284,7 @@ function workerParts(): Plugin {
     },
     writeBundle(_options, bundle) {
       files = Object.keys(bundle).filter((name) => PDF_VIEWER.test(name))
+      currentPlannerFiles = collectPlannerFiles(bundle)
     },
     closeBundle: {
       sequential: true,
@@ -191,6 +294,8 @@ function workerParts(): Plugin {
         if (error) return
         if (files.length !== 2)
           throw new Error(`The PDF viewer has two files, not ${files.length}.`)
+        if (currentPlannerFiles.size === 0)
+          throw new Error('The planner-only file list must not be empty.')
         const page = readFileSync(resolve(folder, 'index.html'), 'utf8')
         const [, entry] =
           /<script type="module"[^>]* src="([^"]+)"/.exec(page) ?? []
@@ -199,6 +304,11 @@ function workerParts(): Plugin {
           workerPart('offline-files-worker', { __ENTRY__: entry }),
           workerPart('pdf-viewer-worker', {
             __VIEWER_FILES__: files.map((name) => `/${name}`),
+          }),
+          workerPart('planner-files-worker', {
+            __PLANNER_FILES__: [...currentPlannerFiles]
+              .sort()
+              .map((name) => `/${name}`),
           }),
         ].join('\n')
         const path = resolve(folder, 'sw.js')
@@ -312,6 +422,14 @@ export default defineConfig({
         inlineWorkboxRuntime: true,
         // The PDF viewer comes with the first PDF. See pdf-viewer-worker.js.
         globIgnores: ['assets/pdfjs/**', 'assets/pdf.*min-*.mjs'],
+        // Planner-only chunks come with the first own trip. See planner-files-worker.js.
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.filter(
+              (entry) => !currentPlannerFiles.has(entry.url.replace(/^\//, '')),
+            ),
+          }),
+        ],
         // Each browser that can run Tabiki reads woff2, so nobody needs the woff files.
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2,wasm}'],
         runtimeCaching: [

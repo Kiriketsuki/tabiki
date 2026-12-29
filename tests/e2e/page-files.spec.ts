@@ -136,8 +136,8 @@ test('the offline copy controls the first visit', async ({ page, context }) => {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await context.setOffline(true)
 
-  await tapImport(page)
-  await expect(importPage(page)).toBeVisible()
+  await page.getByRole('link', { name: 'Settings' }).tap()
+  await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible()
 })
 
 test('a page change does not wait for an animation frame', async ({ page }) => {

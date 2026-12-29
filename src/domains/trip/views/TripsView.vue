@@ -18,6 +18,7 @@ import MapCanvas from '@/domains/map/components/MapCanvas.vue'
 import MapMargin from '@/domains/map/components/MapMargin.vue'
 import { useMapCoreStore } from '@/domains/map/stores/use-map-core'
 import { useFollowedChanges } from '@/domains/sharing/followed-changes'
+import { isFollowedTripId } from '@/domains/sharing/models/followed-trip'
 import { readShareConfig } from '@/domains/sharing/share-config'
 import { useNow } from '@/domains/today/composables/use-now'
 import { useTestDayStore } from '@/domains/today/stores/test-day-store'
@@ -26,6 +27,7 @@ import { backupDue, lastBackup } from '@/domains/trip-data/adapters/backup-file'
 import { localDate, phoneTimeZone } from '@/shared/clock'
 import { logger } from '@/shared/logger'
 import { isPhoneApp } from '@/shared/phone-app'
+import { keepPlannerFiles } from '@/shared/planner-files'
 import { isPoint, type Point } from '@/shared/point'
 import { usePreferencesStore } from '@/shared/stores/preferences-store'
 import FieldIcon from '@/shared/ui/FieldIcon.vue'
@@ -86,6 +88,7 @@ const exampleError = ref('')
 
 async function openExample(): Promise<void> {
   if (!db || isOpeningExample.value) return
+  void keepPlannerFiles()
   isOpeningExample.value = true
   exampleError.value = ''
   try {
@@ -111,6 +114,13 @@ async function readTrips(): Promise<void> {
   }
   try {
     trips.value = await new TripRepository(db).findOverviews()
+    if (
+      trips.value.some(
+        ({ trip }) => !isFollowedTripId(trip.id) && !isExampleTripId(trip.id),
+      )
+    ) {
+      void keepPlannerFiles()
+    }
     error.value = null
   } catch (err: unknown) {
     error.value =

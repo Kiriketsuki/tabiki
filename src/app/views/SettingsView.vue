@@ -19,7 +19,7 @@ import type { RestoreQuestion } from '@/domains/trip-data/services/backup-compar
 import { useBackup } from '@/app/composables/useBackup'
 import BackupWarnings from '@/app/components/BackupWarnings.vue'
 import { isPhoneApp } from '@/shared/phone-app'
-import { BackupService } from '@/domains/trip-data/services/backup-service'
+import { keepPlannerFiles } from '@/shared/planner-files'
 import DeleteAllTrips from '@/app/components/DeleteAllTrips.vue'
 import OtherLinks from '@/domains/sharing/components/OtherLinks.vue'
 import { backupDue } from '@/domains/trip-data/adapters/backup-file'
@@ -131,8 +131,11 @@ function answer(replace: boolean) {
 async function restore() {
   const file = picker.value?.files?.[0]
   if (!db || !file || busy.value) return
+  void keepPlannerFiles()
   start('restore')
   try {
+    const { BackupService } =
+      await import('@/domains/trip-data/services/backup-service')
     const count = await new BackupService(db).restore(
       new Uint8Array(await file.arrayBuffer()),
       ask,
