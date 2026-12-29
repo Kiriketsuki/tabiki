@@ -12,6 +12,7 @@ After the Firefox tests on `main`, GitHub starts two jobs.
    It checks a failed save and a lost page file too.
 2. **Explore Tabiki** takes a path from a seed.
    It checks page errors, dead ends, lost words, slow steps and controls without a name.
+   It checks for sideways scroll at phone width and changes to the trip before Save.
    A fresh instance of Playwright must repeat the fault on the same path and screen.
    See the [browser checks and limits](../tools/explorer/README.md).
 
@@ -27,6 +28,8 @@ On a `test(loop):` pull request, **Measure Tabiki** compares every byte of the n
 
 The branch [measures](https://github.com/Kiriketsuki/tabiki/tree/measures) keeps one file for each run on `main`.
 Download `index.html` to read the last 30 runs without a connection.
+The first line under the title counts alarms, measures to watch and measures that still need more runs.
+The browser tables give the size of each offline copy. Other measures can include known package faults.
 Read [how to add a number](../tests/measure/README.md) and [how to measure the noise](../tests/measure/noise.md).
 An absolute limit can give an alarm at once. A slower time needs two different runs above the noise.
 
@@ -42,6 +45,7 @@ It opens at most three issues with the label `auto-found` at a time.
 A return of the fault opens the old issue again. A fourth fault stays in the run report.
 Only a run that GitHub created after the repair can open the issue again.
 The proof includes the seed, the trace and the picture. Download the proof within 30 days.
+For a walk, read the steps in the issue or in `walk.md`. The steps use fixed action names.
 Seed zero in a report about a number means the fixed route in **Measure Tabiki**.
 
 ## Reports by hand
@@ -58,9 +62,10 @@ The name `page.missing` marks a lost page file.
 ## Test the whole loop
 
 For a drill, run **Explore Tabiki** on `main` with seed 559 and the drill switch.
-The test puts a button without a name on the page after one tap.
-Playwright must find it too. A third walk gives the same button a name and must pass on the same screen.
-The writer opens one test issue, checks for a duplicate, closes the issue and checks again.
+The test plants each of the seven faults in a fresh copy of the page.
+Playwright must find each one. A third walk must pass on the same path and screen after each repair.
+Only the button without a name gets a test issue. See the pictures in `check-missing-name` and `repaired-missing-name`.
+The writer opens that issue once, checks for a duplicate, closes the issue and checks again.
 Later drills use the same fingerprint. Never close a real issue with this drill.
 
 ## Proposed order for the repair thread
