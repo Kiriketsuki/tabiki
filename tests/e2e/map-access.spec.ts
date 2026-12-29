@@ -147,7 +147,8 @@ test('a late search says the count and its window gives the focus back', async (
         document.documentElement.style.fontSize = '200%'
       })
     }
-    await result.press('Enter')
+    if (close === 'Escape') await result.click()
+    else await result.press('Enter')
     const card = page.getByRole('dialog', { name: 'Lisbon Airport' })
     await expect(card).toBeVisible()
     await expect(
@@ -159,6 +160,7 @@ test('a late search says the count and its window gives the focus back', async (
     for (const key of ['Shift+Tab', 'Tab', 'Shift+Tab']) {
       await page.keyboard.press(key)
       expect(await inside()).toBe(true)
+      await expect(card.locator(':focus')).toHaveCSS('outline-style', 'solid')
     }
     // From the last day, Tab wraps to Close, then visits each of the seven days.
     const choices = card.getByRole('button')
