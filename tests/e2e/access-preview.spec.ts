@@ -496,8 +496,8 @@ const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
     keep('displayed-groups-events',groups)
   }
   await map.evaluate((m,center)=>{m.jumpTo({center,zoom:14.7})},target)
-  await p.waitForTimeout(700)
-  if(kind==='route')await expect.poll(()=>map.evaluate((m,pt)=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id==='trkip-route-threads-pointer'),target),{timeout:16000}).toBe(true)
+  const hitLayer=kind==='route'?'trkip-route-threads-pointer':'itinerary-markers-pin-anchor'
+  await expect.poll(()=>map.evaluate((m,{pt,id})=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id===id),{pt:target,id:hitLayer}),{timeout:16000}).toBe(true)
   const hit=await map.evaluate((m,point)=>{
     const pt=m.project(point)
     const box=m.getCanvas().getBoundingClientRect()

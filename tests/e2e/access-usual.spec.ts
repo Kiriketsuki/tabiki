@@ -132,8 +132,8 @@ const mapWindow=(kind:'route'|'point'):Group=>async(p,check)=>{
     keep('displayed-groups-events',groups)
   }
   await map.evaluate((m,center)=>{m.jumpTo({center,zoom:14.7})},target)
-  await p.waitForTimeout(700)
-  if(kind==='route')await expect.poll(()=>map.evaluate((m,pt)=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id==='trkip-route-threads-pointer'),target),{timeout:16000}).toBe(true)
+  const hitLayer=kind==='route'?'trkip-route-threads-pointer':'itinerary-markers-pin-anchor'
+  await expect.poll(()=>map.evaluate((m,{pt,id})=>m.queryRenderedFeatures(m.project(pt)).some(f=>f.layer.id===id),{pt:target,id:hitLayer}),{timeout:16000}).toBe(true)
   const hit=await map.evaluate((m,point)=>{
     const pt=m.project(point)
     const box=m.getCanvas().getBoundingClientRect()
@@ -951,12 +951,19 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
   const dir='pictures/headings/'+stage
   mkdirSync(dir,{recursive:true})
   for(const width of [320,390,565]){
-   for(const name of ['keep-trips','licence-name']){
+   for(const name of ['keep-trips','licence-name','check-price','preview-ok']){
     test(name+' at '+width,async({page})=>{
      page.setDefaultTimeout(15_000)
      await page.setViewportSize({width,height:width===320?568:width===390?844:800})
-     const target=name==='keep-trips'?button(page,'Keep my trips'):page.locator('summary').filter({hasText:partName})
-     if(name==='keep-trips'){
+     const target=name==='check-price'?button(page,/^1 thing to check/):name==='preview-ok'?page.getByText('Everything is fine',{exact:true}):name==='keep-trips'?button(page,'Keep my trips'):page.locator('summary').filter({hasText:partName})
+     if(name==='check-price'||name==='preview-ok'){
+       await stubNetwork(page)
+       if(name==='check-price')await previewSample(page,twoCodes)
+       else await previewSample(page)
+       await expect(button(page,'Import')).toBeEnabled()
+       await expect(target).toBeVisible()
+       if(name==='check-price')await target.press('Enter')
+     }else if(name==='keep-trips'){
        await fillPhone(page)
        await choose(page,'Delete all trips')
        await expect(page.getByRole('group',{name:'Delete all trips?'}).getByRole('button',{name:'Delete all trips'})).toBeEnabled()
@@ -974,6 +981,7 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
          await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
          await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme)
          await settle(page)
+         if(name==='preview-ok')await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
          const box=await target.evaluate(el=>{
            const b=el.getBoundingClientRect()
            const hit=(y:number)=>el.contains(document.elementFromPoint(b.left+b.width/2,y))
@@ -983,7 +991,7 @@ for(const [stage,port] of [['before',4174],['after',4173]] as const){
          facts[key]=box
          writeFileSync(dir+'/'+name+'-'+width+'.log',JSON.stringify(facts))
          await page.screenshot({path:dir+'/'+key+'.png',animations:'disabled'})
-         if(stage==='after')expect.soft(box.active&&box.middle,key+' focus').toBe(true)
+         if(stage==='after')expect.soft((box.active||name==='preview-ok')&&box.middle,key+' focus').toBe(true)
        }
      }
     })
