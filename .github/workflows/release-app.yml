@@ -123,7 +123,9 @@ jobs:
               echo
               echo 'Compare these SHA-256 values with the files after you open each download.'
               echo
-              echo "$sums" | sed 's/^/    /'
+              echo '```'
+              echo "$sums"
+              echo '```'
             else
               echo '## Stop here. A build or a phone check did not pass.'
               echo 'Do not sign any file from this run.'
