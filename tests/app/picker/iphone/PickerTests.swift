@@ -40,7 +40,20 @@ final class PickerTests: XCTestCase {
             tap(web.buttons[title], title)
         }
 
-        let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        // Files leaves the web view in the tree. "Trip file" and "Trips" belong to that page.
+        func entry(_ names: String...) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.collectionView.rawValue, XCUIElement.ElementType.table.rawValue]
+            let lists = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", kinds))
+            // Files can hide the extension and append the size or date to the label.
+            let labels = names.map { name in
+                NSPredicate(format: "label ==[c] %@ OR label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@",
+                            name, name + ",", name + "\n")
+            }
+            let matches = NSCompoundPredicate(orPredicateWithSubpredicates: labels)
+            return lists.descendants(matching: .any).matching(matches).firstMatch
+        }
+
+        let close = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
         func show(_ action: String) {
             button(action)
             // A field that also accepts pictures can offer the camera and photo library first.
@@ -53,27 +66,28 @@ final class PickerTests: XCTestCase {
             XCTAssertTrue(close.waitForExistence(timeout: limit), "Files did not open")
         }
 
-        func choose(_ name: String, from action: String, without result: String) {
+        func choose(_ filename: String, from action: String, without result: String) {
             show(action)
             tap(close, "Cancel")
+            XCTAssertTrue(close.waitForNonExistence(timeout: limit), "Files did not close after Cancel")
             XCTAssertTrue(web.buttons[action].waitForExistence(timeout: limit))
             XCTAssertFalse(named(web, result).exists, "Cancel chose a file")
             show(action)
             // Files remembers the folder. On the first start it can show Recents.
-            let file = starts(app, name)
-            let folder = starts(app, "Travel Samples")
-            let local = starts(app, "On My iPhone")
-            if !file.waitForExistence(timeout: 3) {
-                if !folder.exists {
-                    if !local.exists {
-                        let browse = app.tabBars.buttons["Browse"]
-                        tap(browse, "Browse")
-                        if !local.waitForExistence(timeout: 3) && !folder.exists {
-                            tap(browse, "Browse")
-                        }
-                    }
-                    if !folder.exists { tap(local, "On My iPhone") }
+            let name = (filename as NSString).deletingPathExtension
+            let file = entry(filename, name)
+            let folder = entry("Travel Samples")
+            let local = entry("On My iPhone")
+            if !file.waitForExistence(timeout: 3) && !folder.exists && !local.exists {
+                let browse = app.tabBars.buttons["Browse"]
+                tap(browse, "Browse")
+                // Browse can return to the last folder. Check for the file again.
+                if !file.waitForExistence(timeout: 3) && !folder.exists && !local.exists {
+                    tap(browse, "Browse")
                 }
+            }
+            if !file.exists {
+                if !folder.exists { tap(local, "On My iPhone") }
                 tap(folder, "Travel Samples")
             }
             XCTAssertTrue(file.waitForExistence(timeout: limit), "Files hid " + name)
@@ -91,13 +105,13 @@ final class PickerTests: XCTestCase {
         }
 
         tap(web.links["Import"], "Import on the empty trip list")
-        choose("trip", from: "Choose a file", without: "Portugal Sample")
+        choose("trip.trkip", from: "Choose a file", without: "Portugal Sample")
         XCTAssertTrue(web.buttons["Import"].isEnabled)
         button("Back")
-        choose("week", from: "Choose a file", without: "Portugal Sample")
+        choose("week.zip", from: "Choose a file", without: "Portugal Sample")
         button("Import")
         booking()
-        choose("ticket", from: "Add a file", without: "Open ticket.pdf")
+        choose("ticket.pdf", from: "Add a file", without: "Open ticket.pdf")
         XCTAssertTrue(named(web, "Ready for offline use.").waitForExistence(timeout: limit))
         app.terminate()
         app.launch()
