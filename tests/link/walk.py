@@ -98,8 +98,28 @@ def need_dark(name):
     print("OK   The setting Dark is there")
     bars("dark paper")
 
+def look_for_a_crash():
+    """Prints each crash with the lines after it, and the reasons that Android kept for each end of the app."""
+    log = adb("logcat", "-d", "-v", "threadtime", raw=True, limit=60).decode("utf-8", "replace")
+    (OUT / "phone-log.txt").write_text(log, encoding="utf-8")
+    lines, ours = log.splitlines(), False
+    for at, line in enumerate(lines):
+        if not re.search(r"FATAL EXCEPTION|ANR in |RejectedExecution|Fatal signal", line): continue
+        near = lines[at:at + 14]
+        # The names of the app and of its process stand in the first lines after the fault.
+        mine = any(APP in one for one in near[:4])
+        ours = ours or mine
+        print("CRASH", "of Tabiki" if mine else "of another app")
+        for one in near: print("LOG", one[:230])
+    ends = adb("shell", "dumpsys", "activity", "exit-info", APP)
+    (OUT / "ends-of-the-app.txt").write_text(ends, encoding="utf-8")
+    for line in ends.splitlines():
+        if re.search(r"reason=|timestamp=|description=", line): print("END", line.strip()[:230])
+    if ours or re.search(r"reason=(4|5|6) ", ends): raise SystemExit("The app stopped by itself.")
+    print("OK   No crash of the app in the log of the phone")
+
 older, backup, has_back = sys.argv[1], sys.argv[2], "yes" in sys.argv[3:]
-adb("shell", "cmd", "uimode", "night", "no")
+adb("shell", "cmd", "uimode", "night", "no"); adb("logcat", "-G", "16M")
 adb("push", backup, "/sdcard/Download/tabiki-backup.zip")
 
 print("### The older app with a trip"); print(adb("install", older, limit=120))
@@ -208,7 +228,5 @@ bars("light paper")
 if tap("made-up trip", 8, must=False):
     need("^Day 1 ", 90); time.sleep(4); show("made-up-trip")
     tap("Add to this trip"); tap("^Add a stop$|^Stop$"); time.sleep(4); show("form-of-a-stop")
-log = adb("logcat", "-d", "-v", "time", raw=True, limit=60).decode("utf-8", "replace")
-if re.search(rf"FATAL EXCEPTION[^\n]*\n[^\n]*Process: {re.escape(APP)}|ANR in {re.escape(APP)}|RejectedExecution", log): raise SystemExit("The app stopped by itself.")
-print("OK   No crash of the app in the log of the phone")
+look_for_a_crash()
 print("DONE")
