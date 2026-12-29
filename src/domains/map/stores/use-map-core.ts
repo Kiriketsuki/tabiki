@@ -36,6 +36,8 @@ const OLD_CENTER: [number, number] = [103.8198, 1.3521]
 const OLD_ZOOM = 2.2
 const START_TOLERANCE = 0.01
 const EDGE_PADDING_PX = 56
+// A late notice can change the first view even when the camera has no flight.
+const FIRST_LAYOUT_MS = 480
 /** A pin stands on its point, so it needs its whole height above the point. */
 const PIN_HEIGHT_PX = 20
 // A full sheet hides the whole map, and MapLibre cannot fit stops into no space.
@@ -291,8 +293,8 @@ export const useMapCoreStore = defineStore('map-core', () => {
   }
 
   /**
-   * The trip sheet can still change its height while the page opens. So a view
-   * without a flight counts as running for as long as the flight would take.
+   * The trip sheet can still change its height while the page opens.
+   * Keep the first fit long enough to measure again. Both fits stay instant.
    */
   function rememberFit(instance: MapLibreMap, fit: Fit): void {
     if (!fit.options.atOnce) {
@@ -300,9 +302,12 @@ export const useMapCoreStore = defineStore('map-core', () => {
       return
     }
     runningFit = fit
-    setTimeout(() => {
-      if (runningFit === fit) runningFit = null
-    }, cameraDuration('travel'))
+    setTimeout(
+      () => {
+        if (runningFit === fit) runningFit = null
+      },
+      Math.max(FIRST_LAYOUT_MS, cameraDuration('travel')),
+    )
   }
 
   function fitToCoordinates(
