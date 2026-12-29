@@ -17,7 +17,14 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { adb, APP, startApp, startFlightMode, stopApp } from './android-phone'
 import { NOTE_MS, share } from './android-share'
 import { checkTarget, checkTrip, EDIT, ROWS, TEST_APP } from './update/check'
-import { chooseBackup, findStop, picture, see, tap } from './update/screen'
+import {
+  chooseBackup,
+  findStop,
+  picture,
+  SAMPLE,
+  see,
+  tap,
+} from './update/screen'
 import { backupBeforeATrip } from './walk/backup'
 
 function report(apk: string) {
@@ -55,11 +62,10 @@ async function restore() {
   startApp()
   await see(/No trips yet/)
   await chooseBackup()
-  await tap(/^Trips$/)
 }
 
 async function openDay() {
-  await tap(/Portugal Sample .*Europe/)
+  await tap(SAMPLE)
   await tap(/^Day 1 /)
 }
 

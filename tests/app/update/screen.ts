@@ -60,6 +60,8 @@ export async function findStop(label: RegExp) {
   throw new Error(`Android did not show the stop ${label}.`)
 }
 
+export const SAMPLE = /Portugal Sample .*Europe/
+
 /** Android shows either Recent or Downloads on a new phone. */
 export async function chooseBackup() {
   const name = /^update-trip(\.zip)?$/
@@ -72,4 +74,7 @@ export async function chooseBackup() {
   }
   await tap(name)
   await see(/All numbers are equal/)
+  // Trips is also the first row of this table. Only Done closes it.
+  await tap(/^Done$/)
+  await see(SAMPLE)
 }
