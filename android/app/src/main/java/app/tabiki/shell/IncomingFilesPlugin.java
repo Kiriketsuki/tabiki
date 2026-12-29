@@ -59,7 +59,9 @@ public class IncomingFilesPlugin extends Plugin {
 
     @SuppressWarnings("deprecation")
     private static Uri sourceOf(Intent intent) {
-        if (Intent.ACTION_VIEW.equals(intent.getAction())) return intent.getData();
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return ContentResolver.SCHEME_CONTENT.equals(intent.getScheme()) ? intent.getData() : null;
+        }
         if (!Intent.ACTION_SEND.equals(intent.getAction())) return null;
         Parcelable stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
         return stream instanceof Uri ? (Uri) stream : null;

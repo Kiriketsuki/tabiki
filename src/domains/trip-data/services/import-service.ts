@@ -4,7 +4,7 @@ import type { ImportResult } from '@/domains/trip-data/types/import-types'
 import { parseFolder } from '@/lib/trkip-format'
 import { validateForImport } from '@/domains/trip-data/validators/import-validator'
 import { findBudgetConflict } from '@/domains/trip-data/validators/budget-currency'
-import { explainTripFiles } from './trip-file-words'
+import { explainSavedPair, explainTripFiles } from './trip-file-words'
 import {
   findMissingFiles,
   saveWithFiles,
@@ -45,8 +45,9 @@ export class ImportService {
     // Step 2: Validate. The rules for a trip that is already here are stricter.
     const exists = await this.existsBySlug(fileFolder.trip.slug)
     const validation = validateForImport(fileFolder, { isNewTrip: !exists })
+    const fromFile = parseResult.validation.warnings
     const allWarnings = [
-      ...parseResult.validation.warnings,
+      ...(exists ? fromFile.map(explainSavedPair) : fromFile),
       ...validation.warnings,
     ]
 
