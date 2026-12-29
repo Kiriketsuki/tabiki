@@ -29,19 +29,26 @@ export class FilesLeftError extends Error {
 export async function deleteDatabases(): Promise<void> {
   isMine = true
   if (!isPhoneApp()) return deleteBrowserDatabases()
+  const { withAttachmentAccess } =
+    await import('@/domains/booking/services/attachment-cleanup')
+  await withAttachmentAccess(deleteOnPhone)
+}
+
+async function deleteOnPhone(): Promise<void> {
   const { tripDatabase } = await import('./PhoneSqliteAdapter')
-  await tripDatabase.delete()
-  // The rows are gone now, so no row names a file that is missing.
   const { tripFiles } = await import('@/domains/booking/services/phone-files')
-  // A ticket folder that will not open must not keep a temporary photo too.
+  const removal = await tripDatabase.delete()
+  // Only the native delete can move the live tickets. A later reply must never
+  // move a folder that belongs to a new trip.
   const files = await Promise.allSettled([
-    tripFiles.deleteAll(),
-    tripFiles.clearCamera(),
+    Promise.resolve().then(() => tripFiles.deleteAll({ retiredOnly: true })),
+    Promise.resolve().then(() => tripFiles.clearCamera()),
+    deleteBrowserDatabases(),
   ])
-  await deleteBrowserDatabases()
   for (const result of files) {
     if (result.status === 'rejected') throw new FilesLeftError(result.reason)
   }
+  if (removal?.filesLeft) throw new FilesLeftError(new Error('Files remain.'))
 }
 
 async function databaseNames(): Promise<readonly string[]> {

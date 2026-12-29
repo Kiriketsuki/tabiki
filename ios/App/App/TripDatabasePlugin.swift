@@ -18,11 +18,32 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "run", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "delete", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "delete", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checked", returnType: CAPPluginReturnPromise)
     ]
 
     private let line = DispatchQueue(label: "app.tabiki.trip-database")
     private var connection: OpaquePointer?
+    private var skipCleanup = false
+
+    private func transition(_ call: CAPPluginCall, _ work: @escaping (TripRemoval) throws -> [String: Any]) {
+        line.async {
+            do {
+                let removal = try TripRemoval()
+                var answer = try TripRemoval.locked { try work(removal) }
+                // The move chose this folder. The new tickets can never be inside it.
+                if let old = removal.moved {
+                    try? FileManager.default.removeItem(at: old)
+                    if (try? TripRemoval.present(old)) != false { answer["filesLeft"] = true }
+                }
+                call.resolve(answer)
+            } catch let error as DatabaseError {
+                call.reject(error.text)
+            } catch {
+                call.reject("The change to the database did not finish.")
+            }
+        }
+    }
 
     private func inLine(_ call: CAPPluginCall, _ work: @escaping () throws -> [String: Any]) {
         line.async {
@@ -61,16 +82,21 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// A page that starts again must not find the half save of the page before it.
     @objc func open(_ call: CAPPluginCall) {
-        inLine(call) { [self] in
+        transition(call) { [self] removal in
             closeConnection()
             let path = try folder().appendingPathComponent("tabiki.db").path
+            let check = try removal.beforeOpen()
+            skipCleanup = skipCleanup || removal.skipCleanup
             let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
             guard sqlite3_open_v2(path, &connection, flags, nil) == SQLITE_OK else {
                 let error = lastError()
                 closeConnection()
                 throw error
             }
-            return [:]
+            var answer: [String: Any] = [:]
+            if let check { answer["check"] = check }
+            if skipCleanup { answer["skipCleanup"] = true }
+            return answer
         }
     }
 
@@ -100,9 +126,15 @@ public class TripDatabasePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func delete(_ call: CAPPluginCall) {
-        inLine(call) { [self] in
-            closeConnection()
-            try FileManager.default.removeItem(at: folder())
+        transition(call) { [self] removal in
+            _ = try folder()
+            return try removal.delete(closeConnection) ? [:] : ["filesLeft": true]
+        }
+    }
+
+    @objc func checked(_ call: CAPPluginCall) {
+        transition(call) { removal in
+            try removal.checked(call.getString("id"))
             return [:]
         }
     }

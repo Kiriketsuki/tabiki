@@ -101,7 +101,7 @@ function startPhoneParts(): void {
 }
 
 /** The phone app keeps the trips in the database of the phone (#262). */
-async function openDatabase(): Promise<ISqliteAdapter> {
+async function openDatabase() {
   const db = isPhoneApp()
     ? new (await import('@/shared/db/PhoneSqliteAdapter')).PhoneSqliteAdapter()
     : new SqliteAdapter()
@@ -140,7 +140,13 @@ async function provideDatabase(
 
   const migrationRunner = new MigrationRunner(db)
   await migrationRunner.run(migrations)
-  afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
+  if ('ticketCheck' in db && db.ticketCheck)
+    afterFirstScreen(() => {
+      import('@/domains/booking/services/phone-ticket-cleanup')
+        .then(({ checkPhoneTickets }) => checkPhoneTickets(db))
+        .catch(() => logger.error('[phone] could not check the tickets'))
+    })
+  else afterFirstScreen(() => void cleanAttachments(db, { startup: true }))
   if (isPhoneApp())
     afterFirstScreen(() => {
       import('./app/phone-trip-notes')

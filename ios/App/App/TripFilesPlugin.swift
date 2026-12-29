@@ -58,11 +58,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// The tickets stay out of the copy at Apple, as the user decided (#438).
     private func make(_ folder: URL) throws {
-        try files.createDirectory(at: folder, withIntermediateDirectories: true)
-        var folder = folder
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
+        try TripRemoval.make(folder)
     }
 
     private func need(_ call: CAPPluginCall, _ name: String) throws -> String {
@@ -88,12 +84,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// An iPhone keeps data in the memory of the disk, and only F_FULLFSYNC empties it.
     private func sync(_ place: URL) throws {
-        let open = Darwin.open(place.path, O_RDONLY)
-        guard open >= 0 else { throw FileError(text: "The file does not open.") }
-        defer { close(open) }
-        guard fcntl(open, F_FULLFSYNC) == 0 || fsync(open) == 0 else {
-            throw FileError(text: "The phone did not save the file.")
-        }
+        try TripRemoval.sync(place)
     }
 
     private func deleteFolder(_ folder: URL) throws {
@@ -366,10 +357,13 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
                 throw FileError(text: "A file with this name is already there.")
             }
             try sync(part)
-            try make(root())
-            try make(booking)
-            try files.moveItem(at: part, to: file)
-            for folder in [booking, try root(), try home()] { try sync(folder) }
+            try TripRemoval.locked {
+                try TripRemoval().requireWritable()
+                try make(root())
+                try make(booking)
+                try files.moveItem(at: part, to: file)
+                for folder in [booking, try root(), try home()] { try sync(folder) }
+            }
             return [:]
         }
     }
@@ -412,7 +406,7 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func namesIn(_ folder: URL) throws -> [String] {
-        guard files.fileExists(atPath: folder.path) else { return [] }
+        guard try TripRemoval.present(folder) else { return [] }
         return try files.contentsOfDirectory(atPath: folder.path)
     }
 
@@ -424,10 +418,15 @@ public class TripFilesPlugin: CAPPlugin, CAPBridgedPlugin {
             // Try all three folders even if the phone refuses to clear one.
             let cleanup = Result { try clearExport() }
             let report = Result { try deleteFolder(reports) }
-            try make(waiting())
-            if files.fileExists(atPath: try root().path) {
-                try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))
-                try sync(home())
+            if call.getBool("retiredOnly") != true {
+                try TripRemoval.locked {
+                    try make(waiting())
+                    if try TripRemoval.present(root()) {
+                        try files.moveItem(at: root(), to: waiting().appendingPathComponent(UUID().uuidString))
+                        try sync(waiting())
+                        try sync(home())
+                    }
+                }
             }
             try deleteFolder(waiting())
             if case .failure = cleanup { throw FileError(text: "The private copy stayed.") }

@@ -52,6 +52,37 @@ describe('Delete all trips in the phone app', () => {
     expect(phone.clearCamera).toHaveBeenCalledOnce()
   })
 
+  it('only clears old files after the native call and still reports a failed move', async () => {
+    phone.deleteTrips.mockResolvedValue({ filesLeft: true })
+    await expect(deleteDatabases()).rejects.toThrow(FilesLeftError)
+    expect(phone.deleteFiles).toHaveBeenCalledExactlyOnceWith({
+      retiredOnly: true,
+    })
+    expect(phone.deleteTrips).toHaveBeenCalledBefore(phone.deleteFiles)
+    expect(phone.clearCamera).toHaveBeenCalledOnce()
+    expect(deleteDatabase).toHaveBeenCalledWith('tabiki-preferences')
+  })
+
+  it('clears tickets and the camera even when a browser store cannot open', async () => {
+    vi.stubGlobal('indexedDB', {
+      databases: () => Promise.reject(new Error('Not available')),
+    })
+    await expect(deleteDatabases()).rejects.toThrow(FilesLeftError)
+    expect(phone.deleteFiles).toHaveBeenCalledExactlyOnceWith({
+      retiredOnly: true,
+    })
+    expect(phone.clearCamera).toHaveBeenCalledOnce()
+  })
+
+  it('still clears the camera if the file call throws before it starts', async () => {
+    phone.deleteFiles.mockImplementation(() => {
+      throw new Error('Cannot start')
+    })
+    await expect(deleteDatabases()).rejects.toThrow(FilesLeftError)
+    expect(phone.clearCamera).toHaveBeenCalledOnce()
+    expect(deleteDatabase).toHaveBeenCalledWith('tabiki-preferences')
+  })
+
   it('keeps the files when the trips stay', async () => {
     phone.deleteTrips.mockRejectedValue(new Error('The database is open.'))
     await expect(deleteDatabases()).rejects.toThrow('The database is open.')
