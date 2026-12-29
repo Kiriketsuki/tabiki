@@ -87,6 +87,8 @@ test('the same update after a slow page and a lost signal',async({page:p})=>{
   await expect(text).toBeVisible()
   await expect(action).toBeEnabled()
   const bar=p.locator('.page-notice__bar')
+  // Wait for the letters. Their width decides if the notice needs another line.
+  await settle(p)
   const first=await bar.boundingBox()
   const line=p.locator('.page-notice [aria-live="polite"]')
   await expect(line).toHaveText(words)

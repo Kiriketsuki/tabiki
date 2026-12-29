@@ -440,6 +440,9 @@ test('a person can read the whole report with keys before saving it', async ({
   await page.setViewportSize({ width: 320, height: 568 })
   await stubNetwork(page)
   await page.goto('/settings')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
   const open = page.getByRole('button', { name: 'Make a report' })
   await expect(open).toBeEnabled()
   expect.soft(await open.getAttribute('aria-haspopup')).toBe('dialog')
@@ -450,19 +453,15 @@ test('a person can read the whole report with keys before saving it', async ({
   await dialog.getByLabel('What happened?').press('Tab')
   await expect(file).toBeFocused()
   expect(await showsFocus(page)).toBe(true)
+  const canRead = (line: 'first' | 'last') =>
+    file.evaluate((el, line) => {
+      const box = el.getBoundingClientRect()
+      const y = line === 'first' ? box.top + 1 : box.bottom - 1
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, y))
+    }, line)
+  await expect.poll(() => canRead('first')).toBe(true)
   await page.keyboard.press('End')
-  await expect
-    .poll(() =>
-      file.evaluate((el) => {
-        const box = el.getBoundingClientRect()
-        const last = document.elementFromPoint(
-          box.x + box.width / 2,
-          box.bottom - 1,
-        )
-        return el.contains(last)
-      }),
-    )
-    .toBe(true)
+  await expect.poll(() => canRead('last')).toBe(true)
   await page.keyboard.press('Escape')
   await expect(open).toBeFocused()
 })
