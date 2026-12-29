@@ -3,12 +3,27 @@
  * window of its own over the app that we test.
  */
 import type { AndroidDevice } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { adb } from './android-phone'
 import { middleOf, systemWindow, type SystemWindow } from './system-window'
 
 const TRIES = 5
 const WINDOW_MS = 1500
+
+type Camera = Pick<AndroidDevice, 'screenshot'>
+
+/** Takes pictures without Playwright, for a test that uses only adb. */
+export const adbCamera: Camera = {
+  screenshot({ path } = {}) {
+    const picture = execFileSync('adb', ['exec-out', 'screencap', '-p'], {
+      maxBuffer: 50_000_000,
+    })
+    if (path) writeFileSync(path, picture)
+    return Promise.resolve(picture)
+  },
+}
 
 const findWindow = () => systemWindow(adb('dumpsys', 'window', 'windows'))
 
@@ -50,7 +65,7 @@ async function takeAway({ app, button }: SystemWindow): Promise<void> {
  * froze or ended. A window can come at each moment, so it looks again after the picture.
  */
 export async function takePicture(
-  phone: Pick<AndroidDevice, 'screenshot'>,
+  phone: Camera,
   path?: string,
 ): Promise<Buffer> {
   for (let left = TRIES; left > 0; left--) {

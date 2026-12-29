@@ -4,10 +4,10 @@
  * npx tsx tests/app/android-start.ts copy.apk
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { adb, APP, startApp, stopApp } from './android-phone'
-import { takePicture } from './android-windows'
+import { adbCamera, takePicture } from './android-windows'
 
 const OUT = 'app-check'
 const LIMIT = 240_000
@@ -32,15 +32,6 @@ function isReady(picture: string): boolean {
   }
 }
 
-/** Without Playwright, because this build lets no tool look into its pages. */
-function screenshot({ path }: { path?: string } = {}): Promise<Buffer> {
-  const picture = execFileSync('adb', ['exec-out', 'screencap', '-p'], {
-    maxBuffer: 50_000_000,
-  })
-  if (path) writeFileSync(path, picture)
-  return Promise.resolve(picture)
-}
-
 async function start(picture: string): Promise<void> {
   startApp()
   const end = Date.now() + LIMIT
@@ -51,8 +42,8 @@ async function start(picture: string): Promise<void> {
   }
   if (ready) await wait(SCREEN_MS)
   const path = `${OUT}/${picture}.png`
-  if (ready) await takePicture({ screenshot }, path)
-  else await screenshot({ path })
+  if (ready) await takePicture(adbCamera, path)
+  else await adbCamera.screenshot({ path })
   if (!ready) throw new Error('The app did not show the page of the trips.')
 }
 
