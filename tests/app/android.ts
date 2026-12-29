@@ -481,8 +481,12 @@ try {
       )
       await expect(files).toHaveCount(3, limit)
       await expect.poll(pictures, limit).toBe('')
-      // The small picture loads when its row comes into view.
-      const row = files.filter({ hasText: /\.jpg\b/i })
+      // The row can join the name and the size as "photo.jpg42 KB".
+      // The button has the name alone, even before the small picture loads.
+      const row = files.filter({
+        has: page.getByRole('button', { name: /^Open .+\.jpe?g$/i }),
+      })
+      await expect(row).toHaveCount(1, limit)
       await row.scrollIntoViewIfNeeded()
       const filename = await row
         .getByRole('img')
