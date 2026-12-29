@@ -26,6 +26,7 @@ on:
     paths:
       - android/**
       - tests/app/ExportCopyTest.java
+      - tests/app/ExportLineTest.java
       - scripts/native-licences.mjs
       - scripts/licences/chromium.txt
       - tests/app/native-licences.py
@@ -91,10 +92,13 @@ jobs:
           key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-
 
-      - name: Check a cut off file and a folder that refuses a write
+      - name: Check a failed save and an old screen that still has work
         run: |
-          javac -d "$RUNNER_TEMP" android/app/src/main/java/app/tabiki/shell/ExportCopy.java tests/app/ExportCopyTest.java
+          sources=android/app/src/main/java/app/tabiki/shell
+          javac -d "$RUNNER_TEMP" "$sources/WorkLine.java" "$sources/ExportLine.java" "$sources/ExportCopy.java" \
+            tests/app/ExportCopyTest.java tests/app/ExportLineTest.java
           java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportCopyTest
+          java -cp "$RUNNER_TEMP" app.tabiki.shell.ExportLineTest
 
       - name: Build the app
         working-directory: android

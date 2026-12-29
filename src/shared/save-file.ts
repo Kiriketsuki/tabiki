@@ -53,7 +53,7 @@ export async function saveFile(
         )
       if (code === 'INCOMPLETE')
         throw new FileSaveError(
-          'The save failed. Delete the incomplete file in the folder you chose.',
+          'The save failed. Check the folder you chose. The file may be incomplete.',
         )
       if (code === 'CLEANUP')
         throw new FileSaveError(

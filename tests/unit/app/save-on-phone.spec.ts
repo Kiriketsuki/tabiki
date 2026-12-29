@@ -82,7 +82,7 @@ it.each([
   ['saved', 'You saved the backup in the folder you chose.'],
   ['cancelled', 'No backup was saved.'],
   ['full', 'Free some space'],
-  ['left', 'Delete the incomplete file'],
+  ['left', 'Check the folder you chose. The file may be incomplete.'],
   ['old', 'Choose a new name'],
   ['private', 'Tabiki could not remove its private copy'],
   ['failed', 'Tabiki could not save'],
@@ -105,6 +105,7 @@ it.each([
   await wrapper.get('button').trigger('click')
   await vi.waitFor(() => expect(wrapper.text()).toContain(message))
   expect(wrapper.text()).not.toContain('Check your downloads')
+  expect(wrapper.text()).not.toContain('Delete the incomplete file')
   expect(wrapper.text()).not.toContain('broken')
   expect(!!localStorage.getItem('tabiki.lastBackup')).toBe(answer === 'saved')
   expect(wrapper.get('button').attributes('disabled')).toBeUndefined()

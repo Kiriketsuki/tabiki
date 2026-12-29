@@ -1,5 +1,6 @@
 package app.tabiki.shell;
 
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -20,22 +21,17 @@ final class ExportCopy {
     static final class LeftBehind extends IOException {}
     static final class NeedsNewName extends IOException {}
 
-    private static long count(InputStream input, OutputStream output) throws IOException {
-        byte[] buffer = new byte[64 * 1024];
-        long total = 0;
-        int n;
-        while ((n = input.read(buffer)) != -1) {
-            if (output != null) output.write(buffer, 0, n);
-            total += n;
-        }
-        return total;
-    }
+    private static final int BLOCK = 64 * 1024;
 
     private static long sizeOf(Document document) throws IOException {
         long size = document.size();
         if (size >= 0) return size;
         try (InputStream input = document.read()) {
-            return count(input, null);
+            byte[] buffer = new byte[BLOCK];
+            long total = 0;
+            int n;
+            while ((n = input.read(buffer)) != -1) total += n;
+            return total;
         }
     }
 
@@ -57,15 +53,48 @@ final class ExportCopy {
         return isEmpty(document) && document.delete();
     }
 
+    /** A failed provider can already show another file at this address. Compare before cleanup. */
+    private static boolean matchesWrite(Source source, Document document, long written, long offered) {
+        try (InputStream saved = document.read()) {
+            byte[] block = new byte[BLOCK];
+            int n = saved.read(block);
+            if (n == -1) return true;
+            if (written == 0) return false;
+            try (DataInputStream original = new DataInputStream(source.open())) {
+                byte[] copy = new byte[BLOCK];
+                do {
+                    if (n > offered) return false;
+                    original.readFully(copy, 0, n);
+                    for (int i = 0; i < n; i++) if (copy[i] != block[i]) return false;
+                    written -= n;
+                    offered -= n;
+                } while ((n = saved.read(block)) != -1);
+                // Two files can start alike. Keep a shorter file than the writes that succeeded.
+                return written <= 0;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
     static void write(Source source, long expected, Document document) throws IOException {
         if (!isEmpty(document)) throw new NeedsNewName();
+        long written = 0, offered = 0;
         try {
             try (InputStream input = source.open(); OutputStream output = document.open()) {
-                if (count(input, output) != expected) throw new IOException();
+                byte[] buffer = new byte[BLOCK];
+                int n;
+                while ((n = input.read(buffer)) != -1) {
+                    // The provider can write part of this block and then throw.
+                    offered += n;
+                    output.write(buffer, 0, n);
+                    written = offered;
+                }
+                if (offered != expected) throw new IOException();
             }
             if (sizeOf(document) != expected) throw new IOException();
         } catch (IOException | RuntimeException error) {
-            if (!document.delete()) throw new LeftBehind();
+            if (!matchesWrite(source, document, written, offered) || !document.delete()) throw new LeftBehind();
             throw error;
         }
     }

@@ -26,6 +26,10 @@ public final class ExportCopyTest {
 
         public OutputStream open() throws IOException {
             opened = true;
+            if (fault.equals("changed before opening")) {
+                bytes.write(FILE, 0, 9);
+                throw new IOException();
+            }
             if (fault.equals("open") || fault.equals("old")) throw new IOException();
             bytes.reset();
             return new OutputStream() {
@@ -35,6 +39,16 @@ public final class ExportCopyTest {
                 }
                 @Override public void close() throws IOException {
                     closed = true;
+                    if (fault.equals("same start")) {
+                        bytes.reset();
+                        bytes.write(FILE, 0, 9);
+                        throw new IOException();
+                    }
+                    if (fault.startsWith("changed on close")) {
+                        bytes.reset();
+                        bytes.write(new byte[]{2, 7, 4, 5});
+                        throw new IOException();
+                    }
                     if (fault.equals("close")) throw new IOException();
                 }
             };
@@ -60,6 +74,7 @@ public final class ExportCopyTest {
                 return new ByteArrayInputStream(bytes.toByteArray());
             }
             read = true;
+            if (fault.equals("changed on close and unreadable")) throw new IOException();
             return new ByteArrayInputStream(bytes.toByteArray(), 0, bytes.size() - (fault.equals("short read") ? 1 : 0));
         }
 
@@ -67,6 +82,23 @@ public final class ExportCopyTest {
             deleted = true;
             return !fault.equals("refuse delete");
         }
+    }
+
+    private static void checkReplacement() throws IOException {
+        for (String fault : new String[]{"changed before opening", "same start", "changed on close", "changed on close and unreadable"}) {
+            Folder target = new Folder(fault);
+            try {
+                ExportCopy.write(() -> new ByteArrayInputStream(FILE), FILE.length, target);
+                throw new AssertionError("A different file counted as the backup.");
+            } catch (IOException error) {
+                byte[] replacement = fault.equals("changed before opening") || fault.equals("same start")
+                    ? Arrays.copyOf(FILE, 9) : new byte[]{2, 7, 4, 5};
+                if (target.deleted || !Arrays.equals(replacement, target.bytes.toByteArray()))
+                    throw new AssertionError("Cleanup took a different file: " + fault);
+                if (!(error instanceof ExportCopy.LeftBehind)) throw new AssertionError("No warning: " + fault);
+            }
+        }
+        System.out.println("OK  Android kept a different file when the folder failed during a save");
     }
 
     // The person can replace the document while Tabiki is closed.
@@ -96,6 +128,7 @@ public final class ExportCopyTest {
     public static void main(String[] args) throws IOException {
         checkRestart();
         for (int i = 0; i < FILE.length; i++) FILE[i] = (byte) (i * 37);
+        checkReplacement();
         for (String kind : new String[]{"old", "old pipe", "old zero", "unreadable"}) {
             Folder target = new Folder(kind);
             byte[] before = {4, 8, 15, 16};
@@ -123,7 +156,11 @@ public final class ExportCopyTest {
                 }, FILE.length + (fault.equals("source") ? 1 : 0), target);
                 throw new AssertionError("A bad save counted: " + fault);
             } catch (IOException error) {
-                if (!target.deleted || (error instanceof ExportCopy.LeftBehind) != fault.equals("refuse delete"))
+                // The provider accepted every block. A shorter read may now belong to a different file.
+                if (fault.equals("short read")) {
+                    if (target.deleted || !(error instanceof ExportCopy.LeftBehind))
+                        throw new AssertionError("A short read did not leave the file and a warning.");
+                } else if (!target.deleted || (error instanceof ExportCopy.LeftBehind) != fault.equals("refuse delete"))
                     throw new AssertionError("Missing cleanup result: " + fault);
             }
         }

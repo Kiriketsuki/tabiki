@@ -25,13 +25,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 
-/** One document at a time, on the same queue as the tickets. No path comes from the page. */
+/** Each step runs on the file worker. Waiting for the picker holds no lock. */
 final class DocumentExport extends WebViewListener {
     private final Activity activity;
     private final ContentResolver files;
-    private final ExecutorService line;
+    private final ExportLine line = new ExportLine();
     private final ActivityResultLauncher<Intent> picker;
     private final File folder;
     private final File destination;
@@ -39,13 +38,12 @@ final class DocumentExport extends WebViewListener {
     private File part;
     private long size;
     private Intent intent;
-    private PluginCall pending;
+    private volatile PluginCall pending;
     private boolean warnedOnRestart;
 
-    DocumentExport(Bridge bridge, ExecutorService line) {
+    DocumentExport(Bridge bridge) {
         activity = bridge.getActivity();
         files = activity.getContentResolver();
-        this.line = line;
         folder = new File(activity.getCacheDir(), "tabiki-exports");
         destination = new File(folder, "destination");
         // Register on every start. A new activity can receive the old picker result.
@@ -60,7 +58,7 @@ final class DocumentExport extends WebViewListener {
         line.execute(() -> {
             if (id == null || pending != null) return;
             try {
-                clear();
+                clearCopy();
             } catch (IOException ignored) {
                 warn(CLEANUP);
             }
@@ -100,6 +98,7 @@ final class DocumentExport extends WebViewListener {
         }
 
         public boolean delete() {
+            if (!line.current()) return false;
             try {
                 return DocumentsContract.deleteDocument(files, uri);
             } catch (Exception ignored) {
@@ -125,14 +124,33 @@ final class DocumentExport extends WebViewListener {
         if (!file.delete() && file.exists()) throw new IOException();
     }
 
+    void close() {
+        line.shutdown();
+    }
+
     void clear() throws IOException {
+        line.clear(() -> {
+            reset();
+            delete(folder);
+        });
+    }
+
+    private void reset() {
         id = null;
         part = null;
         intent = null;
         PluginCall call = pending;
         pending = null;
         if (call != null) call.reject("The save stopped.");
-        delete(folder);
+    }
+
+    /** A single save removes only its own folder and the note from its write. */
+    private void clearCopy() throws IOException {
+        File own = new File(folder, id);
+        reset();
+        delete(own);
+        delete(destination);
+        if (!folder.delete() && folder.exists()) throw new IOException();
     }
 
     /** A person can replace the file while the app is closed. Keep anything with data. */
@@ -149,7 +167,7 @@ final class DocumentExport extends WebViewListener {
             }
         }
         try {
-            clear();
+            delete(folder);
         } catch (IOException ignored) {
             message = CLEANUP;
         }
@@ -193,7 +211,7 @@ final class DocumentExport extends WebViewListener {
             } catch (Exception ignored) {
                 call.reject("The save could not start.");
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     void append(PluginCall call) {
@@ -209,7 +227,7 @@ final class DocumentExport extends WebViewListener {
             } catch (Exception ignored) {
                 call.reject("The copy failed.", spaceError());
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     private String spaceError() {
@@ -230,6 +248,11 @@ final class DocumentExport extends WebViewListener {
                 pending = call;
                 Intent request = intent;
                 activity.runOnUiThread(() -> {
+                    if (pending != call) return;
+                    if (!line.current()) {
+                        call.reject(WorkLine.CLOSED);
+                        return;
+                    }
                     try {
                         picker.launch(request);
                     } catch (RuntimeException ignored) {
@@ -239,19 +262,19 @@ final class DocumentExport extends WebViewListener {
             } catch (Exception ignored) {
                 call.reject("The copy failed.", spaceError());
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     void discard(PluginCall call) {
         line.execute(() -> {
             try {
                 // A second save must leave the first one alone.
-                if (owns(call) && pending == null) clear();
+                if (owns(call) && pending == null) clearCopy();
                 call.resolve();
             } catch (IOException ignored) {
                 call.reject(CLEANUP, "CLEANUP");
             }
-        });
+        }, () -> call.reject(WorkLine.CLOSED));
     }
 
     private void answer(ActivityResult result) {
@@ -280,6 +303,7 @@ final class DocumentExport extends WebViewListener {
         } catch (ExportCopy.NeedsNewName ignored) {
             complete(null, "NEW_NAME");
         } catch (ExportCopy.LeftBehind ignored) {
+            if (!line.current()) warn(CHECK_FOLDER);
             complete(null, "INCOMPLETE");
         } catch (Exception ignored) {
             complete(null, spaceError());
@@ -291,7 +315,7 @@ final class DocumentExport extends WebViewListener {
         if (call == null) return;
         pending = null;
         try {
-            clear();
+            clearCopy();
         } catch (IOException ignored) {
             if (error == null) error = "CLEANUP";
             else warn(CLEANUP);
