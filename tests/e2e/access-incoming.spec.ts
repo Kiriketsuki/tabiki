@@ -331,17 +331,22 @@ for(const name of ['ticket-wait','ticket-choose','ticket-problem','ticket-none',
      await page.evaluate(()=>document.documentElement.style.fontSize='200%')
      await settle(page)
      const info=()=>el.evaluate(box=>({active:document.activeElement===box,top:box.scrollTop,more:box.scrollHeight-box.clientHeight,visible:box.getBoundingClientRect().height}))
+     const action=button(page,name==='ticket-wait'?'Choose the booking':'OK')
+     await action.focus()
+     await settle(page)
      const before=await info()
-     const tabs=[]
-     for(let i=0;i<5;i++){
-       await page.keyboard.press('Tab')
-       await settle(page)
-       tabs.push(await info())
-       if(tabs.at(-1)?.active) break
-     }
+     await page.keyboard.press('Shift+Tab')
+     await settle(page)
+     const read=await info()
      await page.keyboard.press('End')
      await page.waitForTimeout(600)
-     keep(name+'-events',{before,tabs,after:await info()})
+     const after=await info()
+     keep(name+'-events',{before,read,after})
+     expect(read.active).toBe(true)
+     expect(read.more).toBeGreaterThan(0)
+     await expect.poll(async()=>{const {more,top}=await info();return more-top}).toBeLessThan(2)
+     await page.keyboard.press('Tab')
+     await expect(action).toBeFocused()
    }
  })
 }

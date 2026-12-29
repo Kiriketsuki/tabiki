@@ -42,10 +42,15 @@ if(process.env.CHECK_USUAL){
           await busy.press('Enter')
           const places=tools.getByRole('button',{name:'Places to find'})
           await expect(places).toBeVisible()
-          await page.setViewportSize({width,height:width===568?320:width===320?568:width===390?844:800})
+          await page.setViewportSize(width===568?{width:320,height:568}:{width,height:width===320?568:width===390?844:800})
           await page.evaluate(n=>document.documentElement.style.fontSize=n+'%',size)
           await settle(page)
           await page.waitForTimeout(600)
+          if(width===568){
+            await page.setViewportSize({width,height:320})
+            await settle(page)
+            await page.waitForTimeout(600)
+          }
           const data: Record<string, unknown>={}
           const record=async(name:string,which:Locator)=>{
             for(const colorScheme of ['light','dark'] as const) {
@@ -83,4 +88,23 @@ if(process.env.CHECK_USUAL){
       }
     })
   }
+}
+
+if(process.env.CHECK_USUAL) {
+  test.describe('Folder with the keyboard',()=>{
+    test.use({hasTouch:false})
+    for(const frozen of [false,true])test('Folder with '+(frozen?'a fixed clock':'a running clock'),async({page})=>{
+      if(frozen)await page.clock.setFixedTime(new Date('2027-05-13T12:30:00Z'))
+      await page.route(/^https:/,route=>route.abort())
+      await page.goto('/import')
+      const tab=page.getByRole('group',{name:'Where the trip comes from'}).getByRole('button',{name:'Folder',exact:true})
+      await tab.waitFor()
+      await settle(page)
+      await tab.press('Enter')
+      await settle(page)
+      const pressed=await tab.getAttribute('aria-pressed')
+      writeFileSync('pictures/focus/folder-'+(frozen?'fixed':'real')+'.json',JSON.stringify({pressed,tree:await page.locator('body').ariaSnapshot()}))
+      if(!frozen)await expect(page.locator('.drop-tab')).toBeVisible()
+    })
+  })
 }
