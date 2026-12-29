@@ -21,18 +21,17 @@ test('each scan sees a new fault and its repair in the same page', async ({
     expect.stringContaining('sample, light: color-contrast'),
     expect.stringContaining('sample, dark: button-name'),
   ])
-  const checker = await page.evaluateHandle(
-    () => (window as Window & { axe: object }).axe,
-  )
+  const checker = await page.evaluateHandle(() => {
+    if (!('axe' in window)) throw new Error('The page has no checker.')
+    return window.axe
+  })
   await page.locator('#pale').evaluate((node) => node.removeAttribute('id'))
   await page.locator('#empty').evaluate((node) => {
     node.textContent = 'Back'
   })
   expect(await faultsInBothThemes(page, 'repaired')).toEqual([])
   expect(
-    await checker.evaluate(
-      (old) => old === (window as Window & { axe: object }).axe,
-    ),
+    await checker.evaluate((old) => 'axe' in window && old === window.axe),
   ).toBe(true)
   await page.locator('#empty').evaluate((node) => {
     node.textContent = ''

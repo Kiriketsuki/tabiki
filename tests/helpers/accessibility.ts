@@ -18,7 +18,8 @@ async function scan(page: Page, contrastOnly = false) {
   if (!(await page.evaluate(() => 'axe' in window)))
     await page.evaluate(axe.source)
   return page.evaluate(async (options) => {
-    const checker = (window as Window & { axe: typeof axe }).axe
+    if (!('axe' in window)) throw new Error('The page could not load axe.')
+    const checker = window.axe as typeof axe
     return (await checker.run(document, options)).violations
   }, options)
 }
