@@ -260,7 +260,7 @@ In Whole trip it reads the day, date and count, then looks for those times in th
 These checks use sample stops. A person must still listen to both charts.
 
 On six screens for sharing, axe could not compare the names of the switches with every word on the buttons.
-The three names in each tree were Booking codes, Costs and Notes.
+Each tree gave the names Booking codes, Costs and Notes.
 The rest of the text explains the choice. Each switch gives its state separately.
 We opened and changed only test links. A test took the place of the service for sharing.
 
@@ -281,7 +281,7 @@ In each browser we opened a stop on the same page. Escape returned to that stop.
 ## What the checks found
 
 The regular [browser test](../tests/e2e/accessibility.spec.ts) checks 22 screens and views in each theme.
-In the [last check of those views](https://github.com/Kiriketsuki/tabiki/actions/runs/52501178455), it took 15 seconds in Chromium, 27 in Firefox and 31 in WebKit.
+In the [separate check of those views](https://github.com/Kiriketsuki/tabiki/actions/runs/52501178455), it took 15 seconds in Chromium, 27 in Firefox and 31 in WebKit.
 The [window tests](../tests/e2e/windows.spec.ts) also check the names and the path of the focus.
 
 ### Map and focus
@@ -308,7 +308,7 @@ The [window tests](../tests/e2e/windows.spec.ts) also check the names and the pa
   Escape gives the focus back to Make a report. We did not send a report.
 - On the phone, Enter on Open source licences puts the focus on Back to Settings.
   That button and a step back both return the focus to the link.
-  In the browser check the link stays in view if a note about backups arrives after a tap on Back.
+  The link stays in view if a note about backups arrives after a tap on Back.
   The name of a part stays in view with larger letters.
 - In Settings, the question about all trips puts the focus on Keep my trips.
   Escape and a step back both keep the trips and return the focus to Delete all trips.
@@ -397,9 +397,9 @@ The link for OpenStreetMap contributors used two lines.
 The iPhone showed 48 parts. Its tree gave Back to Settings, Find a part or licence and the count.
 We read the tree with the phone upright and on its side.
 With the largest text, the backup note in Settings used 1039 points.
-On the first return the licence link had focus 950 points below the top of the bottom bar.
-The [first check of Back on the iPhone](https://github.com/Kiriketsuki/tabiki/actions/runs/52488040606) showed the end of Settings instead of the link.
-The browser checks below repeated the fault with a tap on a fresh page.
+On the first return the licence link had focus 958 points below the top of the bottom bar.
+We tried the same steps with the repair. The link kept focus. It began at 681 points and ended at 741.
+The bottom bar started at 767 points. The whole link stayed above it.
 
 ## A short check with TalkBack or VoiceOver
 
@@ -478,6 +478,9 @@ Note the phone, system version, reader, screen and any wrong or missing words.
 - The [check of both ends of the report](https://github.com/Kiriketsuki/tabiki/actions/runs/52486116408) used 100%, 200% and 312% by day and by night.
   Tab reached the first line and End reached the last line in all 18 cases.
   This run also checked the map and the first stop after we opened a backup at four widths.
+- The [first return from the licences on iPhone](https://github.com/Kiriketsuki/tabiki/actions/runs/52488040606) gave focus to a link below the bottom bar.
+  The [next iPhone check of the licences](https://github.com/Kiriketsuki/tabiki/actions/runs/52495575625) used the largest letters.
+  We read the page with the phone upright and on its side. We went back to the link in Settings.
 - In [the check with a change of text size](https://github.com/Kiriketsuki/tabiki/actions/runs/52484363656), the trip stayed open while the letters grew.
   We checked the number, ring and start time together, with the map beside them.
 - The [full check of the changed pages](https://github.com/Kiriketsuki/tabiki/actions/runs/52490849647) ran 30 regular test files before we found the last fault on the iPhone.
@@ -503,3 +506,17 @@ Note the phone, system version, reader, screen and any wrong or missing words.
   At 414 by 896 pixels, the top of the old link moved to 1771 or 1772 pixels. The repaired link stayed at 715 or 716.
 - The [check with the backup note on a fresh page](https://github.com/Kiriketsuki/tabiki/actions/runs/52501178455) waited for the words about the iPhone.
   We tried the same steps with and without the change to the link. Only the repaired link stayed in view.
+- The [first unit check](https://github.com/Kiriketsuki/tabiki/actions/runs/52503201453) stopped before the app could set the bar colours. The test phone could not report a change of text size.
+  The app now reads the first size even on that phone. The [next unit check](https://github.com/Kiriketsuki/tabiki/actions/runs/52505130243) passed all 4436 tests.
+  We also checked the headings of the booking groups and the window for street photos.
+- The [first style check](https://github.com/Kiriketsuki/tabiki/actions/runs/52503201357) asked us to share the sizes for the warning about a price and the notice about a file.
+  The [next style check](https://github.com/Kiriketsuki/tabiki/actions/runs/52505130265) passed. The import and the notice use the same sizes as in the pictures.
+- After we moved the rule to the paper parts, we [checked the text size on the iPhone again](https://github.com/Kiriketsuki/tabiki/actions/runs/52505338644).
+  The body grew from 17 to 53 pixels. The three buttons at the bottom stayed in reach.
+- The [last run of 30 browser files](https://github.com/Kiriketsuki/tabiki/actions/runs/52505124779) covered the changes to the paper parts and the separate tap check.
+  Chromium passed 299 tests. Firefox passed 293 and skipped six.
+  WebKit passed 290 on the first try and skipped eight. The check of the map at 390 by 664 passed after two more tries.
+  The two timeouts gave no measurement. The five seconds for the comparison included the wait for both parts of the page.
+  We now wait for the map margin and the trip sheet to appear first.
+  Then the same five seconds and the same limit of one pixel apply.
+  The check of 22 views took 30 seconds in Chromium, 48 in Firefox and about 90 in WebKit.
