@@ -38,7 +38,6 @@ vi.mock('@/app/components/RadialFab.vue', () => ({
     name: 'RadialFab',
     props: ['suppressClose', 'inTrip'],
     emits: ['choose'],
-    methods: { close() {}, focus() {} },
     template: '<button data-testid="radial-fab" />',
   },
 }))
@@ -281,8 +280,6 @@ describe('AppShell — new trip defaults', () => {
     const wrapper = mount(AppShell, {
       global: { plugins: [router], provide: { [DB_KEY as symbol]: {} } },
     })
-    wrapper.getComponent({ name: 'RadialFab' }).vm.$emit('choose', 'new')
-    await flushPromises()
     const message =
       'This trip is too long for Tabiki. It has more than 900 days. Look at the year of its dates.'
     createSpy.mockRejectedValueOnce(new PlainError(message))
@@ -306,8 +303,6 @@ describe('AppShell — new trip defaults', () => {
       },
     })
 
-    wrapper.getComponent({ name: 'RadialFab' }).vm.$emit('choose', 'new')
-    await flushPromises()
     await wrapper.find('[data-testid="new-trip-modal-submit"]').trigger('click')
 
     expect(createSpy).toHaveBeenCalledOnce()
