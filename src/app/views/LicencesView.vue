@@ -40,7 +40,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PaperSheet class="licences">
+  <PaperSheet class="licences" follow-focus>
     <div ref="top">
       <PaperButton kind="quiet" @click="backToSettings">
         <FieldIcon name="back" /> Back to Settings

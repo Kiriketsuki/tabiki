@@ -227,7 +227,7 @@ const currency = computed({
 
 <template>
   <LicencesView v-if="licences" />
-  <PaperSheet v-else class="settings" split>
+  <PaperSheet v-else class="settings" split follow-focus>
     <RestoreDialog
       v-if="pending"
       :question="pending.question"
